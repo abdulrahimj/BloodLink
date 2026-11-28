@@ -238,6 +238,44 @@ export default function Register({ onSignedIn }) {
           .au-root { grid-template-columns: 1fr; }
           .au-brandside { display: none; }
         }
+        /* Keep authentication form text in the account screens' readable type scale. */
+        .au-formside .au-h { font-size: clamp(24px, 2vw, 30px); }
+        .au-formside .au-p { font-size: 14px; line-height: 1.5; }
+        .au-formside .au-label { font-size: 14px; }
+        .au-formside .au-input,
+        .au-formside .au-select { font-size: 16px; }
+        .au-formside .au-err,
+        .au-formside .au-alert,
+        .au-formside .au-terms,
+        .au-formside .au-check,
+        .au-formside .au-link,
+        .au-formside .au-or span,
+        .au-formside .au-foot,
+        .au-formside .au-support { font-size: 13px; }
+        .au-formside .au-submit,
+        .au-formside .au-google { font-size: 16px; }
+        .au-pitch p { font-size: 15px; }
+        .au-fact-lbl,
+        .au-point { font-size: 13px; }
+        .au-brand-tag { font-size: 9px; }
+
+        @media (max-width: 640px) {
+          .au-formside .au-h { font-size: 24px; }
+          .au-formside .au-p { font-size: 14px; }
+          .au-formside .au-label { font-size: 14px; }
+          .au-formside .au-input,
+          .au-formside .au-select { font-size: 16px; }
+          .au-formside .au-err,
+          .au-formside .au-alert,
+          .au-formside .au-terms,
+          .au-formside .au-check,
+          .au-formside .au-link,
+          .au-formside .au-or span,
+          .au-formside .au-foot,
+          .au-formside .au-support { font-size: 13px; }
+          .au-formside .au-submit,
+          .au-formside .au-google { font-size: 16px; }
+        }
         @media (prefers-reduced-motion: reduce) { .au-root * { transition: none !important; } }
       `}</style>
 
