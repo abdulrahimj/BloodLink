@@ -165,8 +165,13 @@ export default function Register({ onSignedIn }) {
         .au-point { display: flex; align-items: center; gap: 10px; font-size: clamp(10.5px, 1.55vh, 13.5px); color: rgba(255,255,255,.86); font-weight: 500; }
         .au-point svg { width: clamp(15px, 2.1vh, 18px); height: clamp(15px, 2.1vh, 18px); flex: 0 0 auto; color: #6FD79A; }
 
-        .au-formside { display: flex; align-items: center; justify-content: center; padding: clamp(18px, 3vh, 36px) clamp(20px, 2.8vw, 52px); overflow: hidden; }
-        .au-form { width: 100%; max-width: 470px; margin: 0; }
+        .au-formside { display: flex; align-items: center; justify-content: center; padding: clamp(18px, 3vh, 36px) clamp(20px, 2.8vw, 52px); overflow: hidden; background: #F5F2FF; }
+        .au-form {
+          width: 100%; max-width: 560px; margin: 0;
+          padding: clamp(28px, 4vw, 48px);
+          background: #FFFFFF; border-radius: 24px;
+          box-shadow: 0 18px 48px rgba(64, 45, 128, .14);
+        }
         .au-h { font-size: clamp(20px, 3.3vh, 30px); font-weight: 800; letter-spacing: -.03em; margin: 0; }
         .au-p { font-size: clamp(11px, 1.6vh, 13.5px); color: var(--ink-muted); margin: 5px 0 clamp(12px, 2.2vh, 22px); }
 
@@ -237,6 +242,9 @@ export default function Register({ onSignedIn }) {
         @media (max-width: 900px) {
           .au-root { grid-template-columns: 1fr; }
           .au-brandside { display: none; }
+        }
+        @media (max-width: 640px) {
+          .au-form { padding: 24px; border-radius: 20px; }
         }
         /* Keep authentication form text in the account screens' readable type scale. */
         .au-formside .au-h { font-size: clamp(24px, 2vw, 30px); }

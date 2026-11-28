@@ -131,8 +131,14 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
         .au-formside {
           display: flex; align-items: center; justify-content: center;
           padding: clamp(20px, 3.4vh, 40px) clamp(22px, 3vw, 56px);
+          background: #F5F2FF;
         }
-        .au-form { width: 100%; max-width: 400px; margin: 0; }
+        .au-form {
+          width: 100%; max-width: 480px; margin: 0;
+          padding: clamp(28px, 4vw, 48px);
+          background: #FFFFFF; border-radius: 24px;
+          box-shadow: 0 18px 48px rgba(64, 45, 128, .14);
+        }
         .au-h { font-size: clamp(22px, 3.6vh, 32px); font-weight: 800; letter-spacing: -.03em; margin: 0; }
         .au-p { font-size: clamp(11.5px, 1.7vh, 14px); color: var(--ink-muted); margin: 6px 0 clamp(16px, 2.8vh, 28px); }
 
@@ -213,6 +219,9 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
         @media (max-width: 900px) {
           .au-root { grid-template-columns: 1fr; }
           .au-brandside { display: none; }
+        }
+        @media (max-width: 640px) {
+          .au-form { padding: 24px; border-radius: 20px; }
         }
         /* Keep authentication form text in the account screens' readable type scale. */
         .au-formside .au-h { font-size: clamp(24px, 2vw, 30px); }
