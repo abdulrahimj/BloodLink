@@ -249,11 +249,11 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           gap: clamp(10px, 1.6vh, 18px);
         }
         .ad-brand { display: flex; align-items: center; gap: 9px; padding: 0 6px; }
-        .ad-brand-name { font-size: clamp(14px, 2vh, 17px); font-weight: 800; letter-spacing: -.02em; line-height: 1; }
-        .ad-brand-tag { font-size: clamp(4.6px, .72vh, 6px); letter-spacing: .14em; color: rgba(255,255,255,.7); margin-top: 3px; font-weight: 600; }
+        .ad-brand-name { font-size: clamp(18px, 1.4vw, 20px); font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+        .ad-brand-tag { font-size: 9px; letter-spacing: .1em; color: rgba(255,255,255,.7); margin-top: 4px; font-weight: 600; }
         .ad-role {
           margin: clamp(2px, .8vh, 8px) 6px 0;
-          font-size: clamp(8px, 1.1vh, 10px); font-weight: 700; letter-spacing: .1em;
+          font-size: 11px; font-weight: 700; letter-spacing: .1em;
           color: rgba(255,255,255,.5);
         }
 
@@ -264,7 +264,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           background: transparent; border: none; cursor: pointer;
           color: rgba(255,255,255,.86);
           font-family: inherit;
-          font-size: clamp(11.5px, 1.72vh, 15px);
+          font-size: clamp(14px, 1vw, 16px);
           font-weight: 600;
           padding: clamp(7px, 1.24vh, 12px) 12px;
           border-radius: 8px;
@@ -280,7 +280,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           display: flex; align-items: center; gap: 11px;
           background: rgba(255,255,255,.07); border: none; cursor: pointer; color: #FFF;
           font-family: inherit; font-weight: 600;
-          font-size: clamp(11.5px, 1.72vh, 15px);
+          font-size: clamp(14px, 1vw, 16px);
           padding: clamp(8px, 1.3vh, 13px) 14px; border-radius: 8px;
         }
         .ad-logout:hover { background: rgba(255,255,255,.14); }
@@ -295,21 +295,21 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           overflow: hidden;
         }
         .ad-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-        .ad-title { font-size: clamp(17px, 2.9vh, 26px); font-weight: 800; letter-spacing: -.025em; }
-        .ad-sub { font-size: clamp(10px, 1.5vh, 13px); color: var(--ink-muted); margin-top: 2px; }
+        .ad-title { font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; letter-spacing: -.025em; }
+        .ad-sub { font-size: clamp(13px, 1vw, 14px); color: var(--ink-muted); margin-top: 2px; }
         .ad-top-right { display: flex; align-items: center; gap: clamp(10px, 1vw, 16px); }
-        .ad-date { display: flex; align-items: center; gap: 8px; font-size: clamp(10px, 1.5vh, 13px); font-weight: 600; color: #3A3A3A; }
+        .ad-date { display: flex; align-items: center; gap: 8px; font-size: clamp(13px, 1vw, 14px); font-weight: 600; color: #3A3A3A; }
         .ad-date svg { width: clamp(14px, 2vh, 17px); height: clamp(14px, 2vh, 17px); }
         /* Password requests (Business Rule 33): the sidebar's red count, the User Accounts banner and the page. */
         .ad-nav-badge {
           margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
-          background: var(--red); color: #FFF; font-size: 10.5px; font-weight: 800; line-height: 18px; text-align: center;
+          background: var(--red); color: #FFF; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center;
         }
         .ad-req-banner {
           display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
           background: rgba(200,16,46,.06); border: 1.5px solid rgba(200,16,46,.25); border-radius: var(--radius);
           padding: clamp(8px, 1.2vh, 11px) 14px; margin-bottom: clamp(10px, 1.6vh, 14px);
-          font-size: clamp(11px, 1.55vh, 13.5px); font-weight: 600; color: #8E0B21;
+          font-size: clamp(13px, 1vw, 14px); font-weight: 600; color: #8E0B21;
         }
         .ad-req-banner button {
           background: none; border: none; padding: 0; cursor: pointer; font: inherit; color: var(--red); font-weight: 700;
@@ -320,15 +320,15 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-req-actions a.ad-act { text-decoration: none; display: inline-flex; align-items: center; }
         /* The action and outcome cell wraps (table cells elsewhere stay on one line), so notes are never cut off. */
         .ad-req-table td:last-child { white-space: normal; overflow: visible; }
-        .ad-req-own { flex-basis: 100%; font-size: clamp(9.5px, 1.3vh, 11.5px); color: var(--ink-muted); line-height: 1.4; }
+        .ad-req-own { flex-basis: 100%; font-size: 12px; color: var(--ink-muted); line-height: 1.4; }
         .ad-req-confirm { display: flex; flex-direction: column; gap: 6px; min-width: min(280px, 70vw); }
         .ad-req-confirm textarea {
-          font-family: inherit; font-size: 12.5px; padding: 7px 9px; border: 1.5px solid var(--line); border-radius: 7px;
+          font-family: inherit; font-size: 14px; padding: 7px 9px; border: 1.5px solid var(--line); border-radius: 7px;
           resize: vertical; min-height: 54px;
         }
         .ad-req-confirm textarea:focus { outline: none; border-color: var(--navy); }
         .ad-req-confirm-row { display: flex; gap: 6px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-        .ad-req-done { font-size: clamp(10px, 1.4vh, 12.5px); line-height: 1.45; }
+        .ad-req-done { font-size: 13px; line-height: 1.45; }
         .ad-req-done .ad-req-note { color: var(--ink-muted); font-style: italic; overflow-wrap: anywhere; }
         @media (max-width: 720px) {
           /* Cards on a phone, so the shared 560px table minimum (responsive.css) does not apply. */
@@ -342,7 +342,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           width: clamp(28px, 4.2vh, 38px); height: clamp(28px, 4.2vh, 38px);
           border-radius: 50%; background: var(--navy);
           display: grid; place-items: center; color: #FFF;
-          font-weight: 700; font-size: clamp(10px, 1.5vh, 13px);
+          font-weight: 700; font-size: 14px;
           border: 2px solid #FFF; box-shadow: var(--shadow);
         }
 
@@ -353,9 +353,9 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           padding: clamp(9px, 1.5vh, 16px) clamp(11px, 1.1vw, 18px);
           display: flex; align-items: center; justify-content: space-between; gap: 10px;
         }
-        .ad-stat-figure { font-size: clamp(18px, 3vh, 28px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
-        .ad-stat-label { font-size: clamp(10.5px, 1.6vh, 14px); font-weight: 700; margin-top: 1px; }
-        .ad-stat-note { font-size: clamp(8.5px, 1.2vh, 11px); color: var(--ink-muted); margin-top: 2px; }
+        .ad-stat-figure { font-size: clamp(22px, 2.3vw, 30px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
+        .ad-stat-label { font-size: clamp(13px, 1vw, 15px); font-weight: 700; margin-top: 1px; }
+        .ad-stat-note { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
         .ad-stat-icon {
           flex: 0 0 auto;
           width: clamp(30px, 4.6vh, 44px); height: clamp(30px, 4.6vh, 44px);
@@ -379,8 +379,8 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           display: flex; flex-direction: column; min-height: 0;
         }
         .ad-panel-head { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: clamp(6px, 1vh, 12px); }
-        .ad-panel-title { font-size: clamp(12px, 1.85vh, 16px); font-weight: 700; letter-spacing: -.01em; }
-        .ad-panel-link { font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 600; color: var(--red); cursor: pointer; }
+        .ad-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; }
+        .ad-panel-link { font-size: 13px; font-weight: 600; color: var(--red); cursor: pointer; }
         /* The chart fills whatever height the panel has, positioned absolutely so
            the SVG takes its size from the box rather than the box from the SVG
            (an SVG sized by height:auto grows with width only, and would never use
@@ -399,7 +399,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-donut-row { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: clamp(10px, 1.2vw, 20px); }
         .ad-donut-row svg { flex: 0 1 auto; height: 100%; width: auto; aspect-ratio: 1 / 1; max-width: 60%; }
         .ad-legend { display: flex; flex-direction: column; gap: clamp(4px, .85vh, 9px); min-width: 0; }
-        .ad-legend div { display: flex; align-items: center; gap: 7px; font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 600; }
+        .ad-legend div { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
         .ad-legend i { width: 9px; height: 9px; border-radius: 2px; flex: 0 0 auto; }
         .ad-legend em { font-style: normal; color: var(--ink-muted); font-weight: 500; }
 
@@ -408,7 +408,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-table-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
         .ad-table { width: 100%; border-collapse: collapse; }
         .ad-table th {
-          text-align: left; font-size: clamp(8.5px, 1.22vh, 11px);
+          text-align: left; font-size: 12px;
           font-weight: 700; color: var(--ink-muted);
           text-transform: uppercase; letter-spacing: .05em;
           padding: 0 8px clamp(5px, .9vh, 9px);
@@ -416,7 +416,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           position: sticky; top: 0; background: var(--card-bg);
         }
         .ad-table td {
-          font-size: clamp(10px, 1.48vh, 13px);
+          font-size: clamp(13px, .95vw, 14px);
           padding: clamp(5px, .95vh, 10px) 8px;
           border-bottom: 1px solid var(--line);
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -427,12 +427,12 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           width: clamp(24px, 3.4vh, 31px); height: clamp(24px, 3.4vh, 31px);
           border-radius: 50%; flex: 0 0 auto;
           display: grid; place-items: center; color: #FFF;
-          font-size: clamp(8.5px, 1.2vh, 11px); font-weight: 700;
+          font-size: 11px; font-weight: 700;
         }
         .ad-user-name { font-weight: 700; }
         .ad-pill {
           display: inline-block;
-          font-size: clamp(8.5px, 1.18vh, 11px); font-weight: 700;
+          font-size: 12px; font-weight: 700;
           padding: 3px clamp(7px, .7vw, 10px); border-radius: 20px;
         }
         .ad-p-donor  { background: #FBE9EC; color: var(--red); }
@@ -444,7 +444,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
            "pending" — see the System Alerts stat card in the original mockup),
            so it is reused here rather than introducing a fifth palette colour. */
         .ad-p-admin  { background: #FBF1E3; color: var(--amber); }
-        .ad-badge { font-size: clamp(8.5px, 1.18vh, 11px); font-weight: 700; padding: 3px clamp(7px, .7vw, 11px); border-radius: 20px; color: #FFF; }
+        .ad-badge { font-size: 12px; font-weight: 700; padding: 3px clamp(7px, .7vw, 11px); border-radius: 20px; color: #FFF; }
         .ad-b-active    { background: var(--green); }
         .ad-b-suspended { background: var(--red); }
         .ad-muted { color: var(--ink-muted); }
@@ -453,7 +453,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-act {
           background: transparent; border: 1.5px solid rgba(200,16,46,.35); color: var(--red);
           border-radius: 6px; cursor: pointer; font-family: inherit; font-weight: 700;
-          font-size: clamp(9px, 1.28vh, 11.5px); padding: clamp(4px, .7vh, 7px) clamp(8px, .8vw, 12px);
+          font-size: 12px; padding: clamp(4px, .7vh, 7px) clamp(8px, .8vw, 12px);
           white-space: nowrap;
         }
         .ad-act:hover { background: rgba(200,16,46,.07); border-color: var(--red); }
@@ -463,7 +463,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
            already uses for "Active". */
         .ad-act--go { border-color: rgba(30,127,69,.35); color: var(--green); }
         .ad-act--go:hover { background: rgba(30,127,69,.07); border-color: var(--green); }
-        .ad-act-error { font-size: clamp(8.5px, 1.2vh, 11px); color: var(--red); font-weight: 600; white-space: normal; margin-top: 3px; }
+        .ad-act-error { font-size: 12px; color: var(--red); font-weight: 600; white-space: normal; margin-top: 3px; }
         /* Edit sits beside Suspend/Activate. Navy outline: it changes an account
            without granting or removing access, so it takes neither the red of
            Suspend nor the green of Activate. */
@@ -484,7 +484,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
            instead of cutting them off with an ellipsis like the other cells. */
         .ad-log-details { white-space: normal !important; line-height: 1.45; color: #3A3A3A; }
         .ad-log-when { font-weight: 600; }
-        .ad-log-ago { font-size: clamp(8.5px, 1.2vh, 11px); margin-top: 2px; }
+        .ad-log-ago { font-size: 12px; margin-top: 2px; }
         .ad-au-created     { background: var(--navy); }
         .ad-au-edited      { background: var(--amber); }
         .ad-au-suspended   { background: var(--red); }
@@ -499,25 +499,25 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           margin-top: clamp(8px, 1.2vh, 14px); padding-top: clamp(7px, 1.1vh, 12px);
           border-top: 1px solid var(--line);
         }
-        .ad-log-size { display: flex; align-items: center; gap: 7px; font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 600; color: var(--ink-muted); }
+        .ad-log-size { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--ink-muted); }
         .ad-log-size select {
-          font-family: inherit; font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 700; color: var(--ink);
+          font-family: inherit; font-size: 13px; font-weight: 700; color: var(--ink);
           border: 1.5px solid var(--line); border-radius: 6px; background: #FFF;
           padding: 3px clamp(5px, .5vw, 8px); cursor: pointer;
         }
         .ad-log-size select:focus { outline: none; border-color: var(--navy); }
         .ad-log-nav { display: flex; align-items: center; gap: clamp(7px, .9vw, 12px); }
-        .ad-log-page-label { font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 700; color: #3A3A3A; white-space: nowrap; }
+        .ad-log-page-label { font-size: 13px; font-weight: 700; color: #3A3A3A; white-space: nowrap; }
 
         /* Wiring states — additive, same tokens, for real async data. */
         .ad-loading, .ad-error { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
-        .ad-error-msg { color: var(--red); font-weight: 600; font-size: clamp(11px, 1.6vh, 14px); }
+        .ad-error-msg { color: var(--red); font-weight: 600; font-size: 14px; }
         .ad-retry {
           background: var(--navy); color: #FFF; border: none; border-radius: 7px; cursor: pointer;
-          font-family: inherit; font-weight: 700; font-size: clamp(10.5px, 1.5vh, 13px);
+          font-family: inherit; font-weight: 700; font-size: 14px;
           padding: clamp(7px, 1.15vh, 11px) clamp(14px, 1.4vw, 22px);
         }
-        .ad-empty { font-size: clamp(10px, 1.5vh, 13px); color: var(--ink-muted); padding: clamp(8px, 1.4vh, 14px) 2px; }
+        .ad-empty { font-size: 14px; color: var(--ink-muted); padding: clamp(8px, 1.4vh, 14px) 2px; }
 
         /* ===== SUSPEND CONFIRMATION — lightweight on purpose, see file header ===== */
         .ad-scrim {
@@ -533,12 +533,12 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           padding: clamp(16px, 2.4vh, 24px) clamp(16px, 1.6vw, 26px);
           display: flex; flex-direction: column; gap: clamp(8px, 1.2vh, 13px);
         }
-        .ad-dialog-title { font-size: clamp(14px, 2vh, 17px); font-weight: 800; letter-spacing: -.02em; }
-        .ad-dialog-body { font-size: clamp(11px, 1.55vh, 13.5px); line-height: 1.5; color: #3A3A3A; }
+        .ad-dialog-title { font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
+        .ad-dialog-body { font-size: 15px; line-height: 1.5; color: #3A3A3A; }
         .ad-dialog-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: clamp(2px, .6vh, 6px); }
         .ad-dialog-actions button {
           font-family: inherit; font-weight: 700; cursor: pointer;
-          font-size: clamp(11px, 1.55vh, 13.5px);
+          font-size: 14px;
           padding: clamp(8px, 1.15vh, 11px) clamp(13px, 1.3vw, 20px);
           border-radius: 7px; border: 1.5px solid transparent;
         }
@@ -555,7 +555,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-new {
           background: var(--navy); color: #FFF; border: none; border-radius: 7px;
           cursor: pointer; font-family: inherit; font-weight: 700;
-          font-size: clamp(9.5px, 1.35vh, 12px);
+          font-size: 14px;
           padding: clamp(5px, .85vh, 8px) clamp(10px, 1vw, 15px);
           display: inline-flex; align-items: center; gap: 6px;
         }
@@ -573,7 +573,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           display: inline-flex; align-items: center; gap: 6px;
           background: #FFF; color: #3A3A3A; border: 1.5px solid var(--line); border-radius: 20px;
           cursor: pointer; font-family: inherit; font-weight: 700;
-          font-size: clamp(9px, 1.28vh, 11.5px);
+          font-size: 13px;
           padding: clamp(4px, .7vh, 6px) clamp(9px, .9vw, 13px);
         }
         .ad-filter:hover { border-color: #C9CDD3; background: #F6F7F8; }
@@ -587,7 +587,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           gap: clamp(6px, .6vw, 10px); margin-bottom: clamp(6px, 1vh, 10px);
         }
         .ad-users-search, .ad-users-select, .ad-users-dir, .ad-users-clear {
-          font-family: inherit; font-size: clamp(9.5px, 1.35vh, 12px); color: var(--ink);
+          font-family: inherit; font-size: 14px; color: var(--ink);
           border: 1.5px solid var(--line); border-radius: 7px; background: #FFF;
           padding: clamp(4px, .7vh, 7px) clamp(8px, .7vw, 11px);
         }
@@ -599,7 +599,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         /* Text-like, red: it undoes something, and it only appears when there is
            something to undo. */
         .ad-users-clear { color: var(--red); font-weight: 700; cursor: pointer; border-color: transparent; background: transparent; }
-        .ad-users-busy { font-size: clamp(9px, 1.25vh, 11px); }
+        .ad-users-busy { font-size: 12px; }
         .ad-users-error { color: var(--red); font-weight: 600; }
 
         /* Compact rows, so a 13-row page fits a 768px-tall laptop screen with no
@@ -607,7 +607,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-table--compact td { padding: clamp(3px, .5vh, 6px) 8px; }
         .ad-table--compact .ad-user-av {
           width: clamp(20px, 2.6vh, 26px); height: clamp(20px, 2.6vh, 26px);
-          font-size: clamp(8px, 1.1vh, 10px);
+          font-size: 10px;
         }
         .ad-table--compact .ad-act { padding: clamp(3px, .5vh, 5px) clamp(7px, .7vw, 11px); }
 
@@ -618,20 +618,20 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
 
         .ad-form { display: flex; flex-direction: column; gap: clamp(8px, 1.15vh, 13px); }
         .ad-field { display: flex; flex-direction: column; gap: 4px; }
-        .ad-label { font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 700; color: #3A3A3A; }
+        .ad-label { font-size: 13px; font-weight: 700; color: #3A3A3A; }
         .ad-input, .ad-select {
-          font-family: inherit; font-size: clamp(11px, 1.55vh, 13.5px);
+          font-family: inherit; font-size: 16px;
           padding: clamp(7px, 1.1vh, 10px) 11px;
           border: 1.5px solid var(--line); border-radius: 7px; background: #FFF; color: var(--ink);
           width: 100%;
         }
         .ad-input:focus, .ad-select:focus { outline: none; border-color: var(--navy); }
         .ad-input--bad, .ad-select--bad { border-color: var(--red); }
-        .ad-hint { font-size: clamp(8.5px, 1.2vh, 11px); color: var(--ink-muted); }
-        .ad-err { font-size: clamp(8.5px, 1.2vh, 11px); color: var(--red); font-weight: 600; }
+        .ad-hint { font-size: 12px; color: var(--ink-muted); }
+        .ad-err { font-size: 12px; color: var(--red); font-weight: 600; }
         .ad-form-alert {
           background: #FBE9EC; color: var(--red); font-weight: 600;
-          font-size: clamp(10px, 1.4vh, 12.5px); line-height: 1.45;
+          font-size: 14px; line-height: 1.45;
           padding: clamp(7px, 1.1vh, 10px) 11px; border-radius: 7px;
         }
         .ad-dialog-confirm:disabled, .ad-dialog-cancel:disabled { opacity: .55; cursor: not-allowed; }
@@ -646,17 +646,17 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           padding: clamp(10px, 1.5vh, 15px) clamp(11px, 1.1vw, 16px);
           display: flex; flex-direction: column; gap: 8px;
         }
-        .ad-cred-label { font-size: clamp(8.5px, 1.2vh, 11px); font-weight: 700; letter-spacing: .06em; color: var(--ink-muted); text-transform: uppercase; }
+        .ad-cred-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--ink-muted); text-transform: uppercase; }
         .ad-cred-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
         .ad-cred-value {
           font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-          font-size: clamp(14px, 2.2vh, 20px); font-weight: 700; letter-spacing: .04em;
+          font-size: clamp(16px, 1.4vw, 20px); font-weight: 700; letter-spacing: .04em;
           color: var(--ink); word-break: break-all; flex: 1 1 auto; min-width: 0;
         }
         .ad-copy {
           flex: 0 0 auto;
           background: var(--navy); color: #FFF; border: none; border-radius: 6px; cursor: pointer;
-          font-family: inherit; font-weight: 700; font-size: clamp(9.5px, 1.35vh, 12px);
+          font-family: inherit; font-weight: 700; font-size: 13px;
           padding: clamp(6px, .95vh, 9px) clamp(10px, 1vw, 14px);
         }
         .ad-copy:hover { background: var(--navy-soft); }
@@ -664,7 +664,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         /* Amber, not red: nothing has gone wrong — this is a deadline, not an error. */
         .ad-warn {
           background: #FBF1E3; color: #8A5A10; border-radius: 7px;
-          font-size: clamp(10px, 1.4vh, 12.5px); font-weight: 600; line-height: 1.45;
+          font-size: 14px; font-weight: 600; line-height: 1.45;
           padding: clamp(8px, 1.15vh, 11px) 11px;
         }
         /* ===== MANAGE BOX — Business Rules 17, 31 ===== */
@@ -681,11 +681,11 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           border-top: 1px solid var(--line); padding-top: clamp(9px, 1.3vh, 14px);
           display: flex; flex-direction: column; gap: clamp(6px, .9vh, 10px);
         }
-        .ad-manage-h { margin: 0; font-size: clamp(11px, 1.6vh, 13.5px); font-weight: 800; color: var(--navy); }
-        .ad-manage-hint { font-size: clamp(9.5px, 1.35vh, 12px); }
+        .ad-manage-h { margin: 0; font-size: 15px; font-weight: 800; color: var(--navy); }
+        .ad-manage-hint { font-size: 13px; }
         .ad-manage-note {
           background: #EEF2F7; color: var(--navy); border-radius: 7px; font-weight: 600; line-height: 1.45;
-          font-size: clamp(10px, 1.4vh, 12.5px); padding: clamp(8px, 1.15vh, 11px) 11px;
+          font-size: 14px; padding: clamp(8px, 1.15vh, 11px) 11px;
         }
         /* The risky section: red heading on a pale red band, set apart from the two above. */
         .ad-manage-danger {
@@ -704,7 +704,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-manage { max-height: 96vh; }
           .ad-manage .ad-dialog-actions button { flex: 1 1 auto; }
         }
-        .ad-summary { font-size: clamp(11px, 1.55vh, 13.5px); line-height: 1.6; color: #3A3A3A; }
+        .ad-summary { font-size: 14px; line-height: 1.6; color: #3A3A3A; }
         .ad-summary b { color: var(--ink); }
 
         /* ===== BLOOD BANKS / HOSPITALS — Business Rule 19 ===== */
@@ -716,7 +716,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         /* Green: something was added and it worked — the app's success tone. */
         .ad-fac-done {
           background: #E7F2EB; color: var(--green); border-radius: 7px;
-          font-size: clamp(10px, 1.4vh, 12.5px); font-weight: 600; line-height: 1.45;
+          font-size: 14px; font-weight: 600; line-height: 1.45;
           padding: clamp(7px, 1.1vh, 10px) 11px;
         }
         .ad-fac-done b { color: var(--green); }

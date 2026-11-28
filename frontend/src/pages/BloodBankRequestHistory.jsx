@@ -39,14 +39,14 @@ export default function BloodBankRequestHistory({ user, onSignOut, onNavigate })
           padding: clamp(14px, 2.4vh, 26px) clamp(10px, 1vw, 16px); gap: clamp(10px, 1.6vh, 18px);
         }
         .bd-brand { display: flex; align-items: center; gap: 9px; padding: 0 6px; }
-        .bd-brand-name { font-size: clamp(14px, 2vh, 17px); font-weight: 800; letter-spacing: -.02em; line-height: 1; }
-        .bd-brand-tag { font-size: clamp(4.6px, .72vh, 6px); letter-spacing: .14em; color: rgba(255,255,255,.7); margin-top: 3px; font-weight: 600; }
-        .bd-role { margin: clamp(2px, .8vh, 8px) 6px 0; font-size: clamp(8px, 1.1vh, 10px); font-weight: 700; letter-spacing: .1em; color: rgba(255,255,255,.5); }
+        .bd-brand-name { font-size: clamp(18px, 1.4vw, 20px); font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+        .bd-brand-tag { font-size: 9px; letter-spacing: .1em; color: rgba(255,255,255,.7); margin-top: 4px; font-weight: 600; }
+        .bd-role { margin: clamp(2px, .8vh, 8px) 6px 0; font-size: 11px; font-weight: 700; letter-spacing: .1em; color: rgba(255,255,255,.5); }
         .bd-nav { display: flex; flex-direction: column; gap: clamp(2px, .5vh, 5px); }
         .bd-nav button {
           display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
           background: transparent; border: none; cursor: pointer; color: rgba(255,255,255,.86);
-          font-family: inherit; font-size: clamp(11.5px, 1.72vh, 15px); font-weight: 600;
+          font-family: inherit; font-size: clamp(14px, 1vw, 16px); font-weight: 600;
           padding: clamp(7px, 1.24vh, 12px) 12px; border-radius: 8px; transition: background .15s ease;
         }
         .bd-nav button svg { width: clamp(14px, 2vh, 18px); height: clamp(14px, 2vh, 18px); flex: 0 0 auto; }
@@ -55,7 +55,7 @@ export default function BloodBankRequestHistory({ user, onSignOut, onNavigate })
         .bd-logout {
           margin-top: auto; display: flex; align-items: center; gap: 11px;
           background: rgba(255,255,255,.07); border: none; cursor: pointer; color: #FFF;
-          font-family: inherit; font-weight: 600; font-size: clamp(11.5px, 1.72vh, 15px);
+          font-family: inherit; font-weight: 600; font-size: clamp(14px, 1vw, 16px);
           padding: clamp(8px, 1.3vh, 13px) 14px; border-radius: 8px;
         }
         .bd-logout svg { width: clamp(14px, 2vh, 18px); height: clamp(14px, 2vh, 18px); }
@@ -66,10 +66,10 @@ export default function BloodBankRequestHistory({ user, onSignOut, onNavigate })
           gap: clamp(9px, 1.6vh, 18px); overflow: hidden;
         }
         .bd-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-        .bd-title { font-size: clamp(17px, 2.9vh, 26px); font-weight: 800; letter-spacing: -.025em; }
-        .bd-sub { font-size: clamp(10px, 1.5vh, 13px); color: var(--ink-muted); margin-top: 2px; }
+        .bd-title { font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; letter-spacing: -.025em; }
+        .bd-sub { font-size: clamp(13px, 1vw, 14px); color: var(--ink-muted); margin-top: 2px; }
         .bd-top-right { display: flex; align-items: center; gap: clamp(10px, 1vw, 16px); }
-        .bd-date { display: flex; align-items: center; gap: 8px; font-size: clamp(10px, 1.5vh, 13px); font-weight: 600; color: #3A3A3A; }
+        .bd-date { display: flex; align-items: center; gap: 8px; font-size: clamp(13px, 1vw, 14px); font-weight: 600; color: #3A3A3A; }
         .bd-date svg { width: clamp(14px, 2vh, 17px); height: clamp(14px, 2vh, 17px); }
 
         @media (prefers-reduced-motion: reduce) { .bd-root * { transition: none !important; } }

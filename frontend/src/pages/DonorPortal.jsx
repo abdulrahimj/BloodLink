@@ -244,9 +244,9 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           gap: clamp(10px, 1.6vh, 18px);
         }
         .dn-brand { display: flex; align-items: center; gap: 9px; padding: 0 6px; }
-        .dn-brand-name { font-size: clamp(14px, 2vh, 17px); font-weight: 800; letter-spacing: -.02em; line-height: 1; }
-        .dn-brand-tag { font-size: clamp(4.6px, .72vh, 6px); letter-spacing: .14em; color: rgba(255,255,255,.7); margin-top: 3px; font-weight: 600; }
-        .dn-role { margin: clamp(2px, .8vh, 8px) 6px 0; font-size: clamp(8px, 1.1vh, 10px); font-weight: 700; letter-spacing: .1em; color: rgba(255,255,255,.5); }
+        .dn-brand-name { font-size: clamp(18px, 1.4vw, 20px); font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+        .dn-brand-tag { font-size: 9px; letter-spacing: .1em; color: rgba(255,255,255,.7); margin-top: 4px; font-weight: 600; }
+        .dn-role { margin: clamp(2px, .8vh, 8px) 6px 0; font-size: 11px; font-weight: 700; letter-spacing: .1em; color: rgba(255,255,255,.5); }
 
         .dn-nav { display: flex; flex-direction: column; gap: clamp(2px, .5vh, 5px); }
         .dn-nav button {
@@ -255,7 +255,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           background: transparent; border: none; cursor: pointer;
           color: rgba(255,255,255,.86);
           font-family: inherit;
-          font-size: clamp(11.5px, 1.72vh, 15px);
+          font-size: clamp(14px, 1vw, 16px);
           font-weight: 600;
           padding: clamp(7px, 1.24vh, 12px) 12px;
           border-radius: 8px;
@@ -271,7 +271,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           display: flex; align-items: center; gap: 11px;
           background: rgba(255,255,255,.07); border: none; cursor: pointer; color: #FFF;
           font-family: inherit; font-weight: 600;
-          font-size: clamp(11.5px, 1.72vh, 15px);
+          font-size: clamp(14px, 1vw, 16px);
           padding: clamp(8px, 1.3vh, 13px) 14px; border-radius: 8px;
         }
         .dn-logout:hover { background: rgba(255,255,255,.14); }
@@ -286,10 +286,10 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           overflow: hidden;
         }
         .dn-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-        .dn-title { font-size: clamp(17px, 2.9vh, 26px); font-weight: 800; letter-spacing: -.025em; }
-        .dn-sub { font-size: clamp(10px, 1.5vh, 13px); color: var(--ink-muted); margin-top: 2px; }
+        .dn-title { font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; letter-spacing: -.025em; }
+        .dn-sub { font-size: clamp(13px, 1vw, 14px); color: var(--ink-muted); margin-top: 2px; }
         .dn-top-right { display: flex; align-items: center; gap: clamp(10px, 1vw, 16px); }
-        .dn-date { display: flex; align-items: center; gap: 8px; font-size: clamp(10px, 1.5vh, 13px); font-weight: 600; color: #3A3A3A; }
+        .dn-date { display: flex; align-items: center; gap: 8px; font-size: clamp(13px, 1vw, 14px); font-weight: 600; color: #3A3A3A; }
         .dn-date svg { width: clamp(14px, 2vh, 17px); height: clamp(14px, 2vh, 17px); }
         /* The bell moved to <NotificationBell>, which brings its own styles and
            inherits the tokens declared above. The mockup's .dn-bell rules were a
@@ -300,7 +300,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           width: clamp(28px, 4.2vh, 38px); height: clamp(28px, 4.2vh, 38px);
           border-radius: 50%; background: var(--navy);
           display: grid; place-items: center; color: #FFF;
-          font-weight: 700; font-size: clamp(10px, 1.5vh, 13px);
+          font-weight: 700; font-size: clamp(12px, 1.5vh, 13px);
           border: 2px solid #FFF; box-shadow: var(--shadow);
         }
 
@@ -311,11 +311,11 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           padding: clamp(9px, 1.5vh, 16px) clamp(11px, 1.1vw, 18px);
           display: flex; align-items: center; justify-content: space-between; gap: 10px;
         }
-        .dn-stat-figure { font-size: clamp(18px, 3vh, 28px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
-        .dn-stat-label { font-size: clamp(10.5px, 1.6vh, 14px); font-weight: 700; margin-top: 1px; }
-        .dn-stat-note { font-size: clamp(8.5px, 1.2vh, 11px); color: var(--ink-muted); margin-top: 2px; }
+        .dn-stat-figure { font-size: clamp(22px, 2.3vw, 30px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
+        .dn-stat-label { font-size: clamp(13px, 1vw, 15px); font-weight: 700; margin-top: 1px; }
+        .dn-stat-note { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
         .dn-group-notice {
-          flex: 0 0 auto; font-size: clamp(10px, 1.45vh, 13px); font-weight: 600; line-height: 1.45;
+          flex: 0 0 auto; font-size: clamp(12px, 1.45vh, 13px); font-weight: 600; line-height: 1.45;
           color: #8A5510; background: #FBF1E3; border-left: 3px solid var(--amber); border-radius: 6px;
           padding: clamp(7px, 1.1vh, 10px) clamp(10px, 1vw, 14px);
         }
@@ -331,7 +331,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         .dn-i-amber { background: var(--amber); }
         .dn-tag {
           display: inline-block; margin-top: 4px;
-          font-size: clamp(8px, 1.12vh, 10px); font-weight: 700;
+          font-size: 12px; font-weight: 700;
           padding: 2px 8px; border-radius: 20px;
           background: #FBE9EC; color: var(--red);
         }
@@ -350,13 +350,13 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         .dn-elig--ineligible { background: var(--amber); }
         .dn-elig svg { width: clamp(20px, 3vh, 27px); height: clamp(20px, 3vh, 27px); flex: 0 0 auto; }
         .dn-elig-main { font-size: clamp(12px, 1.85vh, 16px); font-weight: 700; }
-        .dn-elig-sub { font-size: clamp(9.5px, 1.35vh, 12px); opacity: .9; margin-top: 1px; }
+        .dn-elig-sub { font-size: clamp(12px, 1.35vh, 12px); opacity: .9; margin-top: 1px; }
         .dn-elig-btn {
           margin-left: auto; flex: 0 0 auto;
           background: #FFF; color: var(--green);
           border: none; border-radius: 7px; cursor: pointer;
           font-family: inherit; font-weight: 700;
-          font-size: clamp(10.5px, 1.5vh, 13px);
+          font-size: clamp(12px, 1.5vh, 13px);
           padding: clamp(7px, 1.15vh, 11px) clamp(12px, 1.2vw, 20px);
         }
 
@@ -373,16 +373,16 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         }
         .dn-booking-icon svg { width: 55%; height: 55%; }
         .dn-booking-body { flex: 1 1 200px; min-width: 0; }
-        .dn-booking-main { font-size: clamp(11.5px, 1.7vh, 15px); font-weight: 700; }
-        .dn-booking-sub { font-size: clamp(9.5px, 1.35vh, 12px); color: var(--ink-muted); margin-top: 1px; }
-        .dn-booking-err { font-size: clamp(9px, 1.25vh, 11px); color: var(--red); font-weight: 600; margin-top: 2px; }
+        .dn-booking-main { font-size: clamp(12px, 1.7vh, 15px); font-weight: 700; }
+        .dn-booking-sub { font-size: clamp(12px, 1.35vh, 12px); color: var(--ink-muted); margin-top: 1px; }
+        .dn-booking-err { font-size: 12px; color: var(--red); font-weight: 600; margin-top: 2px; }
         .dn-booking-confirm {
           display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-          font-size: clamp(10px, 1.45vh, 12.5px); font-weight: 600; color: #8A5510;
+          font-size: clamp(12px, 1.45vh, 12.5px); font-weight: 600; color: #8A5510;
         }
         .dn-booking-cancel, .dn-booking-keep {
           flex: 0 0 auto; border-radius: 6px; cursor: pointer; font-family: inherit; font-weight: 700;
-          font-size: clamp(9.5px, 1.35vh, 12px); padding: clamp(5px, .85vh, 8px) clamp(10px, .9vw, 14px);
+          font-size: clamp(12px, 1.35vh, 12px); padding: clamp(5px, .85vh, 8px) clamp(10px, .9vw, 14px);
         }
         .dn-booking-cancel { background: transparent; color: var(--red); border: 1.5px solid rgba(200,16,46,.4); }
         .dn-booking-cancel:hover { background: #FBE9EC; }
@@ -399,32 +399,32 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           padding: clamp(16px, 2.4vh, 24px) clamp(16px, 1.6vw, 26px);
         }
         .dn-modal-title { font-size: clamp(15px, 2.2vh, 19px); font-weight: 800; letter-spacing: -.02em; margin-bottom: 4px; }
-        .dn-modal-sub { font-size: clamp(10.5px, 1.5vh, 13px); color: var(--ink-muted); margin-bottom: clamp(12px, 2vh, 18px); }
+        .dn-modal-sub { font-size: clamp(12px, 1.5vh, 13px); color: var(--ink-muted); margin-bottom: clamp(12px, 2vh, 18px); }
         .dn-modal-alert {
           background: rgba(200,16,46,.07); border: 1.5px solid rgba(200,16,46,.28); color: #8E0B21;
           border-radius: 8px; padding: clamp(7px, 1.2vh, 10px) 12px;
-          font-size: clamp(10px, 1.42vh, 12.5px); font-weight: 500; margin-bottom: clamp(9px, 1.5vh, 14px);
+          font-size: clamp(12px, 1.42vh, 12.5px); font-weight: 500; margin-bottom: clamp(9px, 1.5vh, 14px);
         }
         .dn-field { display: flex; flex-direction: column; gap: 5px; margin: 0 0 clamp(10px, 1.6vh, 15px); border: none; padding: 0; }
-        .dn-field label, .dn-field legend { font-size: clamp(10px, 1.4vh, 12.5px); font-weight: 600; color: #3D3D3D; padding: 0; }
+        .dn-field label, .dn-field legend { font-size: clamp(12px, 1.4vh, 12.5px); font-weight: 600; color: #3D3D3D; padding: 0; }
         .dn-field select, .dn-field input[type="date"] {
-          width: 100%; font-family: inherit; font-size: clamp(11.5px, 1.6vh, 14px); font-weight: 500;
+          width: 100%; font-family: inherit; font-size: clamp(12px, 1.6vh, 14px); font-weight: 500;
           color: var(--ink); padding: clamp(8px, 1.35vh, 11px) 12px;
           border: 1.5px solid var(--line); border-radius: 8px; background: #FBFBFC;
         }
         .dn-field select:focus, .dn-field input:focus { outline: none; border-color: var(--navy); background: #FFF; }
         .dn-field--choice { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
         .dn-field--choice legend { width: 100%; margin-bottom: 5px; }
-        .dn-choice { display: flex; align-items: center; gap: 6px; font-size: clamp(11px, 1.55vh, 13.5px); font-weight: 600; cursor: pointer; }
-        .dn-field-err { width: 100%; font-size: clamp(9px, 1.25vh, 11px); font-weight: 500; color: var(--red); }
+        .dn-choice { display: flex; align-items: center; gap: 6px; font-size: clamp(12px, 1.55vh, 13.5px); font-weight: 600; cursor: pointer; }
+        .dn-field-err { width: 100%; font-size: 12px; font-weight: 500; color: var(--red); }
         .dn-modal-confirm {
-          font-size: clamp(10.5px, 1.5vh, 13px); line-height: 1.45; color: #8A5510; background: #FBF1E3;
+          font-size: clamp(12px, 1.5vh, 13px); line-height: 1.45; color: #8A5510; background: #FBF1E3;
           border-left: 3px solid var(--amber); border-radius: 6px; padding: clamp(8px, 1.2vh, 12px) clamp(10px, 1vw, 14px);
         }
         .dn-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: clamp(8px, 1.2vh, 12px); }
         .dn-modal-primary, .dn-modal-secondary {
           font-family: inherit; font-weight: 700; cursor: pointer; border-radius: 7px;
-          font-size: clamp(11px, 1.55vh, 13.5px); padding: clamp(8px, 1.15vh, 11px) clamp(13px, 1.3vw, 20px);
+          font-size: clamp(12px, 1.55vh, 13.5px); padding: clamp(8px, 1.15vh, 11px) clamp(13px, 1.3vw, 20px);
         }
         .dn-modal-primary { background: var(--red); color: #FFF; border: 1.5px solid var(--red); }
         .dn-modal-primary:hover { background: var(--red-dark); }
@@ -440,8 +440,8 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           display: flex; flex-direction: column; min-height: 0;
         }
         .dn-panel-head { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: clamp(7px, 1.2vh, 13px); }
-        .dn-panel-title { font-size: clamp(12px, 1.85vh, 16px); font-weight: 700; letter-spacing: -.01em; }
-        .dn-panel-link { font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 600; color: var(--red); cursor: pointer; }
+        .dn-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; }
+        .dn-panel-link { font-size: 13px; font-weight: 600; color: var(--red); cursor: pointer; }
 
         .dn-list { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: clamp(4px, .8vh, 9px); }
         .dn-item {
@@ -453,21 +453,21 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           flex: 0 0 auto;
           width: clamp(28px, 4.2vh, 38px); height: clamp(28px, 4.2vh, 38px);
           border-radius: 50%; display: grid; place-items: center;
-          font-weight: 800; font-size: clamp(9.5px, 1.4vh, 12.5px); letter-spacing: -.02em;
+          font-weight: 800; font-size: clamp(12px, 1.4vh, 12.5px); letter-spacing: -.02em;
           background: #FBE9EC; color: var(--red);
         }
         .dn-item-badge--navy { background: #E8EDF3; color: var(--navy); }
         .dn-item-body { flex: 1 1 auto; min-width: 0; }
-        .dn-item-main { font-size: clamp(10.5px, 1.55vh, 13.5px); font-weight: 700; }
-        .dn-item-sub { font-size: clamp(8.5px, 1.2vh, 11px); color: var(--ink-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .dn-pill { flex: 0 0 auto; font-size: clamp(8.5px, 1.18vh, 11px); font-weight: 700; padding: 4px clamp(7px, .7vw, 11px); border-radius: 20px; color: #FFF; }
+        .dn-item-main { font-size: clamp(12px, 1.55vh, 13.5px); font-weight: 700; }
+        .dn-item-sub { font-size: 12px; color: var(--ink-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .dn-pill { flex: 0 0 auto; font-size: 12px; font-weight: 700; padding: 4px clamp(7px, .7vw, 11px); border-radius: 20px; color: #FFF; }
         .dn-p-urgent { background: var(--red); }
         .dn-p-planned { background: var(--green); }
         .dn-help {
           flex: 0 0 auto; margin-left: 6px;
           background: var(--red); color: #FFF; border: none; border-radius: 6px;
           cursor: pointer; font-family: inherit; font-weight: 700;
-          font-size: clamp(9px, 1.28vh, 11.5px);
+          font-size: 12px;
           padding: clamp(5px, .85vh, 8px) clamp(8px, .8vw, 13px);
         }
         .dn-help:hover { background: var(--red-dark); }
@@ -487,26 +487,26 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           display: grid; place-items: center;
         }
         .dn-cert-icon svg { width: 55%; height: 55%; }
-        .dn-cert-main { font-size: clamp(11.5px, 1.7vh, 15px); font-weight: 700; }
-        .dn-cert-sub { font-size: clamp(9px, 1.28vh, 11.5px); color: rgba(255,255,255,.72); margin-top: 2px; }
+        .dn-cert-main { font-size: clamp(12px, 1.7vh, 15px); font-weight: 700; }
+        .dn-cert-sub { font-size: 12px; color: rgba(255,255,255,.72); margin-top: 2px; }
         .dn-cert-btn {
           margin-left: auto; flex: 0 0 auto;
           background: var(--red); color: #FFF; border: none; border-radius: 7px; cursor: pointer;
           font-family: inherit; font-weight: 700;
-          font-size: clamp(10px, 1.42vh, 12.5px);
+          font-size: clamp(12px, 1.42vh, 12.5px);
           padding: clamp(7px, 1.1vh, 11px) clamp(11px, 1.1vw, 17px);
         }
         .dn-cert-btn:hover { background: var(--red-dark); }
 
         /* Wiring states — additive, same tokens, for real async data. */
         .dn-loading, .dn-error { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
-        .dn-error-msg { color: var(--red); font-weight: 600; font-size: clamp(11px, 1.6vh, 14px); }
+        .dn-error-msg { color: var(--red); font-weight: 600; font-size: clamp(12px, 1.6vh, 14px); }
         .dn-retry {
           background: var(--navy); color: #FFF; border: none; border-radius: 7px; cursor: pointer;
-          font-family: inherit; font-weight: 700; font-size: clamp(10.5px, 1.5vh, 13px);
+          font-family: inherit; font-weight: 700; font-size: clamp(12px, 1.5vh, 13px);
           padding: clamp(7px, 1.15vh, 11px) clamp(14px, 1.4vw, 22px);
         }
-        .dn-empty { font-size: clamp(10px, 1.5vh, 13px); color: var(--ink-muted); padding: clamp(8px, 1.4vh, 14px) 2px; }
+        .dn-empty { font-size: clamp(12px, 1.5vh, 13px); color: var(--ink-muted); padding: clamp(8px, 1.4vh, 14px) 2px; }
 
         @media (prefers-reduced-motion: reduce) { .dn-root * { transition: none !important; } }
       `}</style>

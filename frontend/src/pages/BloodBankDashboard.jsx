@@ -185,16 +185,16 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
           gap: clamp(10px, 1.6vh, 18px);
         }
         .bb-brand { display: flex; align-items: center; gap: 9px; padding: 0 6px; }
-        .bb-brand-name { font-size: clamp(14px, 2vh, 17px); font-weight: 800; letter-spacing: -.02em; line-height: 1; }
-        .bb-brand-tag { font-size: clamp(4.6px, .72vh, 6px); letter-spacing: .14em; color: rgba(255,255,255,.7); margin-top: 3px; font-weight: 600; }
-        .bb-role { margin: clamp(2px, .8vh, 8px) 6px 0; font-size: clamp(8px, 1.1vh, 10px); font-weight: 700; letter-spacing: .1em; color: rgba(255,255,255,.5); }
+        .bb-brand-name { font-size: clamp(18px, 1.4vw, 20px); font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+        .bb-brand-tag { font-size: 9px; letter-spacing: .1em; color: rgba(255,255,255,.7); margin-top: 4px; font-weight: 600; }
+        .bb-role { margin: clamp(2px, .8vh, 8px) 6px 0; font-size: 11px; font-weight: 700; letter-spacing: .1em; color: rgba(255,255,255,.5); }
 
         .bb-nav { display: flex; flex-direction: column; gap: clamp(2px, .5vh, 5px); }
         .bb-nav button {
           display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
           background: transparent; border: none; cursor: pointer;
           color: rgba(255,255,255,.86); font-family: inherit;
-          font-size: clamp(11.5px, 1.72vh, 15px); font-weight: 600;
+          font-size: clamp(14px, 1vw, 16px); font-weight: 600;
           padding: clamp(7px, 1.24vh, 12px) 12px; border-radius: 8px;
           transition: background .15s ease, color .15s ease;
         }
@@ -206,7 +206,7 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
         .bb-logout {
           margin-top: auto; display: flex; align-items: center; gap: 11px;
           background: rgba(255,255,255,.07); border: none; cursor: pointer; color: #FFF;
-          font-family: inherit; font-weight: 600; font-size: clamp(11.5px, 1.72vh, 15px);
+          font-family: inherit; font-weight: 600; font-size: clamp(14px, 1vw, 16px);
           padding: clamp(8px, 1.3vh, 13px) 14px; border-radius: 8px;
         }
         .bb-logout:hover { background: rgba(255,255,255,.14); }
@@ -219,10 +219,10 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
           gap: clamp(9px, 1.6vh, 18px); overflow: hidden;
         }
         .bb-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-        .bb-title { font-size: clamp(17px, 2.9vh, 26px); font-weight: 800; letter-spacing: -.025em; }
-        .bb-sub { font-size: clamp(10px, 1.5vh, 13px); color: var(--ink-muted); margin-top: 2px; }
+        .bb-title { font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; letter-spacing: -.025em; }
+        .bb-sub { font-size: clamp(13px, 1vw, 14px); color: var(--ink-muted); margin-top: 2px; }
         .bb-top-right { display: flex; align-items: center; gap: clamp(10px, 1vw, 16px); }
-        .bb-date { display: flex; align-items: center; gap: 8px; font-size: clamp(10px, 1.5vh, 13px); font-weight: 600; color: #3A3A3A; }
+        .bb-date { display: flex; align-items: center; gap: 8px; font-size: clamp(13px, 1vw, 14px); font-weight: 600; color: #3A3A3A; }
         .bb-date svg { width: clamp(14px, 2vh, 17px); height: clamp(14px, 2vh, 17px); }
         /* The bell moved to <NotificationBell>, which brings its own styles and
            inherits the tokens declared above. The mockup's .bb-bell rules were a
@@ -232,7 +232,7 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
         .bb-avatar {
           width: clamp(28px, 4.2vh, 38px); height: clamp(28px, 4.2vh, 38px);
           border-radius: 50%; background: var(--navy); display: grid; place-items: center;
-          color: #FFF; font-weight: 700; font-size: clamp(10px, 1.5vh, 13px);
+          color: #FFF; font-weight: 700; font-size: clamp(12px, 1.5vh, 13px);
           border: 2px solid #FFF; box-shadow: var(--shadow);
         }
 
@@ -243,9 +243,9 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
           padding: clamp(9px, 1.5vh, 16px) clamp(11px, 1.1vw, 18px);
           display: flex; align-items: center; justify-content: space-between; gap: 10px;
         }
-        .bb-stat-figure { font-size: clamp(18px, 3vh, 28px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
-        .bb-stat-label { font-size: clamp(10.5px, 1.6vh, 14px); font-weight: 700; margin-top: 1px; }
-        .bb-stat-note { font-size: clamp(8.5px, 1.2vh, 11px); color: var(--ink-muted); margin-top: 2px; }
+        .bb-stat-figure { font-size: clamp(22px, 2.3vw, 30px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
+        .bb-stat-label { font-size: clamp(13px, 1vw, 15px); font-weight: 700; margin-top: 1px; }
+        .bb-stat-note { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
         .bb-stat-icon { flex: 0 0 auto; width: clamp(30px, 4.6vh, 44px); height: clamp(30px, 4.6vh, 44px); border-radius: 50%; display: grid; place-items: center; }
         .bb-stat-icon svg { width: 52%; height: 52%; }
         .bb-i-red { background: var(--red); } .bb-i-green { background: var(--green); }
@@ -267,25 +267,25 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
            rows (badge, padding, border), the four gaps between them, and a little slack for line height. */
         .bb-list.bb-list--visits { gap: clamp(3px, .5vh, 7px); max-height: calc(5 * (clamp(24px, 3.4vh, 32px) + 2 * clamp(3px, .6vh, 7px) + 2px) + 4 * clamp(3px, .5vh, 7px) + 6px); }
         .bb-list--visits .bb-item { padding: clamp(3px, .6vh, 7px) clamp(7px, .7vw, 11px); }
-        .bb-list--visits .bb-item-grp { width: clamp(24px, 3.4vh, 32px); height: clamp(24px, 3.4vh, 32px); font-size: clamp(8.5px, 1.2vh, 11px); }
+        .bb-list--visits .bb-item-grp { width: clamp(24px, 3.4vh, 32px); height: clamp(24px, 3.4vh, 32px); font-size: 12px; }
         .bb-panel-head { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: clamp(7px, 1.2vh, 13px); }
-        .bb-panel-title { font-size: clamp(12px, 1.85vh, 16px); font-weight: 700; letter-spacing: -.01em; }
-        .bb-panel-link { font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 600; color: var(--red); cursor: pointer; }
+        .bb-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; }
+        .bb-panel-link { font-size: 13px; font-weight: 600; color: var(--red); cursor: pointer; }
 
         /* stock table */
         .bb-table { width: 100%; border-collapse: collapse; }
         .bb-table th {
-          text-align: left; font-size: clamp(8.5px, 1.22vh, 11px); font-weight: 700; color: var(--ink-muted);
+          text-align: left; font-size: 12px; font-weight: 700; color: var(--ink-muted);
           text-transform: uppercase; letter-spacing: .05em;
           padding: 0 6px clamp(5px, .9vh, 9px); border-bottom: 1.5px solid var(--line);
         }
-        .bb-table td { font-size: clamp(10px, 1.48vh, 13px); padding: clamp(5px, 1vh, 10px) 6px; border-bottom: 1px solid var(--line); }
+        .bb-table td { font-size: clamp(12px, 1.48vh, 13px); padding: clamp(5px, 1vh, 10px) 6px; border-bottom: 1px solid var(--line); }
         .bb-table tr:last-child td { border-bottom: none; }
         .bb-grp { font-weight: 800; letter-spacing: -.02em; }
         .bb-bar { height: 6px; border-radius: 4px; background: #EEF0F2; overflow: hidden; min-width: 46px; }
         .bb-bar span { display: block; height: 100%; border-radius: 4px; }
 
-        .bb-badge { font-size: clamp(8.5px, 1.18vh, 11px); font-weight: 700; padding: 3px clamp(7px, .7vw, 11px); border-radius: 20px; color: #FFF; white-space: nowrap; }
+        .bb-badge { font-size: 12px; font-weight: 700; padding: 3px clamp(7px, .7vw, 11px); border-radius: 20px; color: #FFF; white-space: nowrap; }
         .bb-b-sufficient { background: var(--green); }
         .bb-b-low { background: var(--amber); }
         .bb-b-critical { background: var(--red); }
@@ -306,14 +306,14 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
         .bb-item-grp {
           flex: 0 0 auto; width: clamp(28px, 4.2vh, 38px); height: clamp(28px, 4.2vh, 38px);
           border-radius: 50%; background: #FBE9EC; color: var(--red);
-          display: grid; place-items: center; font-weight: 800; font-size: clamp(9.5px, 1.4vh, 12.5px); letter-spacing: -.02em;
+          display: grid; place-items: center; font-weight: 800; font-size: clamp(12px, 1.4vh, 12.5px); letter-spacing: -.02em;
         }
         .bb-item-body { flex: 1 1 auto; min-width: 0; }
-        .bb-item-main { font-size: clamp(10.5px, 1.55vh, 13.5px); font-weight: 700; }
-        .bb-item-sub { font-size: clamp(8.5px, 1.2vh, 11px); color: var(--ink-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .bb-item-main { font-size: clamp(12px, 1.55vh, 13.5px); font-weight: 700; }
+        .bb-item-sub { font-size: 12px; color: var(--ink-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .bb-act {
           flex: 0 0 auto; background: var(--red); color: #FFF; border: none; border-radius: 6px; cursor: pointer;
-          font-family: inherit; font-weight: 700; font-size: clamp(9px, 1.28vh, 11.5px);
+          font-family: inherit; font-weight: 700; font-size: 12px;
           padding: clamp(5px, .85vh, 8px) clamp(8px, .8vw, 13px);
         }
         .bb-act:hover { background: var(--red-dark); }
@@ -332,10 +332,10 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
         /* How many units this bank is giving. Narrow on purpose: the number is
            never more than two digits, and the row already has three controls. */
         .bb-units { flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; }
-        .bb-units-label { font-size: clamp(7.5px, 1.05vh, 9.5px); font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .05em; }
+        .bb-units-label { font-size: 12px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .05em; }
         .bb-units input {
           width: clamp(44px, 4vw, 58px); font-family: inherit;
-          font-size: clamp(10px, 1.45vh, 13px); font-weight: 700; text-align: center;
+          font-size: clamp(12px, 1.45vh, 13px); font-weight: 700; text-align: center;
           padding: clamp(4px, .7vh, 7px) 4px;
           border: 1.5px solid var(--line); border-radius: 6px; background: #FFF; color: var(--ink);
         }
@@ -344,7 +344,7 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
 
         /* Progress line under a request that has received some units. Green, the
            same "units have arrived" tone as the Partially fulfilled badge. */
-        .bb-item-progress { font-size: clamp(8.5px, 1.2vh, 11px); font-weight: 600; color: var(--green); margin-top: 2px; }
+        .bb-item-progress { font-size: 12px; font-weight: 600; color: var(--green); margin-top: 2px; }
         .bb-item-ours { color: var(--ink-muted); font-weight: 500; }
         /* A cancelled request this bank gave to (Business Rule 35): grey, like its badge. */
         .bb-link-btn { background: transparent; border: none; padding: 0; font-family: inherit; cursor: pointer; }
@@ -352,9 +352,9 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
 
         /* Wiring states — additive, same tokens, for real async data. */
         .bb-loading, .bb-error { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
-        .bb-error-msg { color: var(--red); font-weight: 600; font-size: clamp(11px, 1.6vh, 14px); }
-        .bb-empty { font-size: clamp(10px, 1.5vh, 13px); color: var(--ink-muted); padding: clamp(8px, 1.4vh, 14px) 2px; }
-        .bb-item-error { font-size: clamp(8.5px, 1.2vh, 11px); color: var(--red); font-weight: 600; line-height: 1.35; white-space: normal; }
+        .bb-error-msg { color: var(--red); font-weight: 600; font-size: clamp(12px, 1.6vh, 14px); }
+        .bb-empty { font-size: clamp(12px, 1.5vh, 13px); color: var(--ink-muted); padding: clamp(8px, 1.4vh, 14px) 2px; }
+        .bb-item-error { font-size: 12px; color: var(--red); font-weight: 600; line-height: 1.35; white-space: normal; }
 
         /* ===== REJECT CONFIRMATION ===== */
         /* Fixed to the viewport, not the panel: .bb-list scrolls and .bb-root is
@@ -380,11 +380,11 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
         }
         .bb-dialog-icon svg { width: 52%; height: 52%; }
         .bb-dialog-title { font-size: clamp(14px, 2vh, 17px); font-weight: 800; letter-spacing: -.02em; }
-        .bb-dialog-body { font-size: clamp(11px, 1.55vh, 13.5px); line-height: 1.5; color: #3A3A3A; }
+        .bb-dialog-body { font-size: clamp(12px, 1.55vh, 13.5px); line-height: 1.5; color: #3A3A3A; }
         /* The plain "cannot be undone" confirmation — given the same amber the
            "needs attention" states already use on this screen. */
         .bb-dialog-warn {
-          font-size: clamp(10.5px, 1.5vh, 13px); line-height: 1.5; font-weight: 600;
+          font-size: clamp(12px, 1.5vh, 13px); line-height: 1.5; font-weight: 600;
           color: #8A5510; background: #FBF1E3;
           border-left: 3px solid var(--amber); border-radius: 6px;
           padding: clamp(8px, 1.2vh, 12px) clamp(10px, 1vw, 14px);
@@ -399,7 +399,7 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
         .bb-dialog-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: clamp(2px, .6vh, 6px); }
         .bb-dialog-actions button {
           font-family: inherit; font-weight: 700; cursor: pointer;
-          font-size: clamp(11px, 1.55vh, 13.5px);
+          font-size: clamp(12px, 1.55vh, 13.5px);
           padding: clamp(8px, 1.15vh, 11px) clamp(13px, 1.3vw, 20px);
           border-radius: 7px; border: 1.5px solid transparent;
         }

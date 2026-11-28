@@ -88,24 +88,24 @@ export default function AdminReports() {
         /* range bar */
         .ar-range { flex-direction: row !important; flex-wrap: wrap; align-items: flex-end; gap: clamp(10px, 1.2vw, 18px); }
         .ar-field { display: flex; flex-direction: column; gap: 4px; }
-        .ar-field span { font-size: clamp(9px, 1.25vh, 11px); font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .05em; }
+        .ar-field span { font-size: 12px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .05em; }
         .ar-field input {
-          font-family: inherit; font-size: clamp(11px, 1.55vh, 13.5px); font-weight: 600; color: var(--ink);
+          font-family: inherit; font-size: 16px; font-weight: 600; color: var(--ink);
           border: 1.5px solid var(--line); border-radius: 7px; padding: clamp(5px, .8vh, 8px) 10px; background: #FFF;
         }
         .ar-field input:focus { outline: none; border-color: var(--navy); }
         .ar-field input.is-invalid { border-color: var(--red); }
-        .ar-range-note { font-size: clamp(9.5px, 1.35vh, 12px); color: var(--ink-muted); flex: 1 1 220px; line-height: 1.45; }
-        .ar-range-error { flex-basis: 100%; font-size: clamp(9.5px, 1.35vh, 12px); color: var(--red); font-weight: 600; }
+        .ar-range-note { font-size: 13px; color: var(--ink-muted); flex: 1 1 220px; line-height: 1.45; }
+        .ar-range-error { flex-basis: 100%; font-size: 13px; color: var(--red); font-weight: 600; }
 
         /* section shell */
         .ar-section { gap: clamp(8px, 1.2vh, 14px); }
         .ar-section .ad-panel-head { margin-bottom: 0; align-items: center; flex-wrap: wrap; }
         .ar-heading { display: flex; flex-direction: column; gap: 2px; }
-        .ar-sub { font-size: clamp(9.5px, 1.35vh, 12px); color: var(--ink-muted); }
+        .ar-sub { font-size: 13px; color: var(--ink-muted); }
         .ar-csv { display: inline-flex; align-items: center; gap: 6px; }
         .ar-csv svg { width: 13px; height: 13px; }
-        .ar-csv-error { font-size: clamp(9px, 1.25vh, 11px); color: var(--red); font-weight: 600; }
+        .ar-csv-error { font-size: 12px; color: var(--red); font-weight: 600; }
         .ar-state { padding: clamp(14px, 2.4vh, 26px) 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 
         /* headline figures */
@@ -114,18 +114,18 @@ export default function AdminReports() {
         .ar-figure.is-red { border-left-color: var(--red); }
         .ar-figure.is-green { border-left-color: var(--green); }
         .ar-figure.is-amber { border-left-color: var(--amber); }
-        .ar-figure-value { font-size: clamp(17px, 2.7vh, 25px); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
-        .ar-figure-value.is-nodata { color: var(--ink-muted); font-size: clamp(14px, 2.1vh, 19px); }
-        .ar-figure-label { font-size: clamp(10px, 1.45vh, 12.5px); font-weight: 700; margin-top: 3px; }
-        .ar-figure-note { font-size: clamp(8.5px, 1.2vh, 11px); color: var(--ink-muted); margin-top: 2px; line-height: 1.35; }
+        .ar-figure-value { font-size: clamp(22px, 2vw, 28px); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+        .ar-figure-value.is-nodata { color: var(--ink-muted); font-size: 18px; }
+        .ar-figure-label { font-size: 13px; font-weight: 700; margin-top: 3px; }
+        .ar-figure-note { font-size: 12px; color: var(--ink-muted); margin-top: 2px; line-height: 1.35; }
 
         /* blocks of bars / tables side by side */
         .ar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: clamp(12px, 1.4vw, 24px); }
-        .ar-block-title { font-size: clamp(10px, 1.42vh, 12.5px); font-weight: 700; color: #3A3A3A; margin-bottom: clamp(5px, .8vh, 9px); }
+        .ar-block-title { font-size: 14px; font-weight: 700; color: #3A3A3A; margin-bottom: clamp(5px, .8vh, 9px); }
 
         /* horizontal bars */
         .ar-bars { display: flex; flex-direction: column; gap: clamp(4px, .7vh, 7px); }
-        .ar-bar { display: grid; grid-template-columns: minmax(64px, 30%) 1fr auto; align-items: center; gap: 9px; font-size: clamp(10px, 1.42vh, 12.5px); }
+        .ar-bar { display: grid; grid-template-columns: minmax(64px, 30%) 1fr auto; align-items: center; gap: 9px; font-size: 13px; }
         /* Bank names are long ("Makeni Regional Blood Bank"): their bars give the
            label more room, so the name is read whole rather than cut short. */
         .ar-bars--names .ar-bar { grid-template-columns: minmax(120px, 52%) 1fr auto; }
@@ -142,7 +142,7 @@ export default function AdminReports() {
         .ar-bar-value { font-weight: 700; min-width: 2.5em; text-align: right; display: flex; align-items: center; gap: 7px; justify-content: flex-end; }
 
         /* status badges, toned like the inventory pages */
-        .ar-badge { font-size: clamp(8px, 1.12vh, 10px); font-weight: 700; padding: 2px 8px; border-radius: 20px; color: #FFF; min-width: 64px; text-align: center; }
+        .ar-badge { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 20px; color: #FFF; min-width: 64px; text-align: center; }
         .ar-badge.is-critical { background: var(--red); }
         .ar-badge.is-low { background: var(--amber); }
         .ar-badge.is-sufficient { background: var(--green); }
@@ -150,15 +150,15 @@ export default function AdminReports() {
         /* month columns */
         .ar-months { display: flex; align-items: flex-end; gap: clamp(4px, .6vw, 10px); height: clamp(120px, 20vh, 180px); padding-top: 16px; border-bottom: 1.5px solid var(--line); overflow-x: auto; }
         .ar-month { flex: 1 1 0; min-width: 34px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
-        .ar-month-count { font-size: clamp(9px, 1.25vh, 11px); font-weight: 700; }
+        .ar-month-count { font-size: 12px; font-weight: 700; }
         .ar-month-col { width: min(70%, 42px); background: var(--red); border-radius: 4px 4px 0 0; }
         .ar-month-labels { display: flex; gap: clamp(4px, .6vw, 10px); margin-top: 5px; }
-        .ar-month-labels span { flex: 1 1 0; min-width: 34px; text-align: center; font-size: clamp(8.5px, 1.2vh, 10.5px); color: var(--ink-muted); font-weight: 600; white-space: nowrap; }
+        .ar-month-labels span { flex: 1 1 0; min-width: 34px; text-align: center; font-size: 12px; color: var(--ink-muted); font-weight: 600; white-space: nowrap; }
 
         /* eligible / recovery split */
         .ar-split { display: flex; height: clamp(14px, 2vh, 18px); border-radius: 6px; overflow: hidden; background: #F1F2F4; }
         .ar-split > div { height: 100%; }
-        .ar-split-legend { display: flex; flex-wrap: wrap; gap: clamp(10px, 1.2vw, 18px); margin-top: 7px; font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 600; }
+        .ar-split-legend { display: flex; flex-wrap: wrap; gap: clamp(10px, 1.2vw, 18px); margin-top: 7px; font-size: 13px; font-weight: 600; }
         .ar-split-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
 
         .ar-table td.ar-num, .ar-table th.ar-num { text-align: right; }

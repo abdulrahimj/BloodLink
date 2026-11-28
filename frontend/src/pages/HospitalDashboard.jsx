@@ -241,9 +241,9 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
           gap: clamp(10px, 1.6vh, 18px);
         }
         .hp-brand { display: flex; align-items: center; gap: 9px; padding: 0 6px; }
-        .hp-brand-name { font-size: clamp(14px, 2vh, 17px); font-weight: 800; letter-spacing: -.02em; line-height: 1; }
-        .hp-brand-tag { font-size: clamp(4.6px, .72vh, 6px); letter-spacing: .14em; color: rgba(255,255,255,.7); margin-top: 3px; font-weight: 600; }
-        .hp-role { margin: clamp(2px, .8vh, 8px) 6px 0; font-size: clamp(8px, 1.1vh, 10px); font-weight: 700; letter-spacing: .1em; color: rgba(255,255,255,.5); }
+        .hp-brand-name { font-size: clamp(18px, 1.4vw, 20px); font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+        .hp-brand-tag { font-size: 9px; letter-spacing: .1em; color: rgba(255,255,255,.7); margin-top: 4px; font-weight: 600; }
+        .hp-role { margin: clamp(2px, .8vh, 8px) 6px 0; font-size: 11px; font-weight: 700; letter-spacing: .1em; color: rgba(255,255,255,.5); }
 
         .hp-nav { display: flex; flex-direction: column; gap: clamp(2px, .5vh, 5px); margin-top: clamp(4px, 1.2vh, 12px); }
         .hp-nav button {
@@ -252,7 +252,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
           background: transparent; border: none; cursor: pointer;
           color: rgba(255,255,255,.86);
           font-family: inherit;
-          font-size: clamp(11.5px, 1.72vh, 15px);
+          font-size: clamp(14px, 1vw, 16px);
           font-weight: 600;
           padding: clamp(7px, 1.24vh, 12px) 12px;
           border-radius: 8px;
@@ -269,7 +269,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
           background: rgba(255,255,255,.07);
           border: none; cursor: pointer; color: #FFF;
           font-family: inherit; font-weight: 600;
-          font-size: clamp(11.5px, 1.72vh, 15px);
+          font-size: clamp(14px, 1vw, 16px);
           padding: clamp(8px, 1.3vh, 13px) 14px;
           border-radius: 8px;
         }
@@ -286,12 +286,12 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
         }
 
         .hp-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-        .hp-title { font-size: clamp(17px, 2.9vh, 26px); font-weight: 800; letter-spacing: -.025em; }
-        .hp-sub { font-size: clamp(10px, 1.5vh, 13px); color: var(--ink-muted); margin-top: 2px; }
+        .hp-title { font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; letter-spacing: -.025em; }
+        .hp-sub { font-size: clamp(13px, 1vw, 14px); color: var(--ink-muted); margin-top: 2px; }
         .hp-top-right { display: flex; align-items: center; gap: clamp(10px, 1vw, 16px); }
         .hp-date {
           display: flex; align-items: center; gap: 8px;
-          font-size: clamp(10px, 1.5vh, 13px); font-weight: 600; color: #3A3A3A;
+          font-size: clamp(13px, 1vw, 14px); font-weight: 600; color: #3A3A3A;
         }
         .hp-date svg { width: clamp(14px, 2vh, 17px); height: clamp(14px, 2vh, 17px); }
         /* The bell moved to <NotificationBell>, which brings its own styles and
@@ -303,7 +303,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
           width: clamp(28px, 4.2vh, 38px); height: clamp(28px, 4.2vh, 38px);
           border-radius: 50%; background: var(--navy);
           display: grid; place-items: center; color: #FFF;
-          font-weight: 700; font-size: clamp(10px, 1.5vh, 13px);
+          font-weight: 700; font-size: clamp(12px, 1.5vh, 13px);
           border: 2px solid #FFF; box-shadow: var(--shadow);
         }
 
@@ -314,9 +314,9 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
           padding: clamp(9px, 1.5vh, 16px) clamp(11px, 1.1vw, 18px);
           display: flex; align-items: center; justify-content: space-between; gap: 10px;
         }
-        .hp-stat-figure { font-size: clamp(18px, 3vh, 28px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
-        .hp-stat-label { font-size: clamp(10.5px, 1.6vh, 14px); font-weight: 700; margin-top: 1px; }
-        .hp-stat-note { font-size: clamp(8.5px, 1.2vh, 11px); color: var(--ink-muted); margin-top: 2px; }
+        .hp-stat-figure { font-size: clamp(22px, 2.3vw, 30px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
+        .hp-stat-label { font-size: clamp(13px, 1vw, 15px); font-weight: 700; margin-top: 1px; }
+        .hp-stat-note { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
         .hp-stat-icon {
           flex: 0 0 auto;
           width: clamp(30px, 4.6vh, 44px); height: clamp(30px, 4.6vh, 44px);
@@ -341,18 +341,18 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
           display: flex; flex-direction: column; min-height: 0;
         }
         .hp-panel-head { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: clamp(7px, 1.2vh, 13px); }
-        .hp-panel-title { font-size: clamp(12px, 1.85vh, 16px); font-weight: 700; letter-spacing: -.01em; }
-        .hp-panel-link { font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 600; color: var(--red); cursor: pointer; }
+        .hp-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; }
+        .hp-panel-link { font-size: 13px; font-weight: 600; color: var(--red); cursor: pointer; }
         .hp-link-btn { background: transparent; border: none; padding: 0; font-family: inherit; }
         .hp-link-btn:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 
         /* ===== FORM ===== */
         .hp-form { display: flex; flex-direction: column; gap: clamp(7px, 1.25vh, 13px); min-height: 0; }
         .hp-field { display: flex; flex-direction: column; gap: 4px; }
-        .hp-label { font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 600; color: #444; }
+        .hp-label { font-size: clamp(12px, 1.35vh, 12px); font-weight: 600; color: #444; }
         .hp-input, .hp-select {
           font-family: inherit;
-          font-size: clamp(11px, 1.6vh, 14px);
+          font-size: clamp(12px, 1.6vh, 14px);
           font-weight: 500; color: var(--ink);
           padding: clamp(7px, 1.15vh, 11px) 12px;
           border: 1.5px solid var(--line); border-radius: 7px;
@@ -364,7 +364,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
         .hp-urgency { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
         .hp-urgency button {
           font-family: inherit; cursor: pointer;
-          font-size: clamp(9.5px, 1.38vh, 12.5px); font-weight: 700;
+          font-size: clamp(12px, 1.38vh, 12.5px); font-weight: 700;
           padding: clamp(6px, 1.1vh, 10px) 4px;
           border-radius: 7px; border: 1.5px solid var(--line);
           background: #FBFBFC; color: #555;
@@ -397,14 +397,14 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
           position: relative;
         }
         .hp-avail-group { font-size: clamp(12px, 1.85vh, 16px); font-weight: 800; letter-spacing: -.02em; }
-        .hp-avail-units { font-size: clamp(8.5px, 1.2vh, 11px); color: var(--ink-muted); font-weight: 500; }
+        .hp-avail-units { font-size: 12px; color: var(--ink-muted); font-weight: 500; }
         .hp-dot { position: absolute; top: clamp(6px, 1.05vh, 10px); right: 8px; width: 8px; height: 8px; border-radius: 50%; }
         .hp-dot--ok { background: var(--green); }
         .hp-dot--low { background: var(--amber); }
         .hp-dot--critical { background: var(--red); }
 
         .hp-legend { display: flex; gap: clamp(8px, 1vw, 16px); margin-top: clamp(7px, 1.15vh, 12px); flex-wrap: wrap; }
-        .hp-legend span { display: flex; align-items: center; gap: 5px; font-size: clamp(8.5px, 1.2vh, 11px); color: var(--ink-muted); font-weight: 500; }
+        .hp-legend span { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-muted); font-weight: 500; }
         .hp-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 
         /* ===== REQUEST LIST ===== */
@@ -419,17 +419,17 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
           width: clamp(28px, 4.2vh, 38px); height: clamp(28px, 4.2vh, 38px);
           border-radius: 50%; background: #FBE9EC; color: var(--red);
           display: grid; place-items: center;
-          font-weight: 800; font-size: clamp(9.5px, 1.4vh, 12.5px); letter-spacing: -.02em;
+          font-weight: 800; font-size: clamp(12px, 1.4vh, 12.5px); letter-spacing: -.02em;
         }
         .hp-item-body { flex: 1 1 auto; min-width: 0; }
-        .hp-item-main { font-size: clamp(10.5px, 1.55vh, 13.5px); font-weight: 700; }
+        .hp-item-main { font-size: clamp(12px, 1.55vh, 13.5px); font-weight: 700; }
         .hp-item-sub {
-          font-size: clamp(8.5px, 1.2vh, 11px); color: var(--ink-muted); margin-top: 1px;
+          font-size: 12px; color: var(--ink-muted); margin-top: 1px;
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
         .hp-badge {
           flex: 0 0 auto;
-          font-size: clamp(8.5px, 1.18vh, 11px); font-weight: 700;
+          font-size: 12px; font-weight: 700;
           padding: 4px clamp(7px, .7vw, 11px); border-radius: 20px; color: #FFF;
         }
         .hp-b-pending   { background: var(--amber); }
@@ -444,18 +444,18 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
         .hp-item-cancel {
           flex: 0 0 auto; background: transparent; color: var(--red);
           border: 1.5px solid var(--line); border-radius: 6px; cursor: pointer;
-          font-family: inherit; font-weight: 700; font-size: clamp(9px, 1.28vh, 11.5px);
+          font-family: inherit; font-weight: 700; font-size: 12px;
           padding: clamp(4px, .75vh, 7px) clamp(7px, .7vw, 11px);
         }
         .hp-item-cancel:hover { background: #FBE9EC; border-color: var(--red); }
         .hp-item-cancel:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
         /* Grey, like the badge: the same line shape as the green progress line, for a closed request. */
         .hp-item-cancelled {
-          font-size: clamp(8.5px, 1.2vh, 11px); font-weight: 600;
+          font-size: 12px; font-weight: 600;
           color: #5F6570; margin-top: 2px; line-height: 1.35; overflow-wrap: anywhere;
         }
         .hp-item-error {
-          font-size: clamp(8.5px, 1.2vh, 11px); font-weight: 600;
+          font-size: 12px; font-weight: 600;
           color: var(--red); margin-top: 2px; line-height: 1.35;
         }
 
@@ -463,15 +463,15 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
            truncating like .hp-item-sub above: every part of it is load-bearing,
            and an ellipsis would cut off the banks' names. */
         .hp-item-progress {
-          font-size: clamp(8.5px, 1.2vh, 11px); font-weight: 600;
+          font-size: 12px; font-weight: 600;
           color: var(--green); margin-top: 2px; line-height: 1.35;
         }
 
         /* Wiring states — additive, same tokens, for real async data and a real form. */
         .hp-loading, .hp-error { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
-        .hp-error-msg { color: var(--red); font-weight: 600; font-size: clamp(11px, 1.6vh, 14px); }
-        .hp-empty { font-size: clamp(10px, 1.5vh, 13px); color: var(--ink-muted); padding: clamp(8px, 1.4vh, 14px) 2px; }
-        .hp-form-msg { font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 600; line-height: 1.35; }
+        .hp-error-msg { color: var(--red); font-weight: 600; font-size: clamp(12px, 1.6vh, 14px); }
+        .hp-empty { font-size: clamp(12px, 1.5vh, 13px); color: var(--ink-muted); padding: clamp(8px, 1.4vh, 14px) 2px; }
+        .hp-form-msg { font-size: clamp(12px, 1.35vh, 12px); font-weight: 600; line-height: 1.35; }
         .hp-form-msg--error { color: var(--red); }
         .hp-form-msg--ok { color: var(--green); }
 
