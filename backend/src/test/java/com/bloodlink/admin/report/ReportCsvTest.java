@@ -75,6 +75,7 @@ class ReportCsvTest {
 
         assertThat(text).contains("\"From\",\"2026-01-01\"").contains("\"To\",\"2026-03-31\"");
         assertThat(text).contains("\"Fulfilment rate (fulfilled / decided)\",\"No data\"");
+        assertThat(text).contains("\"Units contributed by blood group\",\"Units contributed\"");
         assertThat(text).doesNotContain("NaN");
     }
 

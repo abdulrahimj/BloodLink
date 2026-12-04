@@ -111,13 +111,6 @@ public interface BloodRequestRepository
     List<StatusCount> countByStatusCreatedBetween(@Param("from") Instant from, @Param("to") Instant to);
 
     @Query("""
-        select r.bloodType as bloodType, count(r) as total from BloodRequest r
-        where r.createdAt >= :from and r.createdAt < :to
-        group by r.bloodType
-        """)
-    List<BloodTypeCount> countByBloodTypeCreatedBetween(@Param("from") Instant from, @Param("to") Instant to);
-
-    @Query("""
         select r.urgencyLevel as urgency, count(r) as total from BloodRequest r
         where r.createdAt >= :from and r.createdAt < :to
         group by r.urgencyLevel
@@ -151,9 +144,6 @@ public interface BloodRequestRepository
 
     @Query("select r.status as status, count(r) as total from BloodRequest r where r.createdAt >= :from and r.createdAt < :to and (" + BANK_REPORT_SCOPE + ") group by r.status")
     List<StatusCount> countBankReportByStatus(@Param("bankId") UUID bankId, @Param("from") Instant from, @Param("to") Instant to);
-
-    @Query("select r.bloodType as bloodType, count(r) as total from BloodRequest r where r.createdAt >= :from and r.createdAt < :to and (" + BANK_REPORT_SCOPE + ") group by r.bloodType")
-    List<BloodTypeCount> countBankReportByBloodType(@Param("bankId") UUID bankId, @Param("from") Instant from, @Param("to") Instant to);
 
     @Query("select r.urgencyLevel as urgency, count(r) as total from BloodRequest r where r.createdAt >= :from and r.createdAt < :to and (" + BANK_REPORT_SCOPE + ") group by r.urgencyLevel")
     List<UrgencyCount> countBankReportByUrgency(@Param("bankId") UUID bankId, @Param("from") Instant from, @Param("to") Instant to);

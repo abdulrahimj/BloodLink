@@ -30,6 +30,7 @@ import com.bloodlink.domain.enums.StockStatus;
 import com.bloodlink.domain.enums.UrgencyLevel;
 import com.bloodlink.repository.BloodBankRepository;
 import com.bloodlink.repository.BloodInventoryBatchRepository;
+import com.bloodlink.repository.BloodRequestContributionRepository;
 import com.bloodlink.repository.BloodRequestRepository;
 import com.bloodlink.repository.BloodTypeCount;
 import com.bloodlink.repository.DonationRepository;
@@ -46,6 +47,7 @@ public class ReportSummaryService {
     private final BloodInventoryBatchRepository batchRepository;
     private final BloodBankRepository bloodBankRepository;
     private final BloodRequestRepository requestRepository;
+    private final BloodRequestContributionRepository contributionRepository;
     private final DonationRepository donationRepository;
     private final DonorRepository donorRepository;
     private final StockPolicy stockPolicy;
@@ -54,6 +56,7 @@ public class ReportSummaryService {
         BloodInventoryBatchRepository batchRepository,
         BloodBankRepository bloodBankRepository,
         BloodRequestRepository requestRepository,
+        BloodRequestContributionRepository contributionRepository,
         DonationRepository donationRepository,
         DonorRepository donorRepository,
         StockPolicy stockPolicy
@@ -61,6 +64,7 @@ public class ReportSummaryService {
         this.batchRepository = batchRepository;
         this.bloodBankRepository = bloodBankRepository;
         this.requestRepository = requestRepository;
+        this.contributionRepository = contributionRepository;
         this.donationRepository = donationRepository;
         this.donorRepository = donorRepository;
         this.stockPolicy = stockPolicy;
@@ -150,7 +154,8 @@ public class ReportSummaryService {
             decided,
             fulfilmentRate(fulfilled, decided),
             requestRepository.countFilledByMoreThanOneBankCreatedBetween(range.startInstant(), range.endInstantExclusive()),
-            bloodTypeRows(requestRepository.countByBloodTypeCreatedBetween(range.startInstant(), range.endInstantExclusive()), false),
+            bloodTypeRows(contributionRepository.sumUnitsByBloodTypeInRange(
+                range.startInstant(), range.endInstantExclusive()), false),
             zeroFilled(UrgencyLevel.values(), UrgencyLevel::name, byUrgency)
         );
     }

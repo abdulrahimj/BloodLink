@@ -35,8 +35,12 @@ public final class ReportDtos {
         List<StockBankRow> banks
     ) {}
 
-    /** Section 2. {@code fulfilmentRate} is fulfilled / (fulfilled + rejected), as a
-     *  fraction, and null — "No data" — when nothing in the range has been decided. */
+    /**
+     * Section 2. {@code fulfilmentRate} is fulfilled / (fulfilled + rejected), as a fraction, and null — "No data"
+     * when nothing in the range has been decided. {@code byBloodType} holds units contributed during the selected
+     * contribution date range: all banks in the admin report and the signed-in bank in the bank-scoped report.
+     * Other request totals are based on requests raised in range.
+     */
     public record RequestReport(
         LocalDate from,
         LocalDate to,

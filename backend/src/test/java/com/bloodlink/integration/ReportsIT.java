@@ -182,6 +182,7 @@ class ReportsIT {
         BloodRequest partial = request(BloodType.AB_NEGATIVE, UrgencyLevel.URGENT, RequestStatus.PARTIALLY_FULFILLED,
             "2001-12-31T23:30:00Z");                                       // last minutes of the last day: in
         contribution(partial, second, 1);
+        contribution(partial, second, 2, Instant.parse("2002-01-01T00:00:00Z")); // contribution date: out
         request(BloodType.O_NEGATIVE, UrgencyLevel.EMERGENCY, RequestStatus.PENDING, "2002-01-01T00:00:00Z"); // out
         flush();
 
@@ -194,12 +195,43 @@ class ReportsIT {
         assertThat(report.decided()).isEqualTo(3);
         assertThat(report.fulfilmentRate()).isCloseTo(2.0 / 3.0, within(1e-9));
         assertThat(report.filledByMoreThanOneBank()).isEqualTo(1);
-        assertThat(count(report.byBloodType(), "O+")).isEqualTo(2);
+        assertThat(count(report.byBloodType(), "O+")).isEqualTo(4);
+        assertThat(count(report.byBloodType(), "A+")).isEqualTo(4);
         assertThat(count(report.byBloodType(), "AB-")).isEqualTo(1);
+        assertThat(count(report.byBloodType(), "B+")).isZero();
         assertThat(count(report.byBloodType(), "O-")).isZero();               // the 2002 request is outside
         assertThat(report.byBloodType()).hasSize(8);
         assertThat(report.byUrgency()).containsExactly(
             new CountRow("ROUTINE", 2), new CountRow("URGENT", 2), new CountRow("EMERGENCY", 1));
+    }
+
+    @Test
+    void bankRequestReportGroupsOnlyItsOwnContributionUnitsByContributionDate() throws Exception {
+        BloodBank first = bank("Report Contributing Bank One " + mark);
+        BloodBank second = bank("Report Contributing Bank Two " + mark);
+        BloodRequest inRange = request(BloodType.O_POSITIVE, UrgencyLevel.ROUTINE, RequestStatus.FULFILLED,
+            "2001-03-10T09:00:00Z");
+        contribution(inRange, first, 3, Instant.parse("2001-03-10T10:00:00Z"));
+        contribution(inRange, second, 4, Instant.parse("2001-03-10T11:00:00Z"));
+        BloodRequest outsideContributionDate = request(BloodType.O_POSITIVE, UrgencyLevel.ROUTINE,
+            RequestStatus.PARTIALLY_FULFILLED, "2001-03-15T09:00:00Z");
+        contribution(outsideContributionDate, first, 2, Instant.parse("2002-01-01T00:00:00Z"));
+
+        User staff = user("Report Bank Staff " + mark, Role.BLOOD_BANK_STAFF);
+        staff.setBloodBank(first);
+        userRepository.save(staff);
+        flush();
+
+        MvcResult result = mockMvc.perform(get("/api/blood-banks/" + first.getId() + "/reports/summary/requests")
+                .param("from", "2001-01-01").param("to", "2001-12-31")
+                .header("Authorization", bearer(signIn(staff))))
+            .andExpect(status().isOk())
+            .andReturn();
+        RequestReport report = objectMapper.readValue(result.getResponse().getContentAsString(), RequestReport.class);
+
+        assertThat(report.total()).isEqualTo(2);
+        assertThat(count(report.byBloodType(), "O+")).isEqualTo(3); // excludes other bank and out-of-range contribution
+        assertThat(report.byBloodType()).hasSize(8);
     }
 
     @Test
@@ -399,10 +431,15 @@ class ReportsIT {
     }
 
     private void contribution(BloodRequest request, BloodBank bank, int units) {
+        contribution(request, bank, units, request.getCreatedAt());
+    }
+
+    private void contribution(BloodRequest request, BloodBank bank, int units, Instant contributedAt) {
         BloodRequestContribution contribution = new BloodRequestContribution();
         contribution.setBloodRequest(request);
         contribution.setBloodBank(bank);
         contribution.setUnitsContributed(units);
+        contribution.setContributedAt(contributedAt);
         contributionRepository.save(contribution);
     }
 

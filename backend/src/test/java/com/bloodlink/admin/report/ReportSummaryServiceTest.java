@@ -33,6 +33,7 @@ import com.bloodlink.domain.enums.StockStatus;
 import com.bloodlink.repository.BloodBankRepository;
 import com.bloodlink.repository.BloodInventoryBatchRepository;
 import com.bloodlink.repository.BloodInventoryBatchRepository.BankGroupUnits;
+import com.bloodlink.repository.BloodRequestContributionRepository;
 import com.bloodlink.repository.BloodRequestRepository;
 import com.bloodlink.repository.BloodTypeCount;
 import com.bloodlink.repository.DonationRepository;
@@ -50,6 +51,7 @@ class ReportSummaryServiceTest {
     @Mock private BloodInventoryBatchRepository batchRepository;
     @Mock private BloodBankRepository bloodBankRepository;
     @Mock private BloodRequestRepository requestRepository;
+    @Mock private BloodRequestContributionRepository contributionRepository;
     @Mock private DonationRepository donationRepository;
     @Mock private DonorRepository donorRepository;
 
@@ -138,7 +140,8 @@ class ReportSummaryServiceTest {
             statusCount(RequestStatus.PENDING, 4), statusCount(RequestStatus.PARTIALLY_FULFILLED, 2),
             statusCount(RequestStatus.CANCELLED, 5)));
         when(requestRepository.countByUrgencyCreatedBetween(any(), any())).thenReturn(List.of());
-        when(requestRepository.countByBloodTypeCreatedBetween(any(), any())).thenReturn(List.of());
+        when(contributionRepository.sumUnitsByBloodTypeInRange(range.startInstant(), range.endInstantExclusive()))
+            .thenReturn(List.of(typeCount(BloodType.A_POSITIVE, 7), typeCount(BloodType.O_NEGATIVE, 2)));
 
         RequestReport report = service.requests(range);
 
@@ -146,6 +149,8 @@ class ReportSummaryServiceTest {
         assertThat(report.total()).isEqualTo(15);
         assertThat(report.decided()).isEqualTo(4);
         assertThat(report.fulfilmentRate()).isEqualTo(0.75);
+        assertThat(report.byBloodType()).hasSize(8);
+        assertThat(report.byBloodType()).contains(new CountRow("A+", 7), new CountRow("O-", 2));
         assertThat(report.byStatus()).extracting(CountRow::label)
             .containsExactly("PENDING", "PARTIALLY_FULFILLED", "FULFILLED", "REJECTED", "CANCELLED");
         assertThat(report.byUrgency()).containsExactly(
@@ -164,7 +169,7 @@ class ReportSummaryServiceTest {
         ReportRange range = new ReportRange(LocalDate.of(1990, 1, 1), LocalDate.of(1990, 1, 31));
         when(requestRepository.countByStatusCreatedBetween(any(), any())).thenReturn(List.of());
         when(requestRepository.countByUrgencyCreatedBetween(any(), any())).thenReturn(List.of());
-        when(requestRepository.countByBloodTypeCreatedBetween(any(), any())).thenReturn(List.of());
+        when(contributionRepository.sumUnitsByBloodTypeInRange(any(), any())).thenReturn(List.of());
 
         RequestReport report = service.requests(range);
 

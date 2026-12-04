@@ -30,6 +30,7 @@ import com.bloodlink.domain.enums.RequestStatus;
 import com.bloodlink.domain.enums.StockStatus;
 import com.bloodlink.domain.enums.UrgencyLevel;
 import com.bloodlink.repository.BloodInventoryBatchRepository;
+import com.bloodlink.repository.BloodRequestContributionRepository;
 import com.bloodlink.repository.BloodRequestRepository;
 import com.bloodlink.repository.BloodTypeCount;
 import com.bloodlink.repository.DonationRepository;
@@ -41,14 +42,17 @@ import com.bloodlink.stock.StockPolicy;
 public class BankReportSummaryService {
     private final BloodInventoryBatchRepository batches;
     private final BloodRequestRepository requests;
+    private final BloodRequestContributionRepository contributions;
     private final DonationRepository donations;
     private final DonorRepository donors;
     private final StockPolicy stockPolicy;
 
     BankReportSummaryService(BloodInventoryBatchRepository batches, BloodRequestRepository requests,
-                             DonationRepository donations, DonorRepository donors, StockPolicy stockPolicy) {
+                             BloodRequestContributionRepository contributions, DonationRepository donations,
+                             DonorRepository donors, StockPolicy stockPolicy) {
         this.batches = batches;
         this.requests = requests;
+        this.contributions = contributions;
         this.donations = donations;
         this.donors = donors;
         this.stockPolicy = stockPolicy;
@@ -86,7 +90,8 @@ public class BankReportSummaryService {
             zeroFilled(RequestStatus.values(), RequestStatus::name, statusCounts), decided,
             decided == 0 ? null : (double) fulfilled / decided,
             requests.countBankReportMultiBank(bankId, range.startInstant(), range.endInstantExclusive()),
-            bloodTypes(requests.countBankReportByBloodType(bankId, range.startInstant(), range.endInstantExclusive()), false),
+            bloodTypes(contributions.sumUnitsForBankByBloodTypeInRange(
+                bankId, range.startInstant(), range.endInstantExclusive()), false),
             zeroFilled(UrgencyLevel.values(), UrgencyLevel::name, urgencyCounts));
     }
 

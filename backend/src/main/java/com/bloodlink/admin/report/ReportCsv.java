@@ -118,7 +118,7 @@ public final class ReportCsv {
             .row("Fulfilment rate (fulfilled / decided)", percent(report.fulfilmentRate()))
             .row("Filled by more than one blood bank", report.filledByMoreThanOneBank())
             .countTable("Status", "Requests", report.byStatus())
-            .countTable("Blood group", "Requests", report.byBloodType())
+            .countTable("Units contributed by blood group", "Units contributed", report.byBloodType())
             .countTable("Urgency", "Requests", report.byUrgency())
             .bytes();
     }

@@ -64,4 +64,30 @@ public interface BloodRequestContributionRepository extends JpaRepository<BloodR
         @Param("start") Instant start,
         @Param("end") Instant end
     );
+
+    /** Units this bank contributed in the range, grouped by the requested blood group. */
+    @Query("""
+        select c.bloodRequest.bloodType as bloodType, sum(c.unitsContributed) as total
+        from BloodRequestContribution c
+        where c.bloodBank.id = :bloodBankId
+          and c.contributedAt >= :start and c.contributedAt < :end
+        group by c.bloodRequest.bloodType
+        """)
+    List<BloodTypeCount> sumUnitsForBankByBloodTypeInRange(
+        @Param("bloodBankId") UUID bloodBankId,
+        @Param("start") Instant start,
+        @Param("end") Instant end
+    );
+
+    /** Units all banks contributed in the range, grouped by the requested blood group. */
+    @Query("""
+        select c.bloodRequest.bloodType as bloodType, sum(c.unitsContributed) as total
+        from BloodRequestContribution c
+        where c.contributedAt >= :start and c.contributedAt < :end
+        group by c.bloodRequest.bloodType
+        """)
+    List<BloodTypeCount> sumUnitsByBloodTypeInRange(
+        @Param("start") Instant start,
+        @Param("end") Instant end
+    );
 }

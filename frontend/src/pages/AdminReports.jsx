@@ -205,7 +205,7 @@ export default function AdminReports({ bankId = null }) {
         <button type="submit" className="ad-new">Apply</button>
         <button type="button" className="ad-act ad-act--edit" onClick={resetRange}>Last 6 months</button>
         <div className="ar-range-note">
-          The dates apply to <strong>Requests</strong> and <strong>Donations</strong>.
+          The dates apply to request counts, contributed units, and <strong>Donations</strong>.
           Stock and Donors always show today. Dates are in UTC (Sierra Leone time).
         </div>
         {rangeError && <div className="ar-range-error" role="alert">{rangeError.message}</div>}
@@ -220,10 +220,10 @@ export default function AdminReports({ bankId = null }) {
 
       <Section
         section="requests" title="Hospital requests" range={range} bankId={bankId}
-        sub={`${bankScoped ? "Involving this blood bank, raised" : "Raised"} between ${describeRange(range)}`}
+        sub={`${bankScoped ? "Involving this blood bank, requests raised / units contributed" : "Requests raised / units contributed"} between ${describeRange(range)}`}
         state={requests} onRetry={reloadRequests} emptyText="No data for this period."
       >
-        {(data) => <RequestsBody data={data} />}
+        {(data) => <RequestsBody data={data} bankScoped={bankScoped} />}
       </Section>
 
       <Section
@@ -394,7 +394,7 @@ function StockBody({ data, bankScoped = false }) {
   );
 }
 
-function RequestsBody({ data }) {
+function RequestsBody({ data, bankScoped = false }) {
   const statusTone = { PENDING: "amber", PARTIALLY_FULFILLED: "", FULFILLED: "green", REJECTED: "red", CANCELLED: "grey" };
   const urgencyTone = { ROUTINE: "", URGENT: "amber", EMERGENCY: "red" };
   return (
@@ -423,8 +423,8 @@ function RequestsBody({ data }) {
           <Bars rows={data.byUrgency} label={(r) => urgencyLabel(r.label)} tone={(r) => urgencyTone[r.label]} />
         </div>
         <div>
-          <div className="ar-block-title">By blood group</div>
-          <Bars rows={data.byBloodType} tone={() => "red"} />
+          <div className="ar-block-title">Units contributed by blood group</div>
+          <Bars rows={data.byBloodType} tone={() => "red"} extra={() => <span> units</span>} />
         </div>
       </div>
     </>
