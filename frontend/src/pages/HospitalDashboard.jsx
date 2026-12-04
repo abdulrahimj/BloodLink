@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { getBloodBanks } from "../api/bloodBanks.js";
 import { getInventory } from "../api/inventory.js";
 import { getHospitalRequestSummary, getRequests, submitBloodRequest } from "../api/requests.js";
-import { formatHeaderDate, formatRelativeTime, initials } from "../lib/dates.js";
+import { formatDateTime, formatHeaderDate, formatRelativeTime, initials } from "../lib/dates.js";
 import { canCancelRequest } from "../lib/requestCancellation.js";
 import { createRefresher, isRequestNotice } from "../lib/requestRefresh.js";
 import CancelRequestDialog from "../components/CancelRequestDialog.jsx";
@@ -11,6 +11,7 @@ import NotificationBell from "../components/NotificationBell.jsx";
 import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
 import ProfileSettings from "../components/ProfileSettings.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
+import HospitalReports from "./HospitalReports.jsx";
 
 /* BloodLink — Hospital Portal (the hospital half of Figure 3.5): submit requests, track their progress,
    and view citywide availability. A REQUEST_STATUS_CHANGE push triggers a reload, never a patch. */
@@ -56,8 +57,37 @@ function citywideAvailability(inventoriesByBank) {
   });
 }
 
+/** Keeps each bank's stock and status beside a citywide total for the detailed availability table. */
+function availabilityTableRows(banks, inventoriesByBank) {
+  return BLOOD_GROUPS.map((group) => {
+    const bankRows = banks.map((bank, index) => {
+      const stock = inventoriesByBank[index]?.find((row) => row.bloodType === group);
+      return {
+        bankId: bank.id,
+        bankName: bank.name,
+        units: stock?.unitsAvailable ?? 0,
+        status: stock?.status ?? "CRITICAL",
+      };
+    });
+    return {
+      group,
+      totalUnits: bankRows.reduce((total, bank) => total + bank.units, 0),
+      banks: bankRows,
+    };
+  });
+}
+
+/** Most recent stock change reported by any bank and blood group, or null if no stock was recorded. */
+function latestStockUpdate(inventoriesByBank) {
+  return inventoriesByBank
+    .flat()
+    .map((row) => row.lastUpdated)
+    .filter(Boolean)
+    .reduce((latest, candidate) => !latest || Date.parse(candidate) > Date.parse(latest) ? candidate : latest, null);
+}
+
 export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpdated }) {
-  // "dashboard" or "settings" (Business Rule 16); the form's half-typed contents survive,
+  // The selected portal view; the form's half-typed contents survive,
   // as this component stays mounted.
   const [view, setView] = useState("dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -68,6 +98,8 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
 
   const [requests, setRequests] = useState([]);
   const [availability, setAvailability] = useState([]);
+  const [availabilityRows, setAvailabilityRows] = useState([]);
+  const [stockUpdatedAt, setStockUpdatedAt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -96,17 +128,19 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
     // Sequential rather than folded into the Promise.all above: which banks exist
     // is only known once that first call returns.
     const inventories = await Promise.all(banks.map((bank) => getInventory(bank.id)));
-    return { myRequests, requestSummary, inventories };
+    return { myRequests, requestSummary, banks, inventories };
   }, []);
 
   // Quiet re-reads: no spinner, never two at once, stopped when the page closes (lib/requestRefresh.js).
   // They never touch the form or an open Cancel box, so nothing the clerk is doing is reset.
   const refresherRef = useRef(null);
   useEffect(() => {
-    const refresher = createRefresher(load, ({ myRequests, requestSummary, inventories }) => {
+    const refresher = createRefresher(load, ({ myRequests, requestSummary, banks, inventories }) => {
       setRequests(myRequests);
       setSummary(requestSummary);
       setAvailability(citywideAvailability(inventories));
+      setAvailabilityRows(availabilityTableRows(banks, inventories));
+      setStockUpdatedAt(latestStockUpdate(inventories));
     });
     refresherRef.current = refresher;
     return () => refresher.stop();
@@ -117,7 +151,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
   // 30-second check catches anything a dropped live connection missed, and keeps availability current.
   const { notifications, unreadCount, connected, markAllRead } = useNotifications({
     onNotification: (notification) => { if (isRequestNotice(notification.type)) refresh(); },
-    onPoll: () => { if (view === "dashboard") refresh(); },
+    onPoll: () => { if (view === "dashboard" || view === "availability") refresh(); },
   });
 
   useEffect(() => {
@@ -126,11 +160,13 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
     setError(null);
 
     load()
-      .then(({ myRequests, requestSummary, inventories }) => {
+      .then(({ myRequests, requestSummary, banks, inventories }) => {
         if (cancelled) return;
         setRequests(myRequests);
         setSummary(requestSummary);
         setAvailability(citywideAvailability(inventories));
+        setAvailabilityRows(availabilityTableRows(banks, inventories));
+        setStockUpdatedAt(latestStockUpdate(inventories));
       })
       .catch((err) => { if (!cancelled) setError(err.message); })
       // Cleared last, so the panels never render for a frame with the data still
@@ -403,6 +439,32 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
         .hp-dot--low { background: var(--amber); }
         .hp-dot--critical { background: var(--red); }
 
+        /* ===== DETAILED BLOOD AVAILABILITY ===== */
+        .hp-availability-page { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: clamp(9px, 1.2vh, 14px); padding: 2px 2px 12px; }
+        .hp-availability-panel { background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); padding: clamp(12px, 1.7vh, 18px) clamp(12px, 1.4vw, 20px); }
+        .hp-availability-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
+        .hp-availability-heading { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; }
+        .hp-availability-note { color: var(--ink-muted); font-size: 12px; line-height: 1.45; margin-top: 3px; }
+        .hp-availability-updated { flex: 0 0 auto; text-align: right; color: var(--ink-muted); font-size: 12px; line-height: 1.4; }
+        .hp-availability-updated strong { display: block; color: var(--ink); font-weight: 700; }
+        .hp-availability-scroll-note { color: var(--ink-muted); font-size: 12px; margin: 0 0 7px; }
+        .hp-availability-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+        .hp-availability-table { width: 100%; min-width: 620px; border-collapse: collapse; }
+        .hp-availability-table th { padding: 10px 12px; background: #F8F9FA; color: var(--ink-muted); font-size: 12px; font-weight: 700; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+        .hp-availability-table td { padding: 10px 12px; font-size: 13px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+        .hp-availability-table tbody tr:last-child td { border-bottom: 0; }
+        .hp-availability-group { font-weight: 800; color: var(--navy); }
+        .hp-availability-total { font-weight: 800; white-space: nowrap; }
+        .hp-availability-bank { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+        .hp-availability-badge { display: inline-flex; align-items: center; border-radius: 20px; padding: 3px 8px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+        .hp-availability-badge--sufficient { color: var(--green); background: #EAF4EE; }
+        .hp-availability-badge--low { color: #A8690F; background: #FBF1E3; }
+        .hp-availability-badge--critical { color: var(--red); background: #FBE9EC; }
+        .hp-availability-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 11px; }
+        .hp-availability-legend span { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); font-size: 12px; }
+        .hp-availability-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .hp-availability-empty { color: var(--ink-muted); font-size: 13px; padding: 14px 2px; }
+
         .hp-legend { display: flex; gap: clamp(8px, 1vw, 16px); margin-top: clamp(7px, 1.15vh, 12px); flex-wrap: wrap; }
         .hp-legend span { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-muted); font-weight: 500; }
         .hp-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
@@ -498,7 +560,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
 
         <div className="hp-role">{user.role === "ADMIN" ? "ADMINISTRATOR" : "HOSPITAL STAFF"}</div>
 
-        {/* Dashboard, Request history and Settings are wired; the other three are still the mockup's inert entries. */}
+        {/* Dashboard, Blood Availability, Request history and Settings are wired; other mockup entries remain inert. */}
         <nav className="hp-nav" onClick={() => setMobileMenuOpen(false)}>
           <button
             type="button" className={view === "dashboard" ? "is-active" : ""}
@@ -515,8 +577,18 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
           >
             <ClockIcon /> Request history
           </button>
-          <button type="button"><DropletIcon /> Blood Availability</button>
-          <button type="button"><ChartIcon /> Report</button>
+          <button
+            type="button" className={view === "availability" ? "is-active" : ""}
+            aria-current={view === "availability" ? "page" : undefined}
+            onClick={() => setView("availability")}
+          >
+            <DropletIcon /> Blood Availability
+          </button>
+          <button
+            type="button" className={view === "reports" ? "is-active" : ""}
+            aria-current={view === "reports" ? "page" : undefined}
+            onClick={() => setView("reports")}
+          ><ChartIcon /> Report</button>
           <button
             type="button" className={view === "settings" ? "is-active" : ""}
             aria-current={view === "settings" ? "page" : undefined}
@@ -534,8 +606,8 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
         <div className="hp-top">
           <MobileMenuToggle open={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)} controls="hp-sidebar" />
           <div>
-            <div className="hp-title">{view === "settings" ? "Profile Settings" : view === "history" ? "Request history" : (hospital.name ?? "Hospital Portal")}</div>
-            <div className="hp-sub">{view === "settings" ? "Your name, email and password" : view === "history" ? "Your hospital's fulfilled, rejected and cancelled requests" : "Blood request desk"}</div>
+            <div className="hp-title">{view === "settings" ? "Profile Settings" : view === "history" ? "Request history" : view === "availability" ? "Blood Availability" : view === "reports" ? "Hospital Reports" : (hospital.name ?? "Hospital Portal")}</div>
+            <div className="hp-sub">{view === "settings" ? "Your name, email and password" : view === "history" ? "Your hospital's fulfilled, rejected and cancelled requests" : view === "availability" ? "Current usable stock across Makeni blood banks" : view === "reports" ? "Request demand and fulfillment over time" : "Blood request desk"}</div>
           </div>
           <div className="hp-top-right">
             <div className="hp-date"><CalendarIcon /> Today, {formatHeaderDate(today)}</div>
@@ -552,6 +624,77 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
         {view === "settings" && <ProfileSettings onUserUpdated={onUserUpdated} />}
 
         {view === "history" && <RequestHistoryPanel side="hospital" />}
+
+        {view === "reports" && <HospitalReports />}
+
+        {view === "availability" && loading && (
+          <div className="hp-loading"><div className="hp-sub">Loading blood availability…</div></div>
+        )}
+
+        {view === "availability" && !loading && error && (
+          <div className="hp-error"><div className="hp-error-msg">{error}</div></div>
+        )}
+
+        {view === "availability" && !loading && !error && (
+          <section className="hp-availability-page" aria-label="Blood availability by blood group and blood bank">
+            <div className="hp-availability-panel">
+              <div className="hp-availability-head">
+                <div>
+                  <div className="hp-availability-heading">Current usable stock</div>
+                  <div className="hp-availability-note">Expired units are excluded. Status is based on each bank's own stock.</div>
+                </div>
+                <div className="hp-availability-updated" aria-live="polite">
+                  Latest stock change
+                  <strong>{stockUpdatedAt ? formatDateTime(stockUpdatedAt) : "No stock update recorded"}</strong>
+                </div>
+              </div>
+
+              {availabilityRows[0]?.banks.length === 0 ? (
+                <div className="hp-availability-empty">No blood banks are currently available.</div>
+              ) : (
+                <>
+                  <div className="hp-availability-scroll-note">Scroll horizontally on smaller screens to view every blood bank.</div>
+                  <div className="hp-availability-table-wrap">
+                    <table className="hp-availability-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Blood group</th>
+                          <th scope="col">Total usable units</th>
+                          {availabilityRows[0]?.banks.map((bank) => (
+                            <th scope="col" key={bank.bankId}>{bank.bankName}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {availabilityRows.map((row) => (
+                          <tr key={row.group}>
+                            <td className="hp-availability-group">{row.group}</td>
+                            <td className="hp-availability-total">{row.totalUnits.toLocaleString("en-GB")} units</td>
+                            {row.banks.map((bank) => (
+                              <td key={bank.bankId}>
+                                <div className="hp-availability-bank">
+                                  <strong>{bank.units.toLocaleString("en-GB")} units</strong>
+                                  <span className={`hp-availability-badge hp-availability-badge--${bank.status.toLowerCase()}`}>
+                                    {titleCase(bank.status)}
+                                  </span>
+                                </div>
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="hp-availability-legend" aria-label="Stock status guide">
+                    <span><i style={{ background: "#1E7F45" }} /> Sufficient</span>
+                    <span><i style={{ background: "#D98A1F" }} /> Low</span>
+                    <span><i style={{ background: "#C8102E" }} /> Critical</span>
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
+        )}
 
         {view === "dashboard" && loading && (
           <div className="hp-loading"><div className="hp-sub">Loading request desk…</div></div>

@@ -90,4 +90,15 @@ public interface BloodRequestContributionRepository extends JpaRepository<BloodR
         @Param("start") Instant start,
         @Param("end") Instant end
     );
+
+    /** Units received for one hospital's requests raised in the selected cohort, regardless of contribution date. */
+    @Query("""
+        select c.bloodRequest.bloodType as bloodType, sum(c.unitsContributed) as total
+        from BloodRequestContribution c
+        where c.bloodRequest.hospital.id = :hospitalId
+          and c.bloodRequest.createdAt >= :from and c.bloodRequest.createdAt < :to
+        group by c.bloodRequest.bloodType
+        """)
+    List<BloodTypeCount> sumHospitalReportReceivedUnitsByBloodType(
+        @Param("hospitalId") UUID hospitalId, @Param("from") Instant from, @Param("to") Instant to);
 }

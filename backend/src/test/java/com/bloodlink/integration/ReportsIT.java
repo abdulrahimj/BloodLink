@@ -404,6 +404,76 @@ class ReportsIT {
         }
     }
 
+    @Test
+    void hospitalReportSummarisesOnlyRequestsRaisedInRangeAndIncludesTheirLaterContributions() throws Exception {
+        User staff = user("Hospital Report Staff", Role.HOSPITAL_STAFF);
+        String token = signIn(staff);
+        BloodBank contributingBank = bank("Hospital Report Bank " + mark);
+
+        BloodRequest partlyFilled = reportRequest(BloodType.A_POSITIVE, UrgencyLevel.EMERGENCY,
+            RequestStatus.PARTIALLY_FULFILLED, 5, "2001-04-02T12:00:00Z", staff.getHospital());
+        BloodRequest fulfilled = reportRequest(BloodType.O_NEGATIVE, UrgencyLevel.ROUTINE,
+            RequestStatus.FULFILLED, 3, "2001-04-12T12:00:00Z", staff.getHospital());
+        reportRequest(BloodType.AB_POSITIVE, UrgencyLevel.URGENT,
+            RequestStatus.REJECTED, 7, "2001-04-22T12:00:00Z", staff.getHospital());
+        BloodRequest outsideRange = reportRequest(BloodType.A_POSITIVE, UrgencyLevel.EMERGENCY,
+            RequestStatus.FULFILLED, 9, "2001-01-31T23:59:59Z", staff.getHospital());
+        com.bloodlink.domain.Hospital anotherHospital = new com.bloodlink.domain.Hospital();
+        anotherHospital.setName("Other Report Hospital " + mark);
+        anotherHospital.setLocation("Makeni");
+        anotherHospital.setContactPhone("076 000 000");
+        anotherHospital = hospitalRepository.save(anotherHospital);
+        reportRequest(BloodType.B_POSITIVE, UrgencyLevel.ROUTINE, RequestStatus.FULFILLED,
+            11, "2001-04-25T12:00:00Z", anotherHospital);
+
+        // The first request belongs to the selected cohort even though these units arrived after the selected dates.
+        contribution(partlyFilled, contributingBank, 2, Instant.parse("2001-05-01T00:00:00Z"));
+        contribution(fulfilled, contributingBank, 3, Instant.parse("2001-04-13T12:00:00Z"));
+        contribution(outsideRange, contributingBank, 9, Instant.parse("2001-04-15T12:00:00Z"));
+        flush();
+
+        mockMvc.perform(get("/api/hospital/reports/requests?from=2001-02-01&to=2001-04-30")
+                .header("Authorization", bearer(token)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.from").value("2001-02-01"))
+            .andExpect(jsonPath("$.to").value("2001-04-30"))
+            .andExpect(jsonPath("$.totalRequests").value(3))
+            .andExpect(jsonPath("$.unitsRequested").value(15))
+            .andExpect(jsonPath("$.unitsReceived").value(5))
+            .andExpect(jsonPath("$.openRequests").value(1))
+            .andExpect(jsonPath("$.openEmergencies").value(1))
+            .andExpect(jsonPath("$.byMonth.length()").value(3))
+            .andExpect(jsonPath("$.byMonth[0].month").value("2001-02"))
+            .andExpect(jsonPath("$.byMonth[0].requestCount").value(0))
+            .andExpect(jsonPath("$.byMonth[2].requestCount").value(3))
+            .andExpect(jsonPath("$.byMonth[2].unitsRequested").value(15))
+            .andExpect(jsonPath("$.byBloodType.length()").value(8))
+            .andExpect(jsonPath("$.byBloodType[0].bloodType").value("A+"))
+            .andExpect(jsonPath("$.byBloodType[0].requestedUnits").value(5))
+            .andExpect(jsonPath("$.byBloodType[0].receivedUnits").value(2))
+            .andExpect(jsonPath("$.byBloodType[5].bloodType").value("O-"))
+            .andExpect(jsonPath("$.byBloodType[5].receivedUnits").value(3))
+            .andExpect(jsonPath("$.byStatus.length()").value(5))
+            .andExpect(jsonPath("$.byStatus[1].label").value("PARTIALLY_FULFILLED"))
+            .andExpect(jsonPath("$.byStatus[1].count").value(1))
+            .andExpect(jsonPath("$.patientReference").doesNotExist());
+
+        mockMvc.perform(get("/api/hospital/reports/requests?from=2001-05-01&to=2001-04-30")
+                .header("Authorization", bearer(token)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.from").exists());
+    }
+
+    @Test
+    void onlyHospitalStaffCanReadTheHospitalReport() throws Exception {
+        String path = "/api/hospital/reports/requests";
+        for (Role role : List.of(Role.ADMIN, Role.DONOR, Role.BLOOD_BANK_STAFF)) {
+            mockMvc.perform(get(path).header("Authorization", bearer(signIn(user("Not Hospital Staff", role)))))
+                .andExpect(status().isForbidden());
+        }
+        mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+    }
+
     // ---------- seed helpers ----------
 
     private BloodBank bank(String name) {
@@ -424,6 +494,18 @@ class ReportsIT {
         request.setHospital(hospitalRepository.findAllByOrderByNameAsc().get(0));
         request.setBloodType(type);
         request.setUnitsRequested(4);
+        request.setUrgencyLevel(urgency);
+        request.setStatus(status);
+        request.setCreatedAt(Instant.parse(createdAt));
+        return requestRepository.save(request);
+    }
+
+    private BloodRequest reportRequest(BloodType type, UrgencyLevel urgency, RequestStatus status,
+                                       int units, String createdAt, com.bloodlink.domain.Hospital hospital) {
+        BloodRequest request = new BloodRequest();
+        request.setHospital(hospital);
+        request.setBloodType(type);
+        request.setUnitsRequested(units);
         request.setUrgencyLevel(urgency);
         request.setStatus(status);
         request.setCreatedAt(Instant.parse(createdAt));

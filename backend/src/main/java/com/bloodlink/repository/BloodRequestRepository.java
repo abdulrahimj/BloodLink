@@ -1,6 +1,7 @@
 package com.bloodlink.repository;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -45,6 +46,53 @@ public interface BloodRequestRepository
     /** The same, of one urgency: "Emergency Cases" when passed EMERGENCY and the open statuses. */
     long countByHospitalIdAndUrgencyLevelAndStatusIn(
         UUID hospitalId, UrgencyLevel urgencyLevel, Collection<RequestStatus> statuses);
+
+    /** Request outcomes for one hospital's report cohort, grouped by the request's creation date. */
+    @Query("""
+        select r.status as status, count(r) as total from BloodRequest r
+        where r.hospital.id = :hospitalId and r.createdAt >= :from and r.createdAt < :to
+        group by r.status
+        """)
+    List<StatusCount> countHospitalReportByStatus(
+        @Param("hospitalId") UUID hospitalId, @Param("from") Instant from, @Param("to") Instant to);
+
+    /** Requested units by blood group, for the same hospital and request-creation-date cohort. */
+    @Query("""
+        select r.bloodType as bloodType, sum(r.unitsRequested) as total from BloodRequest r
+        where r.hospital.id = :hospitalId and r.createdAt >= :from and r.createdAt < :to
+        group by r.bloodType
+        """)
+    List<BloodTypeCount> sumHospitalReportRequestedUnitsByBloodType(
+        @Param("hospitalId") UUID hospitalId, @Param("from") Instant from, @Param("to") Instant to);
+
+    /** Open emergency requests in the report cohort; contributions may have arrived after its selected dates. */
+    @Query("""
+        select count(r) from BloodRequest r
+        where r.hospital.id = :hospitalId and r.createdAt >= :from and r.createdAt < :to
+          and r.urgencyLevel = :urgency and r.status in :statuses
+        """)
+    long countHospitalReportOpenEmergencies(
+        @Param("hospitalId") UUID hospitalId, @Param("from") Instant from, @Param("to") Instant to,
+        @Param("urgency") UrgencyLevel urgency, @Param("statuses") Collection<RequestStatus> statuses);
+
+    /** Monthly counts and requested units, with month boundaries explicitly in UTC. */
+    @Query(value = """
+        select date_trunc('month', r.created_at at time zone 'UTC') as month,
+               count(*) as "requestCount", sum(r.units_requested) as "unitsRequested"
+        from blood_requests r
+        where r.hospital_id = :hospitalId and r.created_at >= :from and r.created_at < :to
+        group by date_trunc('month', r.created_at at time zone 'UTC')
+        order by month
+        """, nativeQuery = true)
+    List<HospitalMonthlyRequestCount> countHospitalReportByMonth(
+        @Param("hospitalId") UUID hospitalId, @Param("from") Instant from, @Param("to") Instant to);
+
+    /** One UTC month and its request count and units requested. */
+    interface HospitalMonthlyRequestCount {
+        LocalDateTime getMonth();
+        long getRequestCount();
+        long getUnitsRequested();
+    }
 
     /**
      * Every request's status counted, citywide, for the Request Outcomes chart, in one grouped query.

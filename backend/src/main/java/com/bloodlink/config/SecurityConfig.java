@@ -114,6 +114,7 @@ public class SecurityConfig {
                 // The Hospital dashboard's cards, and Request history (Business Rule 36): not ADMIN, who has the
                 // Audit Log and Reports; both refused again in the services.
                 .requestMatchers(HttpMethod.GET, "/api/requests/summary").hasRole(Role.HOSPITAL_STAFF.name())
+                .requestMatchers("/api/hospital/reports/**").hasRole(Role.HOSPITAL_STAFF.name())
                 .requestMatchers(HttpMethod.GET, "/api/requests/history").hasAnyRole(
                     Role.HOSPITAL_STAFF.name(), Role.BLOOD_BANK_STAFF.name())
                 // ADMIN stays here for REJECT; RequestService.act refuses an ADMIN's CONTRIBUTE (a URL rule can't see it).
