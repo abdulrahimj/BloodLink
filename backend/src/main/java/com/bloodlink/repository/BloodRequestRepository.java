@@ -142,6 +142,25 @@ public interface BloodRequestRepository
         """)
     long countFilledByMoreThanOneBankCreatedBetween(@Param("from") Instant from, @Param("to") Instant to);
 
+    // ---------- one bank's request report ----------
+
+    String BANK_REPORT_SCOPE = """
+        exists (select 1 from BloodRequestContribution c where c.bloodRequest = r and c.bloodBank.id = :bankId)
+        or exists (select 1 from BloodRequestDecline d where d.bloodRequest = r and d.bloodBank.id = :bankId)
+        """;
+
+    @Query("select r.status as status, count(r) as total from BloodRequest r where r.createdAt >= :from and r.createdAt < :to and (" + BANK_REPORT_SCOPE + ") group by r.status")
+    List<StatusCount> countBankReportByStatus(@Param("bankId") UUID bankId, @Param("from") Instant from, @Param("to") Instant to);
+
+    @Query("select r.bloodType as bloodType, count(r) as total from BloodRequest r where r.createdAt >= :from and r.createdAt < :to and (" + BANK_REPORT_SCOPE + ") group by r.bloodType")
+    List<BloodTypeCount> countBankReportByBloodType(@Param("bankId") UUID bankId, @Param("from") Instant from, @Param("to") Instant to);
+
+    @Query("select r.urgencyLevel as urgency, count(r) as total from BloodRequest r where r.createdAt >= :from and r.createdAt < :to and (" + BANK_REPORT_SCOPE + ") group by r.urgencyLevel")
+    List<UrgencyCount> countBankReportByUrgency(@Param("bankId") UUID bankId, @Param("from") Instant from, @Param("to") Instant to);
+
+    @Query("select count(r) from BloodRequest r where r.createdAt >= :from and r.createdAt < :to and (" + BANK_REPORT_SCOPE + ") and (select count(distinct c2.bloodBank.id) from BloodRequestContribution c2 where c2.bloodRequest = r) >= 2")
+    long countBankReportMultiBank(@Param("bankId") UUID bankId, @Param("from") Instant from, @Param("to") Instant to);
+
     // "Units Issued" now lives on BloodRequestContributionRepository, summed from the units each bank actually issued,
     // since a request's full size is no longer one bank's contribution.
 }

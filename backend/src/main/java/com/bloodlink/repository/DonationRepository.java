@@ -91,6 +91,13 @@ public interface DonationRepository extends JpaRepository<Donation, UUID> {
         """)
     List<BloodTypeCount> countPerBloodTypeBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    @Query(value = "select date_trunc('month', donation_date)::date as bucket, count(*) as total from donations where blood_bank_id = :bankId and donation_date between :from and :to group by bucket order by bucket", nativeQuery = true)
+    List<MonthlyDonationCount> countMonthlyAtBankBetween(@Param("bankId") UUID bankId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    @Query("select d.bloodType as bloodType, count(d) as total from Donation d where d.bloodBank.id = :bankId and d.donationDate between :from and :to group by d.bloodType")
+    List<BloodTypeCount> countPerBloodTypeAtBankBetween(@Param("bankId") UUID bankId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+
     /** A named count — one bank's donations, from {@link #countPerBankBetween}. */
     interface LabelCount {
         String getLabel();

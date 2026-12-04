@@ -46,6 +46,15 @@ public interface DonorRepository extends JpaRepository<Donor, UUID> {
     @Query("select count(d) from Donor d where d.lastDonationDate is null or d.lastDonationDate < :cutoff")
     long countEligibleBefore(@Param("cutoff") LocalDate cutoff);
 
+    @Query("select count(d) from Donor d where exists (select 1 from Donation don where don.donor = d and don.bloodBank.id = :bankId) and (d.lastDonationDate is null or d.lastDonationDate < :cutoff)")
+    long countBankRosterEligible(@Param("bankId") UUID bankId, @Param("cutoff") LocalDate cutoff);
+
+    @Query("select d.bloodType as bloodType, count(d) as total from Donor d where exists (select 1 from Donation don where don.donor = d and don.bloodBank.id = :bankId) group by d.bloodType")
+    List<BloodTypeCount> countBankRosterByBloodType(@Param("bankId") UUID bankId);
+
+    @Query("select count(distinct d.id) from Donor d where exists (select 1 from Donation don where don.donor = d and don.bloodBank.id = :bankId)")
+    long countBankRoster(@Param("bankId") UUID bankId);
+
     /** Donors per profile blood group; a null group is donors not yet typed. */
     @Query("select d.bloodType as bloodType, count(d) as total from Donor d group by d.bloodType")
     List<BloodTypeCount> countByBloodType();

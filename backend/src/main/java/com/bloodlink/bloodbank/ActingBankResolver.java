@@ -62,6 +62,20 @@ public class ActingBankResolver {
      * CONTRIBUTE): active BLOOD_BANK_STAFF only, as their own bank, never ADMIN; the role is checked before any read.
      */
     public BloodBank resolveForStockChange(AuthenticatedUser principal, String action) {
+        return requireOwnBankStaff(principal, action).getBloodBank();
+    }
+
+    /** The authenticated active staff member's initialized own bank for bank-private reads that need its fields. */
+    public BloodBank resolveOwnBank(AuthenticatedUser principal, String action) {
+        User user = requireOwnBankStaff(principal, action);
+        UUID bankId = user.getBloodBank().getId();
+        // User.bloodBank is lazy. Load the facility row explicitly so callers can safely read its name
+        // after this resolver returns and its repository session closes.
+        return bloodBankRepository.findById(bankId)
+            .orElseThrow(() -> new NotFoundException("No blood bank found for this account."));
+    }
+
+    private User requireOwnBankStaff(AuthenticatedUser principal, String action) {
         refuseUnlessBankStaff(principal, action);
         User user = userRepository.findById(principal.getId())
             .orElseThrow(() -> new NotFoundException("Account not found."));
@@ -71,7 +85,7 @@ public class ActingBankResolver {
         if (user.getBloodBank() == null) {
             throw new AccessDeniedException("This account is not assigned to a blood bank.");
         }
-        return user.getBloodBank();
+        return user;
     }
 
     /**

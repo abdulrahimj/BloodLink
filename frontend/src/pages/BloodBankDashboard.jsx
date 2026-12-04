@@ -438,7 +438,7 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
             <GridIcon /> Dashboard
           </button>
           <button type="button" onClick={() => onNavigate("inventory")}><DropletOutlineIcon /> Blood Inventory</button>
-          <button type="button"><TruckIcon /> Blood Logistics</button>
+          <button type="button" className={activeView === "reports" ? "is-active" : ""} aria-current={activeView === "reports" ? "page" : undefined} onClick={() => onNavigate("reports")}><ChartIcon /> Reports</button>
           <button type="button" onClick={() => onNavigate("donors")}><UsersIcon /> Donors</button>
           <button type="button" onClick={() => onNavigate("history")}><ClockIcon /> Request history</button>
           <button

@@ -75,8 +75,12 @@ public final class ReportCsv {
     // ---------- one file per section ----------
 
     public static byte[] stock(StockReport report, LocalDate today) {
+        return stock(report, today, "all blood banks");
+    }
+
+    public static byte[] stock(StockReport report, LocalDate today, String scope) {
         ReportCsv csv = new ReportCsv()
-            .row("BloodLink report", "Stock overview (all blood banks)")
+            .row("BloodLink report", "Stock overview (" + scope + ")")
             .row("As of", today.toString())
             .blank()
             .row("Measure", "Units")
@@ -98,8 +102,13 @@ public final class ReportCsv {
     }
 
     public static byte[] requests(RequestReport report) {
-        return new ReportCsv()
-            .row("BloodLink report", "Hospital requests")
+        return requests(report, null);
+    }
+
+    public static byte[] requests(RequestReport report, String scope) {
+        ReportCsv csv = new ReportCsv().row("BloodLink report", "Hospital requests");
+        if (scope != null) csv.row("Scope", scope);
+        return csv
             .row("From", report.from().toString())
             .row("To", report.to().toString())
             .blank()
@@ -115,8 +124,14 @@ public final class ReportCsv {
     }
 
     public static byte[] donations(DonationReport report) {
+        return donations(report, null);
+    }
+
+    public static byte[] donations(DonationReport report, String scope) {
         ReportCsv csv = new ReportCsv()
-            .row("BloodLink report", "Donations")
+            .row("BloodLink report", "Donations");
+        if (scope != null) csv.row("Scope", scope);
+        csv
             .row("From", report.from().toString())
             .row("To", report.to().toString())
             .row("Total donations", report.total())
@@ -131,8 +146,13 @@ public final class ReportCsv {
     }
 
     public static byte[] donors(DonorReport report, LocalDate today) {
-        return new ReportCsv()
-            .row("BloodLink report", "Donors")
+        return donors(report, today, null);
+    }
+
+    public static byte[] donors(DonorReport report, LocalDate today, String scope) {
+        ReportCsv csv = new ReportCsv().row("BloodLink report", "Donors");
+        if (scope != null) csv.row("Scope", scope);
+        return csv
             .row("As of", today.toString())
             .blank()
             .row("Measure", "Donors")
@@ -151,5 +171,13 @@ public final class ReportCsv {
     /** "bloodlink-report-stock-2026-10-15.csv", for the sections with no date range. */
     public static String fileName(String section, LocalDate asOf) {
         return "bloodlink-report-" + section + "-" + asOf + ".csv";
+    }
+
+    public static String bankFileName(String section, String bankId, LocalDate from, LocalDate to) {
+        return "bloodlink-report-bank-" + bankId + "-" + section + "-" + from + "-to-" + to + ".csv";
+    }
+
+    public static String bankFileName(String section, String bankId, LocalDate asOf) {
+        return "bloodlink-report-bank-" + bankId + "-" + section + "-" + asOf + ".csv";
     }
 }

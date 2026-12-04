@@ -506,7 +506,7 @@ export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNav
         <nav className="bi-nav" onClick={() => setMobileMenuOpen(false)}>
           <button type="button" onClick={() => onNavigate("dashboard")}><GridIcon /> Dashboard</button>
           <button type="button" className="is-active"><DropletOutlineIcon /> Blood Inventory</button>
-          <button type="button"><TruckIcon /> Blood Logistics</button>
+          <button type="button" onClick={() => onNavigate("reports")}><ChartIcon /> Reports</button>
           <button type="button" onClick={() => onNavigate("donors")}><UsersIcon /> Donors</button>
           <button type="button" onClick={() => onNavigate("history")}><ClockIcon /> Request history</button>
           <button type="button" onClick={() => onNavigate("settings")}><GearIcon /> Settings</button>

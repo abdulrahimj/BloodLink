@@ -95,7 +95,7 @@ export default function BloodBankRequestHistory({ user, onSignOut, onNavigate })
         <nav className="bd-nav" onClick={() => setMobileMenuOpen(false)}>
           <button type="button" onClick={() => onNavigate("dashboard")}><GridIcon /> Dashboard</button>
           <button type="button" onClick={() => onNavigate("inventory")}><DropletOutlineIcon /> Blood Inventory</button>
-          <button type="button"><TruckIcon /> Blood Logistics</button>
+          <button type="button" onClick={() => onNavigate("reports")}><ChartIcon /> Reports</button>
           <button type="button" onClick={() => onNavigate("donors")}><UsersIcon /> Donors</button>
           <button type="button" className="is-active" aria-current="page"><ClockIcon /> Request history</button>
           <button type="button" onClick={() => onNavigate("settings")}><GearIcon /> Settings</button>
@@ -131,6 +131,7 @@ export default function BloodBankRequestHistory({ user, onSignOut, onNavigate })
 function GridIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>); }
 function DropletOutlineIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M12 2S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>); }
 function TruckIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M2 7h11v10H2zM13 10h4.5l3.5 3.5V17h-8"/><circle cx="6.5" cy="18.5" r="1.8"/><circle cx="17" cy="18.5" r="1.8"/></svg>); }
+function ChartIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M4 19V5M4 19h17M7 15l4-4 3 2 6-7M17 6h3v3"/></svg>); }
 function UsersIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.6 3.1-5.6 7-5.6s7 2 7 5.6"/><path d="M17 8.5a3 3 0 1 0 0-.2M18 14.6c2.4.5 4 2.4 4 5.4"/></svg>); }
 function ClockIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>); }
 function GearIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="12" cy="12" r="3.4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>); }

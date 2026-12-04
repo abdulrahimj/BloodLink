@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   getStockReport, getRequestReport, getDonationReport, getDonorReport, downloadReportCsv,
 } from "../api/admin.js";
+import { getBankStockReport, getBankRequestReport, getBankDonationReport, getBankDonorReport, downloadBankReportCsv } from "../api/bankReports.js";
 import {
   defaultReportRange, validateReportRange, describeRange, formatRate, barPercent, maxCount,
   describeStockStatus, requestStatusLabel, urgencyLabel, isReportEmpty, countNoun, shareOf,
@@ -45,17 +46,18 @@ function saveFile({ blob, fileName }) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-export default function AdminReports() {
+export default function AdminReports({ bankId = null }) {
+  const bankScoped = bankId != null;
   // `range` is what the dated sections show; `draft` is what the inputs hold until
   // Apply, so typing a year digit by digit never fires a request per keystroke.
   const [range, setRange] = useState(() => defaultReportRange());
   const [draft, setDraft] = useState(range);
   const [rangeError, setRangeError] = useState(null);
 
-  const loadStock = useCallback(() => getStockReport(), []);
-  const loadDonors = useCallback(() => getDonorReport(), []);
-  const loadRequests = useCallback(() => getRequestReport(range), [range]);
-  const loadDonations = useCallback(() => getDonationReport(range), [range]);
+  const loadStock = useCallback(() => bankScoped ? getBankStockReport(bankId) : getStockReport(), [bankScoped, bankId]);
+  const loadDonors = useCallback(() => bankScoped ? getBankDonorReport(bankId) : getDonorReport(), [bankScoped, bankId]);
+  const loadRequests = useCallback(() => bankScoped ? getBankRequestReport(bankId, range) : getRequestReport(range), [bankScoped, bankId, range]);
+  const loadDonations = useCallback(() => bankScoped ? getBankDonationReport(bankId, range) : getDonationReport(range), [bankScoped, bankId, range]);
 
   const [stock, reloadStock] = useSection(loadStock);
   const [requests, reloadRequests] = useSection(loadRequests);
@@ -83,6 +85,20 @@ export default function AdminReports() {
         /* Each section keeps its natural height and the page scrolls. .ad-panel is
            built to shrink into a fixed-height dashboard (min-height: 0), which here
            would squash every section into the window instead. */
+        .ar-scroll .ad-panel { background: #FFF; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: clamp(12px, 1.5vh, 18px) clamp(13px, 1.2vw, 20px); display: flex; flex-direction: column; }
+        .ar-scroll .ad-panel-head { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: clamp(6px, 1vh, 12px); }
+        .ar-scroll .ad-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; }
+        .ar-scroll .ad-panel-head-right { display: flex; align-items: center; gap: 10px; }
+        .ar-scroll .ad-table { width: 100%; border-collapse: collapse; }
+        .ar-scroll .ad-table th { text-align: left; font-size: 12px; color: var(--ink-muted); font-weight: 700; border-bottom: 1px solid var(--line); padding: 7px 8px; }
+        .ar-scroll .ad-table td { font-size: 13px; padding: 8px; border-bottom: 1px solid var(--line); }
+        .ar-scroll .ad-table-scroll { overflow-x: auto; }
+        .ar-scroll .ad-act { background: #FFF; border: 1.5px solid var(--line); border-radius: 6px; cursor: pointer; color: var(--ink); font-family: inherit; font-size: 12px; font-weight: 700; padding: 7px 10px; }
+        .ar-scroll .ad-act--edit { border-color: rgba(28,58,94,.35); color: var(--navy); }
+        .ar-scroll .ad-new { background: var(--navy); color: #FFF; border: none; border-radius: 7px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 700; padding: 8px 14px; }
+        .ar-scroll .ad-error-msg { color: var(--red); font-weight: 600; font-size: 14px; }
+        .ar-scroll .ad-retry { border: 1px solid var(--line); border-radius: 6px; background: #FFF; padding: 7px 12px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+        .ar-scroll .ad-empty { font-size: 14px; color: var(--ink-muted); padding: 12px 2px; }
         .ar-scroll > * { flex: 0 0 auto; }
 
         /* range bar */
@@ -196,31 +212,31 @@ export default function AdminReports() {
       </form>
 
       <Section
-        section="stock" title="Stock overview" sub="All blood banks, as of today"
-        state={stock} onRetry={reloadStock} emptyText="No blood banks yet."
+        section="stock" title="Stock overview" sub={bankScoped ? "This blood bank, as of today" : "All blood banks, as of today"}
+        state={stock} onRetry={reloadStock} emptyText="No blood banks yet." bankId={bankId}
       >
-        {(data) => <StockBody data={data} />}
+        {(data) => <StockBody data={data} bankScoped={bankScoped} />}
       </Section>
 
       <Section
-        section="requests" title="Hospital requests" range={range}
-        sub={`Raised between ${describeRange(range)}`}
+        section="requests" title="Hospital requests" range={range} bankId={bankId}
+        sub={`${bankScoped ? "Involving this blood bank, raised" : "Raised"} between ${describeRange(range)}`}
         state={requests} onRetry={reloadRequests} emptyText="No data for this period."
       >
         {(data) => <RequestsBody data={data} />}
       </Section>
 
       <Section
-        section="donations" title="Donations" range={range}
-        sub={`Recorded between ${describeRange(range)}`}
+        section="donations" title="Donations" range={range} bankId={bankId}
+        sub={`${bankScoped ? "Recorded at this blood bank between" : "Recorded between"} ${describeRange(range)}`}
         state={donations} onRetry={reloadDonations} emptyText="No data for this period."
       >
-        {(data) => <DonationsBody data={data} />}
+        {(data) => <DonationsBody data={data} bankScoped={bankScoped} />}
       </Section>
 
       <Section
-        section="donors" title="Donors" sub="Registered donors and who can donate today — counts only, no personal details"
-        state={donors} onRetry={reloadDonors} emptyText="No donors registered yet."
+        section="donors" title="Donors" sub={bankScoped ? "Donors who have donated here and who can donate today — counts only" : "Registered donors and who can donate today — counts only, no personal details"}
+        state={donors} onRetry={reloadDonors} emptyText="No donors registered yet." bankId={bankId}
       >
         {(data) => <DonorsBody data={data} />}
       </Section>
@@ -231,7 +247,7 @@ export default function AdminReports() {
 /**
  * One report section: heading, Download CSV for the same range, and its loading/error/empty/content state.
  */
-function Section({ section, title, sub, range, state, onRetry, emptyText, children }) {
+function Section({ section, title, sub, range, bankId, state, onRetry, emptyText, children }) {
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState(null);
 
@@ -239,7 +255,7 @@ function Section({ section, title, sub, range, state, onRetry, emptyText, childr
     setDownloading(true);
     setDownloadError(null);
     try {
-      saveFile(await downloadReportCsv(section, range));
+      saveFile(await (bankId == null ? downloadReportCsv(section, range) : downloadBankReportCsv(bankId, section, range)));
     } catch (err) {
       setDownloadError(err.message);
     } finally {
@@ -316,12 +332,12 @@ function Bars({ rows, label = (r) => r.label, value = (r) => r.count, tone = () 
 
 // ---------- section bodies ----------
 
-function StockBody({ data }) {
+function StockBody({ data, bankScoped = false }) {
   const criticalGroups = data.groups.filter((g) => g.status === "CRITICAL").length;
   return (
     <>
       <div className="ar-figures">
-        <Figure value={data.totalUnits.toLocaleString("en-GB")} label="Total usable units" note="Every blood bank, every group" />
+        <Figure value={data.totalUnits.toLocaleString("en-GB")} label="Total usable units" note={bankScoped ? "At this blood bank, across all groups" : "Every blood bank, every group"} />
         {/* pastExpiryUnits are expired units awaiting write-off: counted in no figure here (Business Rule 24). */}
         <Figure
           value={data.expiringSoonUnits.toLocaleString("en-GB")} tone="amber"
@@ -332,13 +348,13 @@ function StockBody({ data }) {
         />
         <Figure
           value={criticalGroups} tone={criticalGroups > 0 ? "red" : "green"}
-          label="Critical groups citywide" note="Under 15 units across all banks"
+          label={bankScoped ? "Critical groups" : "Critical groups citywide"} note={bankScoped ? "Under 15 usable units at this bank" : "Under 15 units across all banks"}
         />
       </div>
 
       <div className="ar-grid">
         <div>
-          <div className="ar-block-title">Units per blood group, all banks</div>
+          <div className="ar-block-title">{bankScoped ? "Units per blood group" : "Units per blood group, all banks"}</div>
           <Bars
             rows={data.groups} label={(g) => g.bloodType} value={(g) => g.units}
             tone={(g) => describeStockStatus(g.status).tone}
@@ -349,7 +365,7 @@ function StockBody({ data }) {
           />
         </div>
         <div>
-          <div className="ar-block-title">Per blood bank</div>
+          <div className="ar-block-title">{bankScoped ? "This blood bank" : "Per blood bank"}</div>
           <div className="ad-table-scroll">
             <table className="ad-table ar-table">
               <thead>
@@ -415,7 +431,7 @@ function RequestsBody({ data }) {
   );
 }
 
-function DonationsBody({ data }) {
+function DonationsBody({ data, bankScoped = false }) {
   const monthMax = maxCount(data.byMonth);
   return (
     <>
@@ -438,7 +454,7 @@ function DonationsBody({ data }) {
       </div>
       <div className="ar-grid">
         <div>
-          <div className="ar-block-title">Per blood bank</div>
+          <div className="ar-block-title">{bankScoped ? "This blood bank" : "Per blood bank"}</div>
           <Bars rows={data.byBank} names />
         </div>
         <div>

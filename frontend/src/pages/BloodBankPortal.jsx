@@ -3,6 +3,7 @@ import BloodBankDashboard from "./BloodBankDashboard.jsx";
 import BloodBankInventory from "./BloodBankInventory.jsx";
 import BloodBankDonors from "./BloodBankDonors.jsx";
 import BloodBankRequestHistory from "./BloodBankRequestHistory.jsx";
+import BloodBankReports from "./BloodBankReports.jsx";
 import { getBloodBanks } from "../api/bloodBanks.js";
 
 /* BloodLink — Blood Bank portal shell: resolves which bank this session manages (staff go straight in,
@@ -45,6 +46,7 @@ export default function BloodBankPortal({ user, onSignOut, onUserUpdated }) {
   if (view === "inventory") return <BloodBankInventory {...shared} />;
   if (view === "donors") return <BloodBankDonors {...shared} />;
   if (view === "history") return <BloodBankRequestHistory {...shared} />;
+  if (view === "reports") return <BloodBankReports {...shared} />;
   return <BloodBankDashboard {...shared} />;
 }
 
