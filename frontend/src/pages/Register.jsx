@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { registerDonor } from "../api/auth.js";
 import PasswordChecklist from "../components/PasswordChecklist.jsx";
+import PasswordVisibilityToggle from "../components/PasswordVisibilityToggle.jsx";
 import RateLimitNotice from "../components/RateLimitNotice.jsx";
 import { meetsPasswordRule, passwordProblem } from "../lib/passwordRules.js";
 import { REGISTER_FORM, countdownKey } from "../lib/rateLimitCountdown.js";
@@ -32,6 +33,8 @@ const EMPTY_FORM = {
 
 export default function Register({ onSignedIn }) {
   const [form, setForm] = useState(EMPTY_FORM);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false);
   const [agreed, setAgreed] = useState(false);
 
   const [error, setError] = useState(null);
@@ -174,6 +177,15 @@ export default function Register({ onSignedIn }) {
         .au-field { display: flex; flex-direction: column; gap: 4px; }
         .au-field--full { grid-column: 1 / -1; }
         .au-label { font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 600; color: #3D3D3D; }
+        .au-inwrap { position: relative; display: flex; align-items: center; }
+        .au-password-toggle {
+          position: absolute; right: 8px; z-index: 1; display: grid; place-items: center;
+          padding: 5px; border: 0; background: transparent; color: #7A8188; cursor: pointer;
+          touch-action: none; line-height: 0;
+        }
+        .au-password-toggle svg { width: 17px; height: 17px; }
+        .au-password-toggle:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; border-radius: 4px; }
+        .au-input.au-input--password { padding-right: 42px; }
         .au-input, .au-select {
           width: 100%; font-family: inherit;
           font-size: clamp(11px, 1.55vh, 13.5px); font-weight: 500; color: var(--ink);
@@ -403,21 +415,29 @@ export default function Register({ onSignedIn }) {
 
             <div className="au-field">
               <label className="au-label" htmlFor="rg-pass">Password</label>
-              <input
-                id="rg-pass" className={inputClass("password")} type="password"
-                placeholder="Create a password" autoComplete="new-password"
-                value={form.password} onChange={(e) => update("password", e.target.value)}
-                aria-describedby="rg-pass-rules"
-              />
+              <div className="au-inwrap">
+                <input
+                  id="rg-pass" className={`${inputClass("password")} au-input--password`}
+                  type={passwordVisible ? "text" : "password"}
+                  placeholder="Create a password" autoComplete="new-password"
+                  value={form.password} onChange={(e) => update("password", e.target.value)}
+                  aria-describedby="rg-pass-rules"
+                />
+                <PasswordVisibilityToggle visible={passwordVisible} onVisibilityChange={setPasswordVisible} />
+              </div>
               {fieldErrors.password && <span className="au-err">{fieldErrors.password}</span>}
             </div>
             <div className="au-field">
               <label className="au-label" htmlFor="rg-pass2">Confirm Password</label>
-              <input
-                id="rg-pass2" className={inputClass("confirmPassword")} type="password"
-                placeholder="Re-enter password" autoComplete="new-password"
-                value={form.confirmPassword} onChange={(e) => update("confirmPassword", e.target.value)}
-              />
+              <div className="au-inwrap">
+                <input
+                  id="rg-pass2" className={`${inputClass("confirmPassword")} au-input--password`}
+                  type={confirmPasswordVisible ? "text" : "password"}
+                  placeholder="Re-enter password" autoComplete="new-password"
+                  value={form.confirmPassword} onChange={(e) => update("confirmPassword", e.target.value)}
+                />
+                <PasswordVisibilityToggle visible={confirmPasswordVisible} onVisibilityChange={setConfirmPasswordVisible} />
+              </div>
               {fieldErrors.confirmPassword && <span className="au-err">{fieldErrors.confirmPassword}</span>}
             </div>
             {/* Across both columns, so the five lines take two rows rather than five. */}

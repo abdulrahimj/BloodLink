@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { getSupportContact, login, requestPasswordReset } from "../api/auth.js";
+import PasswordVisibilityToggle from "../components/PasswordVisibilityToggle.jsx";
 import RateLimitNotice from "../components/RateLimitNotice.jsx";
 import { REQUEST_SENT_MESSAGE, phoneFieldProblem, telHref } from "../lib/passwordRequests.js";
 import {
@@ -20,6 +21,7 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
   // A refresh empties the box, so a running lock's number is put back and its countdown carries on.
   const [phone, setPhone] = useState(() => lockedSignInPhone(Date.now()) ?? "");
   const [password, setPassword] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [remember, setRemember] = useState(true);
 
   // `error` is the banner message; `fieldErrors` marks individual inputs when the
@@ -146,6 +148,14 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
         .au-label { font-size: clamp(10px, 1.42vh, 12.5px); font-weight: 600; color: #3D3D3D; }
         .au-inwrap { position: relative; display: flex; align-items: center; }
         .au-inwrap svg { position: absolute; left: 13px; width: clamp(14px, 2vh, 17px); height: clamp(14px, 2vh, 17px); color: #9AA0A6; }
+        .au-password-toggle {
+          position: absolute; right: 8px; z-index: 1; display: grid; place-items: center;
+          padding: 5px; border: 0; background: transparent; color: #7A8188; cursor: pointer;
+          touch-action: none; line-height: 0;
+        }
+        .au-password-toggle svg { position: static; left: auto; width: 17px; height: 17px; }
+        .au-password-toggle:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; border-radius: 4px; }
+        .au-input.au-input--password { padding-right: 42px; }
         .au-input {
           width: 100%; font-family: inherit;
           font-size: clamp(11.5px, 1.65vh, 14px); font-weight: 500; color: var(--ink);
@@ -343,13 +353,14 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
               <input
                 id="au-pass"
                 ref={passwordInput}
-                className={`au-input${fieldErrors.password ? " au-input--bad" : ""}`}
-                type="password"
+                className={`au-input au-input--password${fieldErrors.password ? " au-input--bad" : ""}`}
+                type={passwordVisible ? "text" : "password"}
                 placeholder="Enter your password"
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
+              <PasswordVisibilityToggle visible={passwordVisible} onVisibilityChange={setPasswordVisible} />
             </div>
             {fieldErrors.password && <span className="au-err">{fieldErrors.password}</span>}
           </div>
