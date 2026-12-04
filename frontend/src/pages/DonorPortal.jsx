@@ -88,13 +88,16 @@ function bloodGroupTag(bloodType) {
 }
 
 export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
-  // "dashboard" or "settings" (shared Profile Settings in the main area, Business Rule 16), as plain state.
+  // The selected donor view; settings uses shared Profile Settings (Business Rule 16).
   const [view, setView] = useState("dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profile, setProfile] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [historyError, setHistoryError] = useState(null);
+  const [profileError, setProfileError] = useState(null);
+  const [reloadCount, setReloadCount] = useState(0);
   // Only the header date needs "now"; computed once per mount rather than ticking.
   const [today] = useState(() => new Date());
 
@@ -119,19 +122,35 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
     async function load() {
       setLoading(true);
       setError(null);
+      setHistoryError(null);
+      setProfileError(null);
       try {
-        const [profileData, historyData, bookingData] = await Promise.all([
+        const [profileResult, historyResult, bookingResult] = await Promise.allSettled([
           getMyDonorProfile(),
           getMyDonationHistory(),
           getMyBooking(),
         ]);
         if (!cancelled) {
-          setProfile(profileData);
-          setHistory(historyData);
-          setBooking(bookingData);
+          if (profileResult.status === "fulfilled") {
+            setProfile(profileResult.value);
+          } else {
+            const message = profileResult.reason?.message || "Could not load your donor profile.";
+            setProfileError(message);
+            setError((current) => current ?? message);
+          }
+          if (historyResult.status === "fulfilled") {
+            setHistory(historyResult.value);
+          } else {
+            const message = historyResult.reason?.message || "Could not load your donation history.";
+            setHistoryError(message);
+            setError((current) => current ?? message);
+          }
+          if (bookingResult.status === "fulfilled") {
+            setBooking(bookingResult.value);
+          } else {
+            setError((current) => current ?? bookingResult.reason?.message ?? "Could not load your booking.");
+          }
         }
-      } catch (err) {
-        if (!cancelled) setError(err.message);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -139,7 +158,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
 
     load();
     return () => { cancelled = true; };
-  }, []);
+  }, [reloadCount]);
 
   // The name from the session, shown at once and updated by Profile Settings; the profile's is the fallback.
   const displayName = user?.fullName ?? profile?.fullName ?? "";
@@ -201,6 +220,8 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   // The panel's CSS clips overflow rather than scrolling it, so it is capped here at
   // the same five rows the mockup's fixture happened to have.
   const visibleHistory = history.slice(0, 5);
+  const sortedHistory = [...history].sort((a, b) => b.donationDate.localeCompare(a.donationDate));
+  const historyViewError = historyError || profileError;
 
   return (
     <div className={`dn-root${mobileMenuOpen ? " is-menu-open" : ""}`}>
@@ -314,6 +335,11 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         .dn-stat-figure { font-size: clamp(22px, 2.3vw, 30px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
         .dn-stat-label { font-size: clamp(13px, 1vw, 15px); font-weight: 700; margin-top: 1px; }
         .dn-stat-note { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+        .dn-history-summary {
+          flex: 0 0 auto; display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+          gap: clamp(9px, 1.1vw, 18px); width: 100%; max-width: 760px;
+        }
         .dn-group-notice {
           flex: 0 0 auto; font-size: clamp(12px, 1.45vh, 13px); font-weight: 600; line-height: 1.45;
           color: #8A5510; background: #FBF1E3; border-left: 3px solid var(--amber); border-radius: 6px;
@@ -443,6 +469,23 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         .dn-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; }
         .dn-panel-link { font-size: 13px; font-weight: 600; color: var(--red); cursor: pointer; }
 
+        .dn-history-panel { flex: 1 1 0; min-height: 0; width: 100%; max-width: 1100px; overflow: auto; }
+        .dn-history-table-wrap { overflow-x: auto; }
+        .dn-history-table { width: 100%; min-width: 560px; border-collapse: collapse; text-align: left; }
+        .dn-history-table th {
+          color: var(--ink-muted); font-size: 12px; font-weight: 700; padding: 10px;
+          border-bottom: 1px solid var(--line); white-space: nowrap;
+        }
+        .dn-history-table td { font-size: 13px; padding: 12px 10px; border-bottom: 1px solid var(--line); }
+        .dn-history-table tbody tr:last-child td { border-bottom: 0; }
+        .dn-history-mobile-list { display: none; }
+        .dn-history-empty { color: var(--ink-muted); padding: clamp(20px, 4vh, 40px) 12px; text-align: center; }
+        .dn-history-mobile-row { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+        .dn-history-mobile-date { display: block; font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+        .dn-history-mobile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+        .dn-history-mobile-fields dt { color: var(--ink-muted); font-size: 11px; font-weight: 600; }
+        .dn-history-mobile-fields dd { font-size: 13px; font-weight: 600; margin: 2px 0 0; overflow-wrap: anywhere; }
+
         .dn-list { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: clamp(4px, .8vh, 9px); }
         .dn-item {
           display: flex; align-items: center; gap: clamp(8px, .8vw, 12px);
@@ -508,6 +551,12 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         }
         .dn-empty { font-size: clamp(12px, 1.5vh, 13px); color: var(--ink-muted); padding: clamp(8px, 1.4vh, 14px) 2px; }
 
+        @media (max-width: 640px) {
+          .dn-history-panel { flex: 0 0 auto; overflow: visible; }
+          .dn-history-table-wrap { display: none; }
+          .dn-history-mobile-list { display: flex; flex-direction: column; gap: 8px; }
+        }
+
         @media (prefers-reduced-motion: reduce) { .dn-root * { transition: none !important; } }
       `}</style>
 
@@ -531,8 +580,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
 
         <div className="dn-role">DONOR</div>
 
-        {/* Dashboard and Settings are wired; the middle four are still the
-            mockup's inert entries. */}
+        {/* Dashboard, Donation History and Settings are wired; other mockup entries remain inert. */}
         <nav className="dn-nav" onClick={() => setMobileMenuOpen(false)}>
           <button
             type="button" className={view === "dashboard" ? "is-active" : ""}
@@ -541,7 +589,13 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           >
             <GridIcon /> Dashboard
           </button>
-          <button type="button"><ClockIcon /> Donation History</button>
+          <button
+            type="button" className={view === "history" ? "is-active" : ""}
+            aria-current={view === "history" ? "page" : undefined}
+            onClick={() => setView("history")}
+          >
+            <ClockIcon /> Donation History
+          </button>
           <button type="button"><DropletOutlineIcon /> Donation Appeals</button>
           <button type="button"><HeartIcon /> My Impact</button>
           <button type="button"><AwardIcon /> Certificate</button>
@@ -563,10 +617,10 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           <MobileMenuToggle open={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)} controls="dn-sidebar" />
           <div>
             <div className="dn-title">
-              {view === "settings" ? "Profile Settings" : `Hello${firstName ? `, ${firstName}` : ""}`}
+              {view === "settings" ? "Profile Settings" : view === "history" ? "Donation History" : `Hello${firstName ? `, ${firstName}` : ""}`}
             </div>
             <div className="dn-sub">
-              {view === "settings" ? "Your name, email and password" : "Voluntary donor · Makeni City"}
+              {view === "settings" ? "Your name, email and password" : view === "history" ? "Your donations recorded with BloodLink" : "Voluntary donor · Makeni City"}
             </div>
           </div>
           <div className="dn-top-right">
@@ -581,6 +635,79 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           </div>
         </div>
 
+        {view === "history" && loading && (
+          <div className="dn-loading" role="status">
+            <div className="dn-sub">Loading your donation history…</div>
+          </div>
+        )}
+
+        {view === "history" && !loading && historyViewError && (
+          <div className="dn-error" role="alert">
+            <div className="dn-error-msg">
+              {historyError ? "Could not load your donation history." : "Could not load your donor totals."} {historyViewError}
+            </div>
+            <button type="button" className="dn-retry" onClick={() => setReloadCount((count) => count + 1)}>
+              Try again
+            </button>
+          </div>
+        )}
+
+        {view === "history" && !loading && !error && profile && (
+          <>
+            <div className="dn-history-summary">
+              <Stat tone="navy" icon={<GiftIcon />} figure={profile.totalDonations}
+                    label="Total Donations" note="Donations recorded for your account" />
+              <Stat tone="red" icon={<DropletIcon />} figure={profile.totalUnitsDonated}
+                    label="Total Units Donated" note="Units recorded across all donations" />
+            </div>
+
+            <section className="dn-panel dn-history-panel" aria-label="Donation records">
+              {sortedHistory.length === 0 ? (
+                <div className="dn-history-empty" role="status">No donations on record yet.</div>
+              ) : (
+                <>
+                  <div className="dn-history-table-wrap">
+                    <table className="dn-history-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Donation date</th>
+                          <th scope="col">Blood group</th>
+                          <th scope="col">Units donated</th>
+                          <th scope="col">Blood bank</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sortedHistory.map((donation, index) => (
+                          <tr key={`${donation.donationDate}-${donation.bloodBankName}-${index}`}>
+                            <td><time dateTime={donation.donationDate}>{formatFullDate(donation.donationDate)}</time></td>
+                            <td>{donation.bloodType}</td>
+                            <td>{donation.unitsDonated} unit{donation.unitsDonated === 1 ? "" : "s"}</td>
+                            <td>{donation.bloodBankName}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="dn-history-mobile-list">
+                    {sortedHistory.map((donation, index) => (
+                      <article className="dn-history-mobile-row" key={`${donation.donationDate}-${donation.bloodBankName}-${index}`}>
+                        <time className="dn-history-mobile-date" dateTime={donation.donationDate}>
+                          {formatFullDate(donation.donationDate)}
+                        </time>
+                        <dl className="dn-history-mobile-fields">
+                          <div><dt>Blood group</dt><dd>{donation.bloodType}</dd></div>
+                          <div><dt>Units donated</dt><dd>{donation.unitsDonated} unit{donation.unitsDonated === 1 ? "" : "s"}</dd></div>
+                          <div><dt>Blood bank</dt><dd>{donation.bloodBankName}</dd></div>
+                        </dl>
+                      </article>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+          </>
+        )}
+
         {view === "settings" && <ProfileSettings onUserUpdated={onUserUpdated} />}
 
         {view === "dashboard" && loading && (
@@ -592,7 +719,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         {view === "dashboard" && !loading && error && (
           <div className="dn-error">
             <div className="dn-error-msg">{error}</div>
-            <button type="button" className="dn-retry" onClick={() => window.location.reload()}>
+            <button type="button" className="dn-retry" onClick={() => setReloadCount((count) => count + 1)}>
               Try again
             </button>
           </div>
