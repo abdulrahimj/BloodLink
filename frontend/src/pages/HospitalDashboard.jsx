@@ -560,7 +560,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
 
         <div className="hp-role">{user.role === "ADMIN" ? "ADMINISTRATOR" : "HOSPITAL STAFF"}</div>
 
-        {/* Dashboard, Blood Availability, Request history and Settings are wired; other mockup entries remain inert. */}
+        {/* Dashboard, Request history, Blood Availability, Report and Settings are wired. */}
         <nav className="hp-nav" onClick={() => setMobileMenuOpen(false)}>
           <button
             type="button" className={view === "dashboard" ? "is-active" : ""}
@@ -569,7 +569,6 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
           >
             <GridIcon /> Dashboard
           </button>
-          <button type="button"><PlusIcon /> New Request</button>
           <button
             type="button" className={view === "history" ? "is-active" : ""}
             aria-current={view === "history" ? "page" : undefined}
@@ -883,7 +882,6 @@ function Stat({ tone, icon, figure, label, note }) {
 const S = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 
 function GridIcon() { return (<svg viewBox="0 0 24 24" {...S}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>); }
-function PlusIcon() { return (<svg viewBox="0 0 24 24" {...S}><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>); }
 function ClockIcon() { return (<svg viewBox="0 0 24 24" {...S}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>); }
 function DropletIcon() { return (<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>); }
 function ChartIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>); }
