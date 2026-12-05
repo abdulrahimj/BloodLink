@@ -103,6 +103,12 @@ public class NotificationService {
         return notificationRepository.countByRecipientIdAndReadFalse(userId);
     }
 
+    /** The signed-in donor's unread donation appeals. */
+    @Transactional(readOnly = true)
+    public long unreadDonationAppealCount(UUID userId) {
+        return notificationRepository.countByRecipientIdAndTypeAndReadFalse(userId, NotificationType.DONATION_APPEAL);
+    }
+
     /** Latest appeal send times that have at least one donor acceptance, for one bank. */
     @Transactional(readOnly = true)
     public Map<BloodType, Instant> acceptedAppealTimes(UUID bloodBankId) {

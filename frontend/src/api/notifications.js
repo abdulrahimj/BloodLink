@@ -18,6 +18,11 @@ export function getUnreadCount() {
   return apiRequest('/api/notifications/unread-count');
 }
 
+/** GET /api/notifications/unread-appeal-count — unread donation appeals for the signed-in donor. */
+export function getUnreadDonationAppealCount() {
+  return apiRequest('/api/notifications/unread-appeal-count');
+}
+
 /**
  * PATCH /api/notifications/read-all: clears the badge and returns the resulting count (zero).
  */

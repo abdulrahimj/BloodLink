@@ -49,6 +49,12 @@ public class NotificationController {
         return new UnreadCountResponse(notificationService.unreadCount(principal.getId()));
     }
 
+    /** The signed-in donor's unread donation-appeal badge count. */
+    @GetMapping("/unread-appeal-count")
+    public UnreadCountResponse unreadDonationAppealCount(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return new UnreadCountResponse(notificationService.unreadDonationAppealCount(principal.getId()));
+    }
+
     /**
      * "Mark all as read"; declared before the {notificationId} route so "read-all" is not parsed as an id.
      */
