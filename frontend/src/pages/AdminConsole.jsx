@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   getAdminUsers, getUserCounts, createStaffAccount, updateUserStatus, editAccountDetails, resetUserPassword, getAuditLog,
-  getDonationTrends, getDonorRegistrationTrends, getRequestOutcomes, createBloodBank, createHospital,
+  getDonationTrends, getTotalDonationCount, getDonorRegistrationTrends, getRequestOutcomes, createBloodBank, createHospital,
   getPasswordResetRequests, getWaitingPasswordResetCount, closePasswordResetRequest,
 } from "../api/admin.js";
 import {
@@ -136,6 +136,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
   const [userCounts, setUserCounts] = useState(null);
   const [donorTrends, setDonorTrends] = useState([]);
   const [donationTrends, setDonationTrends] = useState([]);
+  const [totalDonations, setTotalDonations] = useState(0);
   const [outcomes, setOutcomes] = useState(null);
   // Facility lists from the public endpoints, kept for the stat card's total and the Create Account pickers.
   const [banks, setBanks] = useState([]);
@@ -159,15 +160,16 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
   });
 
   async function load() {
-    const [countsData, donorTrendsData, donationTrendsData, outcomesData, banks, hospitals] = await Promise.all([
+    const [countsData, donorTrendsData, donationTrendsData, totalDonationsData, outcomesData, banks, hospitals] = await Promise.all([
       getUserCounts(),
       getDonorRegistrationTrends(),
       getDonationTrends(),
+      getTotalDonationCount(),
       getRequestOutcomes(),
       getBloodBanks(),
       getHospitals(),
     ]);
-    return { countsData, donorTrendsData, donationTrendsData, outcomesData, banks, hospitals };
+    return { countsData, donorTrendsData, donationTrendsData, totalDonationsData, outcomesData, banks, hospitals };
   }
 
   /** Re-reads account counts after an account change; on failure the old numbers stay rather than an error banner. */
@@ -185,11 +187,12 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
     setError(null);
 
     load()
-      .then(({ countsData, donorTrendsData, donationTrendsData, outcomesData, banks: bankRows, hospitals: hospitalRows }) => {
+      .then(({ countsData, donorTrendsData, donationTrendsData, totalDonationsData, outcomesData, banks: bankRows, hospitals: hospitalRows }) => {
         if (cancelled) return;
         setUserCounts(countsData);
         setDonorTrends(donorTrendsData);
         setDonationTrends(donationTrendsData);
+        setTotalDonations(totalDonationsData);
         setOutcomes(outcomesData);
         setBanks(bankRows);
         setHospitals(hospitalRows);
@@ -350,7 +353,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         }
 
         /* ===== STAT CARDS ===== */
-        .ad-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(9px, 1.1vw, 18px); }
+        .ad-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(9px, 1.1vw, 18px); }
         .ad-stat {
           background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
           padding: clamp(9px, 1.5vh, 16px) clamp(11px, 1.1vw, 18px);
@@ -395,6 +398,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-chart-wrap > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 
         @media (max-width: 900px) {
+          .ad-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           .ad-charts { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(190px, auto)); overflow-y: auto; }
           .ad-panel-outcomes { grid-column: auto; }
         }
@@ -851,6 +855,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
               counts={userCounts}
               donorTrends={donorTrends}
               donationTrends={donationTrends}
+              totalDonations={totalDonations}
               outcomes={outcomes}
               facilityCount={banks.length + hospitals.length}
             />
@@ -862,10 +867,10 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
 }
 
 /**
- * Dashboard: the read-only system summary, four stat cards and three charts;
+ * Dashboard: the read-only system summary, five stat cards and three charts;
  * the user counts come from GET /api/admin/reports/users.
  */
-function DashboardView({ counts, donorTrends, donationTrends, outcomes, facilityCount }) {
+function DashboardView({ counts, donorTrends, donationTrends, totalDonations, outcomes, facilityCount }) {
   const totalUsers = roleCount(counts, "");
   const registeredDonors = roleCount(counts, "DONOR");
   const pendingRequests = outcomes.pending ?? 0;
@@ -876,6 +881,7 @@ function DashboardView({ counts, donorTrends, donationTrends, outcomes, facility
       <div className="ad-stats">
         <Stat tone="navy" icon={<UsersFillIcon />} figure={totalUsers} label="Total Users" note="All roles" />
         <Stat tone="red" icon={<DropletIcon />} figure={registeredDonors} label="Registered Donors" note="Voluntary donors" />
+        <Stat tone="green" icon={<DonationIcon />} figure={totalDonations} label="Total Donations" note="All recorded donations" />
         <Stat tone="green" icon={<BuildingIcon />} figure={facilityCount} label="Partner Facilities" note="Hospitals & blood banks" />
         <Stat tone="amber" icon={<AlertIcon />} figure={pendingRequests} label="Pending Requests" note="Needs attention" />
       </div>
@@ -2610,4 +2616,5 @@ function KeyIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="8" c
 function UsersFillIcon() { return (<svg viewBox="0 0 24 24" fill="#FFF"><circle cx="9" cy="8" r="3.4"/><circle cx="17" cy="9" r="2.7"/><path d="M2 20c0-3.6 3.1-5.8 7-5.8s7 2.2 7 5.8z"/><path d="M16.5 14.4c3 .3 5.5 2.3 5.5 5.6h-5.2c0-2-.4-3.9-.3-5.6z"/></svg>); }
 function DropletIcon() { return (<svg viewBox="0 0 24 24" fill="#FFF"><path d="M12 2S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>); }
 function BuildingIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><path d="M4 21V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v15M2 21h20"/><path d="M12 8v6M9 11h6"/></svg>); }
+function DonationIcon() { return (<svg viewBox="0 0 24 24" fill="none" stroke="#FFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4z"/><path d="M12 8v8M8 12h8"/></svg>); }
 function AlertIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W} strokeWidth="2.2"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.01"/></svg>); }

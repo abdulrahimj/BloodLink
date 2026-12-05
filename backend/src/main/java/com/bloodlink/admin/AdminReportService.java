@@ -77,6 +77,12 @@ public class AdminReportService {
         return trend;
     }
 
+    /** All-time citywide donation count for the Admin Console summary card. */
+    @Transactional(readOnly = true)
+    public long totalDonationCount() {
+        return donationRepository.count();
+    }
+
     /** Donor account registrations for January through December 2026, oldest first, with empty months set to zero. */
     @Transactional(readOnly = true)
     public List<MonthlyDonorRegistrationTotal> donorRegistrationTrends() {

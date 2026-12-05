@@ -87,4 +87,13 @@ class AdminReportControllerTest {
             .andExpect(jsonPath("$[0].month").value("Jan"))
             .andExpect(jsonPath("$[0].totalDonors").value(93));
     }
+
+    @Test
+    void totalDonationCountIsAvailableForTheDashboard() throws Exception {
+        when(adminReportService.totalDonationCount()).thenReturn(1160L);
+
+        mockMvc.perform(get("/api/admin/reports/donations/total"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$").value(1160));
+    }
 }

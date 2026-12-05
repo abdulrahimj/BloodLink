@@ -49,6 +49,12 @@ public class AdminReportController {
         return adminReportService.donationTrends();
     }
 
+    /** All-time citywide donation count for the dashboard summary card. */
+    @GetMapping("/donations/total")
+    public long totalDonationCount() {
+        return adminReportService.totalDonationCount();
+    }
+
     /** January–December 2026 citywide donor registrations, oldest first — the dashboard trend chart. */
     @GetMapping("/donor-registrations")
     public List<MonthlyDonorRegistrationTotal> donorRegistrationTrends() {

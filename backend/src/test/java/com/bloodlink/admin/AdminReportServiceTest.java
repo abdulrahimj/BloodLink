@@ -99,6 +99,14 @@ class AdminReportServiceTest {
     // ---------- donation trends ----------
 
     @Test
+    void totalDonationCountIncludesAllRecordedDonations() {
+        when(donationRepository.count()).thenReturn(1160L);
+
+        assertThat(service.totalDonationCount()).isEqualTo(1160L);
+        verify(donationRepository).count();
+    }
+
+    @Test
     void allMonthsOf2026AppearEvenWithNoDonationsAtAll() {
         when(donationRepository.countMonthlyBetween(any(), any())).thenReturn(List.of());
 
