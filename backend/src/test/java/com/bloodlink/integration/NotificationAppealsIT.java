@@ -84,6 +84,45 @@ class NotificationAppealsIT {
             .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void unreadAppealCountIncludesOnlyUnreadAppealsForTheSignedInDonor() throws Exception {
+        BloodBank bank = bank();
+        User donor = donor("Unread appeal count owner").getUser();
+        User otherDonor = donor("Different unread appeal count").getUser();
+        User bankStaff = user("Unread appeal count staff", Role.BLOOD_BANK_STAFF);
+        Instant createdAt = Instant.parse("2026-02-01T00:00:00Z");
+
+        Notification unreadAppeal = appeal(donor, bank, createdAt, false);
+        Notification anotherUnreadAppeal = appeal(donor, bank, createdAt.plusSeconds(1), true);
+        Notification readAppeal = appeal(donor, bank, createdAt.plusSeconds(2), false);
+        readAppeal.setRead(true);
+        Notification unrelatedUnreadNotification = new Notification();
+        unrelatedUnreadNotification.setRecipient(donor);
+        unrelatedUnreadNotification.setMessage("A non-appeal notification.");
+        unrelatedUnreadNotification.setType(NotificationType.LOW_STOCK_ALERT);
+        unrelatedUnreadNotification.setCreatedAt(createdAt.plusSeconds(3));
+
+        notificationRepository.saveAll(List.of(
+            unreadAppeal,
+            anotherUnreadAppeal,
+            readAppeal,
+            unrelatedUnreadNotification,
+            appeal(otherDonor, bank, createdAt.plusSeconds(4), false)
+        ));
+
+        mockMvc.perform(get("/api/notifications/unread-appeal-count")
+                .header("Authorization", bearer(jwtService.issueToken(donor))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.unreadCount").value(2));
+
+        mockMvc.perform(get("/api/notifications/unread-appeal-count")
+                .header("Authorization", bearer(jwtService.issueToken(bankStaff))))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/notifications/unread-appeal-count"))
+            .andExpect(status().isUnauthorized());
+    }
+
     private Notification appeal(User recipient, BloodBank bank, Instant createdAt, boolean accepted) {
         Notification notification = new Notification();
         notification.setRecipient(recipient);

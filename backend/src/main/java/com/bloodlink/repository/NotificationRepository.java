@@ -38,6 +38,9 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
      *  above, so an unread notification older than the newest 50 still counts. */
     long countByRecipientIdAndReadFalse(UUID recipientId);
 
+    /** The donor sidebar badge: unread donation appeals only, including older appeals. */
+    long countByRecipientIdAndTypeAndReadFalse(UUID recipientId, NotificationType type);
+
     /**
      * One notification only if it belongs to this user, so marking another user's id read is a 404.
      */

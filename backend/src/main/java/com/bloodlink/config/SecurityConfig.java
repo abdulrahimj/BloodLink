@@ -148,6 +148,7 @@ public class SecurityConfig {
                 // scoping to the recipient happens in the service layer.
                 // Accepting an appeal is a donor's answer (Business Rule 25); matched before the general rule below.
                 .requestMatchers(HttpMethod.GET, "/api/notifications/appeals").hasRole(Role.DONOR.name())
+                .requestMatchers(HttpMethod.GET, "/api/notifications/unread-appeal-count").hasRole(Role.DONOR.name())
                 .requestMatchers(HttpMethod.POST, "/api/notifications/*/accept")
                     .hasRole(Role.DONOR.name())
                 .requestMatchers("/api/notifications/**").authenticated()

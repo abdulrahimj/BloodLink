@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { getMyDonorProfile, getMyDonationHistory } from "../api/donors.js";
 import { acceptDonationAppeal } from "../api/appeals.js";
-import { getMyDonationAppeals } from "../api/notifications.js";
+import { getMyDonationAppeals, getUnreadDonationAppealCount } from "../api/notifications.js";
 import { getBloodBanks } from "../api/bloodBanks.js";
 import { cancelMyBooking, createBooking, getMyBooking } from "../api/bookings.js";
 import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
@@ -103,9 +103,24 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   // Only the header date needs "now"; computed once per mount rather than ticking.
   const [today] = useState(() => new Date());
 
+  const [unreadAppealCount, setUnreadAppealCount] = useState(0);
+  const refreshUnreadAppealCount = useCallback(async () => {
+    try {
+      const { unreadCount: count } = await getUnreadDonationAppealCount();
+      setUnreadAppealCount(count);
+    } catch {
+      // The sidebar badge is secondary; keep its last known count if this request fails.
+    }
+  }, []);
+
   // The bell, and the appeals panel below it, are both fed from here: one live
   // socket per screen rather than one per feature.
-  const { notifications, unreadCount, connected, markAllRead, updateNotification } = useNotifications();
+  const { notifications, unreadCount, connected, markAllRead, updateNotification } = useNotifications({
+    onNotification: (notification) => {
+      if (notification.type === "DONATION_APPEAL") refreshUnreadAppealCount();
+    },
+    onPoll: refreshUnreadAppealCount,
+  });
   const [acceptingAppealId, setAcceptingAppealId] = useState(null);
   const [appealFeedback, setAppealFeedback] = useState({});
   const [donationAppeals, setDonationAppeals] = useState([]);
@@ -116,6 +131,10 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   // The dashboard keeps a compact preview; the dedicated view loads the complete donor-scoped inbox.
   const dashboardAppeals = notifications.filter((item) => item.type === "DONATION_APPEAL").slice(0, 4);
   const orderedDonationAppeals = sortDonationAppeals(donationAppeals);
+
+  useEffect(() => {
+    refreshUnreadAppealCount();
+  }, [refreshUnreadAppealCount]);
 
   // The donor's open donation visit (Business Rule 29), or null; the booking form and the cancel step.
   const [booking, setBooking] = useState(null);
@@ -206,6 +225,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
       const updated = await acceptDonationAppeal(appeal.id);
       updateNotification(updated);
       setDonationAppeals((current) => mergeDonationAppeals(current, [updated]));
+      refreshUnreadAppealCount();
       setAppealFeedback((current) => ({
         ...current,
         [appeal.id]: updated.accepted ? "Your response was sent successfully." : "Could not accept this appeal.",
@@ -314,6 +334,12 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           transition: background .15s ease, color .15s ease;
         }
         .dn-nav button svg { width: clamp(14px, 2vh, 18px); height: clamp(14px, 2vh, 18px); flex: 0 0 auto; }
+        .dn-nav-label { min-width: 0; }
+        .dn-nav-badge {
+          flex: 0 0 auto; margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px;
+          border-radius: 999px; background: var(--red); color: #FFF; font-size: 11px;
+          font-weight: 800; line-height: 20px; text-align: center;
+        }
         .dn-nav button:hover { background: rgba(255,255,255,.08); color: #FFF; }
         .dn-nav button.is-active { background: var(--navy-soft); color: #FFF; }
         .dn-nav button:focus-visible, .dn-logout:focus-visible { outline: 2px solid #FFF; outline-offset: 2px; }
@@ -658,9 +684,16 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           <button
             type="button" className={view === "appeals" ? "is-active" : ""}
             aria-current={view === "appeals" ? "page" : undefined}
+            aria-label={unreadAppealCount > 0 ? `Donation Appeals, ${unreadAppealCount} unread` : "Donation Appeals"}
             onClick={() => setView("appeals")}
           >
-            <DropletOutlineIcon /> Donation Appeals
+            <DropletOutlineIcon />
+            <span className="dn-nav-label">Donation Appeals</span>
+            {unreadAppealCount > 0 && (
+              <span className="dn-nav-badge" aria-hidden="true">
+                {unreadAppealCount > 99 ? "99+" : unreadAppealCount}
+              </span>
+            )}
           </button>
           <button type="button"><AwardIcon /> Certificate</button>
           <button
@@ -693,7 +726,10 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
               notifications={notifications}
               unreadCount={unreadCount}
               connected={connected}
-              onMarkAllRead={markAllRead}
+              onMarkAllRead={async () => {
+                await markAllRead();
+                await refreshUnreadAppealCount();
+              }}
             />
             <div className="dn-avatar">{displayName ? initials(displayName) : ""}</div>
           </div>
