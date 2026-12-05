@@ -85,6 +85,11 @@ export function getDonationTrends() {
   return apiRequest('/api/admin/reports/donations');
 }
 
+/** GET /api/admin/reports/donations/total — the all-time citywide donation count. */
+export function getTotalDonationCount() {
+  return apiRequest('/api/admin/reports/donations/total');
+}
+
 /** GET /api/admin/reports/donor-registrations — registered donor accounts per month in 2026, oldest first. */
 export function getDonorRegistrationTrends() {
   return apiRequest('/api/admin/reports/donor-registrations');
