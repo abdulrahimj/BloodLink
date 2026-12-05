@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   getAdminUsers, getUserCounts, createStaffAccount, updateUserStatus, editAccountDetails, resetUserPassword, getAuditLog,
-  getDonationTrends, getRequestOutcomes, createBloodBank, createHospital,
+  getDonorRegistrationTrends, getRequestOutcomes, createBloodBank, createHospital,
   getPasswordResetRequests, getWaitingPasswordResetCount, closePasswordResetRequest,
 } from "../api/admin.js";
 import {
@@ -134,7 +134,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [userCounts, setUserCounts] = useState(null);
-  const [trends, setTrends] = useState([]);
+  const [donorTrends, setDonorTrends] = useState([]);
   const [outcomes, setOutcomes] = useState(null);
   // Facility lists from the public endpoints, kept for the stat card's total and the Create Account pickers.
   const [banks, setBanks] = useState([]);
@@ -158,14 +158,14 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
   });
 
   async function load() {
-    const [countsData, trendsData, outcomesData, banks, hospitals] = await Promise.all([
+    const [countsData, donorTrendsData, outcomesData, banks, hospitals] = await Promise.all([
       getUserCounts(),
-      getDonationTrends(),
+      getDonorRegistrationTrends(),
       getRequestOutcomes(),
       getBloodBanks(),
       getHospitals(),
     ]);
-    return { countsData, trendsData, outcomesData, banks, hospitals };
+    return { countsData, donorTrendsData, outcomesData, banks, hospitals };
   }
 
   /** Re-reads account counts after an account change; on failure the old numbers stay rather than an error banner. */
@@ -183,10 +183,10 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
     setError(null);
 
     load()
-      .then(({ countsData, trendsData, outcomesData, banks: bankRows, hospitals: hospitalRows }) => {
+      .then(({ countsData, donorTrendsData, outcomesData, banks: bankRows, hospitals: hospitalRows }) => {
         if (cancelled) return;
         setUserCounts(countsData);
-        setTrends(trendsData);
+        setDonorTrends(donorTrendsData);
         setOutcomes(outcomesData);
         setBanks(bankRows);
         setHospitals(hospitalRows);
@@ -842,7 +842,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           ) : (
             <DashboardView
               counts={userCounts}
-              trends={trends}
+              donorTrends={donorTrends}
               outcomes={outcomes}
               facilityCount={banks.length + hospitals.length}
             />
@@ -857,7 +857,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
  * Dashboard: the read-only system summary, four stat cards and two charts;
  * the user counts come from GET /api/admin/reports/users.
  */
-function DashboardView({ counts, trends, outcomes, facilityCount }) {
+function DashboardView({ counts, donorTrends, outcomes, facilityCount }) {
   const totalUsers = roleCount(counts, "");
   const registeredDonors = roleCount(counts, "DONOR");
   const pendingRequests = outcomes.pending ?? 0;
@@ -876,10 +876,10 @@ function DashboardView({ counts, trends, outcomes, facilityCount }) {
       <div className="ad-charts">
         <div className="ad-panel">
           <div className="ad-panel-head">
-            <div className="ad-panel-title">Donation Trends</div>
+            <div className="ad-panel-title">Donors Trend</div>
             <div className="ad-panel-link">January–December 2026</div>
           </div>
-          <div className="ad-chart-wrap"><TrendChart data={trends} /></div>
+          <div className="ad-chart-wrap"><TrendChart data={donorTrends} /></div>
         </div>
 
         <div className="ad-panel">
@@ -2456,7 +2456,7 @@ function Stat({ tone, icon, figure, label, note }) {
  */
 function TrendChart({ data }) {
   const CW = 430, CH = 180, PAD_L = 34, PAD_B = 26, PAD_T = 12;
-  const highest = Math.max(0, ...data.map((d) => d.totalDonations));
+  const highest = Math.max(0, ...data.map((d) => d.totalDonors));
   const max = Math.max(4, Math.ceil(highest / 4) * 4);
   const plotH = CH - PAD_B - PAD_T;
   const plotW = CW - PAD_L - 10;
@@ -2466,7 +2466,7 @@ function TrendChart({ data }) {
 
   return (
     <svg viewBox={`0 0 ${CW} ${CH}`} role="img"
-         aria-label="Bar chart of monthly voluntary donations from January through December 2026">
+         aria-label="Bar chart of monthly registered donors from January through December 2026">
       {ticks.map((t) => {
         const y = PAD_T + plotH - (t / max) * plotH;
         return (
@@ -2478,7 +2478,7 @@ function TrendChart({ data }) {
         );
       })}
       {data.map((d, i) => {
-        const h = (d.totalDonations / max) * plotH;
+        const h = (d.totalDonors / max) * plotH;
         const x = PAD_L + slot * i + (slot - barW) / 2;
         const y = PAD_T + plotH - h;
         return (
@@ -2486,7 +2486,7 @@ function TrendChart({ data }) {
             <rect x={x} y={y} width={barW} height={h} rx="3" fill="#C8102E" />
             <text x={x + barW / 2} y={y - 5} textAnchor="middle"
                   fontSize="9.5" fontWeight="700" fill="#333" fontFamily="Inter, Arial, sans-serif">
-              {d.totalDonations}
+              {d.totalDonors}
             </text>
             <text x={x + barW / 2} y={CH - 9} textAnchor="middle"
                   fontSize="10" fill="#666" fontFamily="Inter, Arial, sans-serif">

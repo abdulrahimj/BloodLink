@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bloodlink.admin.dto.MonthlyDonationTotal;
+import com.bloodlink.admin.dto.MonthlyDonorRegistrationTotal;
 import com.bloodlink.admin.dto.RequestOutcomeResponse;
 import com.bloodlink.admin.dto.UserCountsResponse;
 import com.bloodlink.admin.report.ReportCsv;
@@ -42,10 +43,16 @@ public class AdminReportController {
         this.reportSummaryService = reportSummaryService;
     }
 
-    /** January–December 2026 citywide donation counts, oldest first — the trend chart. */
+    /** January–December 2026 citywide donation counts, oldest first. */
     @GetMapping("/donations")
     public List<MonthlyDonationTotal> donationTrends() {
         return adminReportService.donationTrends();
+    }
+
+    /** January–December 2026 citywide donor registrations, oldest first — the dashboard trend chart. */
+    @GetMapping("/donor-registrations")
+    public List<MonthlyDonorRegistrationTotal> donorRegistrationTrends() {
+        return adminReportService.donorRegistrationTrends();
     }
 
     /** Citywide request counts by outcome — the donut chart. */
