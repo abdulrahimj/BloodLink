@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   getAdminUsers, getUserCounts, createStaffAccount, updateUserStatus, editAccountDetails, resetUserPassword, getAuditLog,
-  getDonorRegistrationTrends, getRequestOutcomes, createBloodBank, createHospital,
+  getDonationTrends, getDonorRegistrationTrends, getRequestOutcomes, createBloodBank, createHospital,
   getPasswordResetRequests, getWaitingPasswordResetCount, closePasswordResetRequest,
 } from "../api/admin.js";
 import {
@@ -135,6 +135,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
 
   const [userCounts, setUserCounts] = useState(null);
   const [donorTrends, setDonorTrends] = useState([]);
+  const [donationTrends, setDonationTrends] = useState([]);
   const [outcomes, setOutcomes] = useState(null);
   // Facility lists from the public endpoints, kept for the stat card's total and the Create Account pickers.
   const [banks, setBanks] = useState([]);
@@ -158,14 +159,15 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
   });
 
   async function load() {
-    const [countsData, donorTrendsData, outcomesData, banks, hospitals] = await Promise.all([
+    const [countsData, donorTrendsData, donationTrendsData, outcomesData, banks, hospitals] = await Promise.all([
       getUserCounts(),
       getDonorRegistrationTrends(),
+      getDonationTrends(),
       getRequestOutcomes(),
       getBloodBanks(),
       getHospitals(),
     ]);
-    return { countsData, donorTrendsData, outcomesData, banks, hospitals };
+    return { countsData, donorTrendsData, donationTrendsData, outcomesData, banks, hospitals };
   }
 
   /** Re-reads account counts after an account change; on failure the old numbers stay rather than an error banner. */
@@ -183,10 +185,11 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
     setError(null);
 
     load()
-      .then(({ countsData, donorTrendsData, outcomesData, banks: bankRows, hospitals: hospitalRows }) => {
+      .then(({ countsData, donorTrendsData, donationTrendsData, outcomesData, banks: bankRows, hospitals: hospitalRows }) => {
         if (cancelled) return;
         setUserCounts(countsData);
         setDonorTrends(donorTrendsData);
+        setDonationTrends(donationTrendsData);
         setOutcomes(outcomesData);
         setBanks(bankRows);
         setHospitals(hospitalRows);
@@ -368,11 +371,10 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-i-amber { background: var(--amber); }
 
         /* ===== PANELS ===== */
-        /* Grows to fill the Dashboard below the stat cards. It used to be sized to
-           its content, with the user table taking the rest of the page; the table
-           now lives on User Accounts, so the charts take that space instead of
-           leaving it empty. The grid's rows stretch, so both panels match height. */
-        .ad-charts { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1.45fr 1fr; gap: clamp(9px, 1.1vw, 18px); }
+        /* Grows below the stat cards; the two trends share the first row and
+           request outcomes use the second. */
+        .ad-charts { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: clamp(9px, 1.1vw, 18px); }
+        .ad-panel-outcomes { grid-column: 1 / -1; }
         .ad-panel {
           background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
           padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
@@ -391,6 +393,11 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
            until it touches the box's width or height, whichever comes first, and
            is centred in the rest — never stretched out of proportion. */
         .ad-chart-wrap > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+        @media (max-width: 900px) {
+          .ad-charts { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(190px, auto)); overflow-y: auto; }
+          .ad-panel-outcomes { grid-column: auto; }
+        }
 
         /* donut + legend */
         /* The donut and its legend fill the chart box together. The donut takes the
@@ -843,6 +850,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
             <DashboardView
               counts={userCounts}
               donorTrends={donorTrends}
+              donationTrends={donationTrends}
               outcomes={outcomes}
               facilityCount={banks.length + hospitals.length}
             />
@@ -854,10 +862,10 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
 }
 
 /**
- * Dashboard: the read-only system summary, four stat cards and two charts;
+ * Dashboard: the read-only system summary, four stat cards and three charts;
  * the user counts come from GET /api/admin/reports/users.
  */
-function DashboardView({ counts, donorTrends, outcomes, facilityCount }) {
+function DashboardView({ counts, donorTrends, donationTrends, outcomes, facilityCount }) {
   const totalUsers = roleCount(counts, "");
   const registeredDonors = roleCount(counts, "DONOR");
   const pendingRequests = outcomes.pending ?? 0;
@@ -883,6 +891,14 @@ function DashboardView({ counts, donorTrends, outcomes, facilityCount }) {
         </div>
 
         <div className="ad-panel">
+          <div className="ad-panel-head">
+            <div className="ad-panel-title">Donation Trend</div>
+            <div className="ad-panel-link">January–December 2026</div>
+          </div>
+          <div className="ad-chart-wrap"><DonationTrendChart data={donationTrends} /></div>
+        </div>
+
+        <div className="ad-panel ad-panel-outcomes">
           <div className="ad-panel-head">
             <div className="ad-panel-title">Request Outcomes</div>
             <div className="ad-panel-link">{outcomes.total.toLocaleString()} total</div>
@@ -2496,6 +2512,55 @@ function TrendChart({ data }) {
         );
       })}
       <line x1={PAD_L} y1={PAD_T + plotH} x2={CW - 10} y2={PAD_T + plotH} stroke="#D8DBDF" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
+function DonationTrendChart({ data }) {
+  const CW = 430, CH = 180, PAD_L = 34, PAD_B = 26, PAD_T = 12, PAD_R = 10;
+  const highest = Math.max(0, ...data.map((d) => d.totalDonations));
+  const max = Math.max(4, Math.ceil(highest / 4) * 4);
+  const plotH = CH - PAD_B - PAD_T;
+  const plotW = CW - PAD_L - PAD_R;
+  const step = data.length > 1 ? plotW / (data.length - 1) : 0;
+  const ticks = [0, max / 4, max / 2, (max * 3) / 4, max];
+  const points = data.map((d, i) => ({
+    ...d,
+    x: PAD_L + step * i,
+    y: PAD_T + plotH - (d.totalDonations / max) * plotH,
+  }));
+
+  return (
+    <svg viewBox={`0 0 ${CW} ${CH}`} role="img"
+         aria-label="Line chart of monthly donations from January through December 2026">
+      {ticks.map((t) => {
+        const y = PAD_T + plotH - (t / max) * plotH;
+        return (
+          <g key={t}>
+            <line x1={PAD_L} y1={y} x2={CW - PAD_R} y2={y} stroke="#EEF0F2" strokeWidth="1" />
+            <text x={PAD_L - 7} y={y + 3.5} textAnchor="end"
+                  fontSize="9" fill="#9A9A9A" fontFamily="Inter, Arial, sans-serif">{Math.round(t)}</text>
+          </g>
+        );
+      })}
+      {points.length > 1 && (
+        <polyline points={points.map((point) => `${point.x},${point.y}`).join(" ")}
+                  fill="none" stroke="#1C3A5E" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      )}
+      {points.map((point, i) => (
+        <g key={point.month + i}>
+          <circle cx={point.x} cy={point.y} r="3.5" fill="#1C3A5E" />
+          <text x={point.x} y={Math.max(PAD_T + 9, point.y - 7)} textAnchor="middle"
+                fontSize="9" fontWeight="700" fill="#333" fontFamily="Inter, Arial, sans-serif">
+            {point.totalDonations}
+          </text>
+          <text x={point.x} y={CH - 9} textAnchor="middle"
+                fontSize="10" fill="#666" fontFamily="Inter, Arial, sans-serif">
+            {point.month}
+          </text>
+        </g>
+      ))}
+      <line x1={PAD_L} y1={PAD_T + plotH} x2={CW - PAD_R} y2={PAD_T + plotH} stroke="#D8DBDF" strokeWidth="1.2" />
     </svg>
   );
 }
