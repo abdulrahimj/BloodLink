@@ -9,6 +9,7 @@ import NotificationBell from "../components/NotificationBell.jsx";
 import ProfileSettings from "../components/ProfileSettings.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
 import { describeDonorPortalBloodGroup } from "../lib/bloodGroup.js";
+import { getDonationMilestone } from "../lib/donorCertificate.js";
 import { mergeDonationAppeals, sortDonationAppeals } from "../lib/donationAppeals.js";
 import {
   bookingDateRange, bookingFormProblems, canCancelBooking, describeBookingQuestion, describeBookingWhen,
@@ -272,6 +273,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   // the same five rows the mockup's fixture happened to have.
   const visibleHistory = history.slice(0, 5);
   const sortedHistory = [...history].sort((a, b) => b.donationDate.localeCompare(a.donationDate));
+  const donationMilestone = getDonationMilestone(history);
   const historyViewError = historyError || profileError;
 
   return (
@@ -624,6 +626,38 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         }
         .dn-cert-btn:hover { background: var(--red-dark); }
 
+        .dn-cert-page {
+          flex: 1 1 auto; min-height: 0; overflow-y: auto;
+          display: flex; flex-direction: column; align-items: flex-start; gap: clamp(12px, 2vh, 20px);
+          padding-bottom: 4px;
+        }
+        .dn-cert-progress {
+          width: 100%; max-width: 860px; background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
+          padding: clamp(14px, 2vh, 22px); display: flex; flex-direction: column; gap: 10px;
+        }
+        .dn-cert-progress-title { font-size: clamp(15px, 1.8vh, 17px); font-weight: 800; }
+        .dn-cert-progress-copy { font-size: clamp(12px, 1.5vh, 13px); color: var(--ink-muted); line-height: 1.45; }
+        .dn-cert-progress-track { height: 10px; overflow: hidden; background: #E8EBEF; border-radius: 999px; }
+        .dn-cert-progress-fill { height: 100%; background: var(--red); border-radius: inherit; transition: width .2s ease; }
+        .dn-cert-progress-count { font-size: 13px; font-weight: 800; color: var(--navy); }
+        .dn-certificate-print {
+          width: 100%; max-width: 860px; margin: 0 auto; padding: clamp(24px, 5vw, 56px);
+          border: 8px double #C8102E; outline: 1px solid #D5B46A; outline-offset: -17px;
+          background: #FFF; color: #1C3A5E; text-align: center; box-shadow: var(--shadow);
+        }
+        .dn-cert-kicker { color: #A50E26; font-size: 12px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+        .dn-cert-award { margin-top: 12px; font-size: clamp(23px, 4vw, 38px); font-weight: 900; letter-spacing: -.03em; }
+        .dn-cert-presented { margin-top: 24px; color: var(--ink-muted); font-size: 14px; }
+        .dn-cert-recipient { margin-top: 5px; font-family: Georgia, serif; font-size: clamp(24px, 4vw, 36px); font-weight: 700; }
+        .dn-cert-reason { max-width: 580px; margin: 16px auto 0; font-size: 15px; line-height: 1.6; }
+        .dn-cert-date { margin-top: 22px; font-size: 13px; font-weight: 700; }
+        .dn-certificate-actions { display: flex; justify-content: center; margin-top: 20px; }
+        .dn-certificate-actions button {
+          background: var(--navy); color: #FFF; border: none; border-radius: 7px; cursor: pointer;
+          font-family: inherit; font-weight: 700; font-size: 13px; padding: 10px 16px;
+        }
+        .dn-certificate-actions button:hover { background: var(--navy-soft); }
+
         /* Wiring states — additive, same tokens, for real async data. */
         .dn-loading, .dn-error { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
         .dn-error-msg { color: var(--red); font-weight: 600; font-size: clamp(12px, 1.6vh, 14px); }
@@ -643,6 +677,17 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         }
 
         @media (prefers-reduced-motion: reduce) { .dn-root * { transition: none !important; } }
+        @media print {
+          @page { size: landscape; margin: .5in; }
+          body * { visibility: hidden !important; }
+          .dn-certificate-print, .dn-certificate-print * { visibility: visible !important; }
+          .dn-certificate-print {
+            position: fixed !important; inset: 0 !important; z-index: 9999; width: 100% !important; height: 100% !important;
+            max-width: none !important; margin: 0 !important; display: flex !important; flex-direction: column;
+            justify-content: center; box-shadow: none !important; background: #FFF !important;
+          }
+          .dn-certificate-actions { display: none !important; }
+        }
       `}</style>
 
       {/* ================= SIDEBAR ================= */}
@@ -665,7 +710,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
 
         <div className="dn-role">DONOR</div>
 
-        {/* Dashboard, Donation History, Donation Appeals and Settings are wired; other mockup entries remain inert. */}
+        {/* Dashboard, Donation History, Donation Appeals, Certificate and Settings are wired. */}
         <nav className="dn-nav" onClick={() => setMobileMenuOpen(false)}>
           <button
             type="button" className={view === "dashboard" ? "is-active" : ""}
@@ -695,7 +740,13 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
               </span>
             )}
           </button>
-          <button type="button"><AwardIcon /> Certificate</button>
+          <button
+            type="button" className={view === "certificate" ? "is-active" : ""}
+            aria-current={view === "certificate" ? "page" : undefined}
+            onClick={() => setView("certificate")}
+          >
+            <AwardIcon /> Certificate
+          </button>
           <button
             type="button" className={view === "settings" ? "is-active" : ""}
             aria-current={view === "settings" ? "page" : undefined}
@@ -714,10 +765,10 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           <MobileMenuToggle open={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)} controls="dn-sidebar" />
           <div>
             <div className="dn-title">
-              {view === "settings" ? "Profile Settings" : view === "history" ? "Donation History" : view === "appeals" ? "Donation Appeals" : `Hello${firstName ? `, ${firstName}` : ""}`}
+              {view === "settings" ? "Profile Settings" : view === "history" ? "Donation History" : view === "appeals" ? "Donation Appeals" : view === "certificate" ? "Certificates" : `Hello${firstName ? `, ${firstName}` : ""}`}
             </div>
             <div className="dn-sub">
-              {view === "settings" ? "Your name, email and password" : view === "history" ? "Your donations recorded with BloodLink" : view === "appeals" ? "Requests from blood banks for your blood group" : "Voluntary donor · Makeni City"}
+              {view === "settings" ? "Your name, email and password" : view === "history" ? "Your donations recorded with BloodLink" : view === "appeals" ? "Requests from blood banks for your blood group" : view === "certificate" ? "Your five-donation milestone" : "Voluntary donor · Makeni City"}
             </div>
           </div>
           <div className="dn-top-right">
@@ -812,6 +863,74 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                     </article>
                   );
                 })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {view === "certificate" && loading && (
+          <div className="dn-loading" role="status">
+            <div className="dn-sub">Loading your donation records…</div>
+          </div>
+        )}
+
+        {view === "certificate" && !loading && historyError && (
+          <div className="dn-error" role="alert">
+            <div className="dn-error-msg">Could not load your donation records. {historyError}</div>
+            <button type="button" className="dn-retry" onClick={() => setReloadCount((count) => count + 1)}>
+              Try again
+            </button>
+          </div>
+        )}
+
+        {view === "certificate" && !loading && !historyError && (
+          <section className="dn-cert-page" aria-label="Five-donation milestone certificate">
+            {donationMilestone.earned ? (
+              <>
+                <div className="dn-cert-progress">
+                  <div className="dn-cert-progress-title">Milestone achieved</div>
+                  <div className="dn-cert-progress-copy">
+                    Your first milestone certificate celebrates five completed donations recorded with BloodLink.
+                    You have {donationMilestone.count} donation{donationMilestone.count === 1 ? "" : "s"} on record.
+                  </div>
+                </div>
+                <article className="dn-certificate-print" aria-label="BloodLink five-donation milestone certificate">
+                  <div className="dn-cert-kicker">BloodLink · Donor Recognition</div>
+                  <div className="dn-cert-award">Five-Donation Milestone</div>
+                  <div className="dn-cert-presented">This certificate is presented to</div>
+                  <div className="dn-cert-recipient">{displayName || "BloodLink Donor"}</div>
+                  <p className="dn-cert-reason">
+                    In recognition of completing five blood donations recorded with BloodLink.
+                    Thank you for your continued generosity.
+                  </p>
+                  <div className="dn-cert-date">
+                    Milestone reached on <time dateTime={donationMilestone.earnedOn}>{formatFullDate(donationMilestone.earnedOn)}</time>
+                  </div>
+                </article>
+                <div className="dn-cert-progress-copy">
+                  This is a BloodLink milestone recognition, not an official certificate issued by a blood bank.
+                </div>
+                <div className="dn-certificate-actions">
+                  <button type="button" onClick={() => window.print()}>Print / Save as PDF</button>
+                </div>
+              </>
+            ) : (
+              <div className="dn-cert-progress">
+                <div className="dn-cert-progress-title">Your first certificate is earned after five donations</div>
+                <div className="dn-cert-progress-copy">
+                  Only donations recorded by a blood bank count—not bookings or accepted appeals.
+                </div>
+                <div
+                  className="dn-cert-progress-track"
+                  role="progressbar"
+                  aria-label="Progress toward your five-donation milestone"
+                  aria-valuemin={0}
+                  aria-valuemax={5}
+                  aria-valuenow={donationMilestone.progress}
+                >
+                  <div className="dn-cert-progress-fill" style={{ width: `${donationMilestone.progress * 20}%` }} />
+                </div>
+                <div className="dn-cert-progress-count">{donationMilestone.progress} of 5 donations</div>
               </div>
             )}
           </section>
@@ -1063,10 +1182,14 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                 <div className="dn-cert">
                   <div className="dn-cert-icon"><AwardFillIcon /></div>
                   <div>
-                    <div className="dn-cert-main">Donor Recognition Certificate</div>
-                    <div className="dn-cert-sub">{profile.totalDonations} donations · issued by BloodLink Makeni</div>
+                    <div className="dn-cert-main">Five-Donation Milestone</div>
+                    <div className="dn-cert-sub">
+                      {donationMilestone.earned ? "Milestone certificate earned" : `${donationMilestone.progress} of 5 donations`}
+                    </div>
                   </div>
-                  <button type="button" className="dn-cert-btn">Download</button>
+                  <button type="button" className="dn-cert-btn" onClick={() => setView("certificate")}>
+                    {donationMilestone.earned ? "View certificate" : "View progress"}
+                  </button>
                 </div>
               </div>
             </div>
