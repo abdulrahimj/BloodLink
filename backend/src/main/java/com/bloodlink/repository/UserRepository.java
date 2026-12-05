@@ -1,5 +1,7 @@
 package com.bloodlink.repository;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -76,6 +78,17 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      */
     List<User> findByRoleAndStatus(Role role, AccountStatus status);
 
+    /** Donor account registrations per UTC calendar month; empty months are filled by the report service. */
+    @Query(value = """
+        select date_trunc('month', created_at at time zone 'UTC')::date as bucket, count(*) as total
+        from users
+        where role = 'DONOR' and created_at >= :from and created_at < :to
+        group by bucket
+        order by bucket
+        """, nativeQuery = true)
+    List<MonthlyDonorRegistrationCount> countMonthlyDonorRegistrationsBetween(
+        @Param("from") Instant from, @Param("to") Instant to);
+
     /**
      * Search and filter conditions shared by searchAccounts and its count query, so rows and totals agree:
      * escaped name/email and phone patterns, plus optional role and status.
@@ -115,6 +128,12 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     /** One role's account count, from {@link #countGroupedByRole}. */
     interface RoleCount {
         Role getRole();
+        long getTotal();
+    }
+
+    /** One UTC calendar month's donor registration count. */
+    interface MonthlyDonorRegistrationCount {
+        LocalDate getBucket();
         long getTotal();
     }
 }

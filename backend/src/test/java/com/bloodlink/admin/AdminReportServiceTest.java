@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -15,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.bloodlink.admin.dto.MonthlyDonationTotal;
+import com.bloodlink.admin.dto.MonthlyDonorRegistrationTotal;
 import com.bloodlink.admin.dto.RequestOutcomeResponse;
 import com.bloodlink.admin.dto.UserCountsResponse;
 import com.bloodlink.domain.enums.RequestStatus;
@@ -24,6 +26,7 @@ import com.bloodlink.repository.BloodRequestRepository.StatusCount;
 import com.bloodlink.repository.DonationRepository;
 import com.bloodlink.repository.DonationRepository.MonthlyDonationCount;
 import com.bloodlink.repository.UserRepository;
+import com.bloodlink.repository.UserRepository.MonthlyDonorRegistrationCount;
 
 /**
  * Both reports must list every month or status, at zero when empty,
@@ -70,6 +73,12 @@ class AdminReportServiceTest {
         @Override public long getTotal() { return total; }
     }
 
+    private record FakeMonthlyDonorRegistrationCount(LocalDate bucket, long total)
+        implements MonthlyDonorRegistrationCount {
+        @Override public LocalDate getBucket() { return bucket; }
+        @Override public long getTotal() { return total; }
+    }
+
     private record FakeStatusCount(RequestStatus status, long total) implements StatusCount {
         @Override public RequestStatus getStatus() { return status; }
         @Override public long getTotal() { return total; }
@@ -77,6 +86,10 @@ class AdminReportServiceTest {
 
     private static MonthlyDonationCount row(LocalDate bucket, long total) {
         return new FakeMonthlyDonationCount(bucket, total);
+    }
+
+    private static MonthlyDonorRegistrationCount registrationRow(LocalDate bucket, long total) {
+        return new FakeMonthlyDonorRegistrationCount(bucket, total);
     }
 
     private static StatusCount statusRow(RequestStatus status, long total) {
@@ -110,6 +123,35 @@ class AdminReportServiceTest {
         assertThat(trend).extracting(MonthlyDonationTotal::totalDonations)
             .containsExactly(17L, 0L, 0L, 0L, 0L, 9L, 0L, 0L, 0L, 0L, 0L, 24L);
         assertThat(trend.stream().mapToLong(MonthlyDonationTotal::totalDonations).sum()).isEqualTo(50);
+    }
+
+    // ---------- donor registration trends ----------
+
+    @Test
+    void allMonthsOf2026AppearEvenWithNoDonorRegistrations() {
+        when(userRepository.countMonthlyDonorRegistrationsBetween(any(), any())).thenReturn(List.of());
+
+        List<MonthlyDonorRegistrationTotal> trend = service.donorRegistrationTrends();
+
+        assertThat(trend).extracting(MonthlyDonorRegistrationTotal::month)
+            .containsExactly("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec");
+        assertThat(trend).allSatisfy(month -> assertThat(month.totalDonors()).isZero());
+        verify(userRepository).countMonthlyDonorRegistrationsBetween(
+            Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2027-01-01T00:00:00Z"));
+    }
+
+    @Test
+    void donorRegistrationCountsAreGroupedByMonthAndOtherMonthsStayZero() {
+        when(userRepository.countMonthlyDonorRegistrationsBetween(any(), any())).thenReturn(List.of(
+            registrationRow(LocalDate.of(2026, 1, 1), 93),
+            registrationRow(LocalDate.of(2026, 11, 1), 72),
+            registrationRow(LocalDate.of(2026, 12, 1), 210)));
+
+        List<MonthlyDonorRegistrationTotal> trend = service.donorRegistrationTrends();
+
+        assertThat(trend).hasSize(12);
+        assertThat(trend).extracting(MonthlyDonorRegistrationTotal::totalDonors)
+            .containsExactly(93L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 72L, 210L);
     }
 
     // ---------- request outcomes ----------

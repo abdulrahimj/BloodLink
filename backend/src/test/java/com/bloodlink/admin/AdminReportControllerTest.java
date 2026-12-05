@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import com.bloodlink.admin.dto.MonthlyDonorRegistrationTotal;
 import com.bloodlink.admin.report.ReportSummaryService;
 import com.bloodlink.admin.report.dto.ReportDtos.DonationReport;
 import com.bloodlink.web.error.GlobalExceptionHandler;
@@ -75,5 +76,15 @@ class AdminReportControllerTest {
             .andExpect(header().string("Content-Type", "text/csv;charset=UTF-8"))
             .andExpect(header().string("Content-Disposition",
                 "attachment; filename=\"bloodlink-report-donations-2026-01-01-to-2026-01-31.csv\""));
+    }
+
+    @Test
+    void monthlyDonorRegistrationsAreAvailableForTheDashboard() throws Exception {
+        when(adminReportService.donorRegistrationTrends()).thenReturn(List.of(new MonthlyDonorRegistrationTotal("Jan", 93)));
+
+        mockMvc.perform(get("/api/admin/reports/donor-registrations"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].month").value("Jan"))
+            .andExpect(jsonPath("$[0].totalDonors").value(93));
     }
 }

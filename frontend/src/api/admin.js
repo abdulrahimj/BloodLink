@@ -80,10 +80,14 @@ export function getAuditLog(page = 0, size = 20) {
   return apiRequest(`/api/admin/audit-log?page=${page}&size=${size}`);
 }
 
-/** GET /api/admin/reports/donations — January–December 2026 citywide donation counts,
- *  oldest first, for the trend chart. Every month appears even at zero. */
+/** GET /api/admin/reports/donations — January–December 2026 citywide donation counts, oldest first. */
 export function getDonationTrends() {
   return apiRequest('/api/admin/reports/donations');
+}
+
+/** GET /api/admin/reports/donor-registrations — registered donor accounts per month in 2026, oldest first. */
+export function getDonorRegistrationTrends() {
+  return apiRequest('/api/admin/reports/donor-registrations');
 }
 
 /** GET /api/admin/reports/requests — citywide request counts by outcome, plus

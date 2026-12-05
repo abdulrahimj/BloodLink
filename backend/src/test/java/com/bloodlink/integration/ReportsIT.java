@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -29,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bloodlink.admin.dto.MonthlyDonorRegistrationTotal;
 import com.bloodlink.admin.report.dto.ReportDtos.CountRow;
 import com.bloodlink.admin.report.dto.ReportDtos.DonationReport;
 import com.bloodlink.admin.report.dto.ReportDtos.DonorReport;
@@ -162,6 +164,25 @@ class ReportsIT {
         assertThat(after.totalUnits() - before.totalUnits()).isEqualTo(6);
         assertThat(after.expiringSoonUnits() - before.expiringSoonUnits()).isEqualTo(6);
         assertThat(after.pastExpiryUnits() - before.pastExpiryUnits()).isZero();
+    }
+
+    @Test
+    void donorRegistrationsAreGroupedByUtcMonthAndLimitedToDonorsIn2026() throws Exception {
+        List<MonthlyDonorRegistrationTotal> before = donorRegistrationTrend();
+        user("January Trend Donor " + mark, Role.DONOR, Instant.parse("2026-01-31T23:59:59Z"));
+        user("February Trend Donor " + mark, Role.DONOR, Instant.parse("2026-02-01T00:00:00Z"));
+        user("December Trend Donor " + mark, Role.DONOR, Instant.parse("2026-12-01T00:00:00Z"));
+        user("Next Year Trend Donor " + mark, Role.DONOR, Instant.parse("2027-01-01T00:00:00Z"));
+        user("January Trend Administrator " + mark, Role.ADMIN, Instant.parse("2026-01-15T12:00:00Z"));
+        flush();
+
+        List<MonthlyDonorRegistrationTotal> after = donorRegistrationTrend();
+
+        assertThat(after).extracting(MonthlyDonorRegistrationTotal::month)
+            .containsExactly("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec");
+        assertThat(monthTotal(after, "Jan") - monthTotal(before, "Jan")).isEqualTo(1);
+        assertThat(monthTotal(after, "Feb") - monthTotal(before, "Feb")).isEqualTo(1);
+        assertThat(monthTotal(after, "Dec") - monthTotal(before, "Dec")).isEqualTo(1);
     }
 
     // ---------- 2. requests ----------
@@ -548,12 +569,17 @@ class ReportsIT {
     }
 
     private User user(String name, Role role) {
+        return user(name, role, Instant.now());
+    }
+
+    private User user(String name, Role role, Instant createdAt) {
         User user = new User();
         user.setFullName(name);
         user.setEmail("reports.it." + UUID.randomUUID() + "@example.com");
         user.setPhone(PhoneNumber.normalize(uniqueLocalPhone()));
         user.setPasswordHash(passwordEncoder.encode(PASSWORD));
         user.setRole(role);
+        user.setCreatedAt(createdAt);
         if (role == Role.BLOOD_BANK_STAFF) user.setBloodBank(bloodBankRepository.findAllByOrderByNameAsc().get(0));
         if (role == Role.HOSPITAL_STAFF) user.setHospital(hospitalRepository.findAllByOrderByNameAsc().get(0));
         return userRepository.save(user);
@@ -567,6 +593,11 @@ class ReportsIT {
 
     private StockReport stockReport() throws Exception {
         return page("/api/admin/reports/summary/stock", StockReport.class);
+    }
+
+    private List<MonthlyDonorRegistrationTotal> donorRegistrationTrend() throws Exception {
+        return Arrays.asList(objectMapper.readValue(raw("/api/admin/reports/donor-registrations"),
+            MonthlyDonorRegistrationTotal[].class));
     }
 
     private <T> T page(String path, Class<T> type) throws Exception {
@@ -596,6 +627,10 @@ class ReportsIT {
 
     private static long count(List<CountRow> rows, String label) {
         return rows.stream().filter(row -> row.label().equals(label)).findFirst().orElseThrow().count();
+    }
+
+    private static long monthTotal(List<MonthlyDonorRegistrationTotal> trend, String month) {
+        return trend.stream().filter(row -> row.month().equals(month)).findFirst().orElseThrow().totalDonors();
     }
 
     private String signIn(User user) throws Exception {
