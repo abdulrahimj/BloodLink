@@ -4,6 +4,19 @@
   display: none;
 }
 
+.dn-root .dn-nav button.is-active,
+.bb-root .bb-nav button.is-active,
+.bi-root .bi-nav button.is-active,
+.bd-root .bd-nav button.is-active,
+.hp-root .hp-nav button.is-active,
+.ad-root .ad-nav button.is-active {
+  background: #FFF;
+  border-radius: 999px 0 0 999px;
+  color: var(--navy);
+  width: calc(100% + clamp(10px, 1vw, 16px));
+  margin-right: calc(-1 * clamp(10px, 1vw, 16px));
+}
+
 @media (max-width: 1024px) {
   .facility-picker .facility-choice-list {
     width: min(480px, 100%);
@@ -113,6 +126,16 @@
     flex: 0 0 auto;
     width: 100%;
     white-space: nowrap;
+  }
+
+  .dn-root.dn-root .dn-nav button.is-active,
+  .bb-root.bb-root .bb-nav button.is-active,
+  .bi-root.bi-root .bi-nav button.is-active,
+  .bd-root.bd-root .bd-nav button.is-active,
+  .hp-root.hp-root .hp-nav button.is-active,
+  .ad-root.ad-root .ad-nav button.is-active {
+    width: calc(100% + 14px);
+    margin-right: -14px;
   }
 
   .mobile-menu-toggle {
