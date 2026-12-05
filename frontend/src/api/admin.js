@@ -80,7 +80,7 @@ export function getAuditLog(page = 0, size = 20) {
   return apiRequest(`/api/admin/audit-log?page=${page}&size=${size}`);
 }
 
-/** GET /api/admin/reports/donations — six months of citywide donation counts,
+/** GET /api/admin/reports/donations — January–December 2026 citywide donation counts,
  *  oldest first, for the trend chart. Every month appears even at zero. */
 export function getDonationTrends() {
   return apiRequest('/api/admin/reports/donations');

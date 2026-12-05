@@ -42,7 +42,7 @@ public class AdminReportController {
         this.reportSummaryService = reportSummaryService;
     }
 
-    /** Six months of citywide donation counts, oldest first — the trend chart. */
+    /** January–December 2026 citywide donation counts, oldest first — the trend chart. */
     @GetMapping("/donations")
     public List<MonthlyDonationTotal> donationTrends() {
         return adminReportService.donationTrends();

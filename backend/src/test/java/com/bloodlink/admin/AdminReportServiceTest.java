@@ -2,13 +2,11 @@ package com.bloodlink.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
-import java.time.YearMonth;
-import java.time.format.TextStyle;
 import java.util.List;
-import java.util.Locale;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -88,37 +86,30 @@ class AdminReportServiceTest {
     // ---------- donation trends ----------
 
     @Test
-    void sixConsecutiveMonthsAppearEvenWithNoDonationsAtAll() {
-        when(donationRepository.countMonthlyFrom(any())).thenReturn(List.of());
+    void allMonthsOf2026AppearEvenWithNoDonationsAtAll() {
+        when(donationRepository.countMonthlyBetween(any(), any())).thenReturn(List.of());
 
         List<MonthlyDonationTotal> trend = service.donationTrends();
 
-        assertThat(trend).hasSize(6);
+        assertThat(trend).extracting(MonthlyDonationTotal::month)
+            .containsExactly("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec");
         assertThat(trend).allSatisfy(month -> assertThat(month.totalDonations()).isZero());
+        verify(donationRepository).countMonthlyBetween(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31));
     }
 
     @Test
-    void aMonthsCountLandsAgainstTheRightMonthAndOthersStayZero() {
-        YearMonth currentMonth = YearMonth.now();
-        YearMonth startMonth = currentMonth.minusMonths(5);
-        YearMonth middleMonth = startMonth.plusMonths(2);
-
-        when(donationRepository.countMonthlyFrom(any()))
-            .thenReturn(List.of(row(middleMonth.atDay(1), 17)));
+    void monthlyCountsLandAgainstTheirCalendarMonthsAndOtherMonthsStayZero() {
+        when(donationRepository.countMonthlyBetween(any(), any())).thenReturn(List.of(
+            row(LocalDate.of(2026, 1, 1), 17),
+            row(LocalDate.of(2026, 6, 1), 9),
+            row(LocalDate.of(2026, 12, 1), 24)));
 
         List<MonthlyDonationTotal> trend = service.donationTrends();
 
-        assertThat(trend).hasSize(6);
-        String expectedLabel = middleMonth.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH);
-        // Exactly one row carries the count; every other month is still present, at
-        // zero, in oldest-first order.
-        assertThat(trend.get(2).month()).isEqualTo(expectedLabel);
-        assertThat(trend.get(2).totalDonations()).isEqualTo(17);
-        assertThat(trend.stream().mapToLong(MonthlyDonationTotal::totalDonations).sum()).isEqualTo(17);
-        assertThat(trend.get(0).month())
-            .isEqualTo(startMonth.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH));
-        assertThat(trend.get(5).month())
-            .isEqualTo(currentMonth.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH));
+        assertThat(trend).hasSize(12);
+        assertThat(trend).extracting(MonthlyDonationTotal::totalDonations)
+            .containsExactly(17L, 0L, 0L, 0L, 0L, 9L, 0L, 0L, 0L, 0L, 0L, 24L);
+        assertThat(trend.stream().mapToLong(MonthlyDonationTotal::totalDonations).sum()).isEqualTo(50);
     }
 
     // ---------- request outcomes ----------

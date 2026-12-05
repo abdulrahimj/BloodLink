@@ -877,7 +877,7 @@ function DashboardView({ counts, trends, outcomes, facilityCount }) {
         <div className="ad-panel">
           <div className="ad-panel-head">
             <div className="ad-panel-title">Donation Trends</div>
-            <div className="ad-panel-link">Last 6 months</div>
+            <div className="ad-panel-link">January–December 2026</div>
           </div>
           <div className="ad-chart-wrap"><TrendChart data={trends} /></div>
         </div>
@@ -2466,7 +2466,7 @@ function TrendChart({ data }) {
 
   return (
     <svg viewBox={`0 0 ${CW} ${CH}`} role="img"
-         aria-label="Bar chart of monthly voluntary donations over the last six months">
+         aria-label="Bar chart of monthly voluntary donations from January through December 2026">
       {ticks.map((t) => {
         const y = PAD_T + plotH - (t / max) * plotH;
         return (
