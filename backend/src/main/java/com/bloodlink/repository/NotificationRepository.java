@@ -24,6 +24,16 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
      */
     List<Notification> findTop50ByRecipientIdOrderByCreatedAtDesc(UUID recipientId);
 
+    /** All donation appeals addressed to this donor, newest first, with their source bank available for the response. */
+    @Query("""
+        select n from Notification n
+        left join fetch n.sourceBloodBank
+        where n.recipient.id = :recipientId
+          and n.type = com.bloodlink.domain.enums.NotificationType.DONATION_APPEAL
+        order by n.createdAt desc
+        """)
+    List<Notification> findDonationAppealsForRecipient(@Param("recipientId") UUID recipientId);
+
     /** The unread badge on the bell. Counted rather than derived from the list
      *  above, so an unread notification older than the newest 50 still counts. */
     long countByRecipientIdAndReadFalse(UUID recipientId);

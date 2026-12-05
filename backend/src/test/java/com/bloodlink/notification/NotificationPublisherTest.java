@@ -45,7 +45,8 @@ class NotificationPublisherTest {
 
     private static NotificationResponse payload() {
         return new NotificationResponse(
-            UUID.randomUUID(), "Test message", NotificationType.LOW_STOCK_ALERT, false, false, Instant.now()
+            UUID.randomUUID(), "Test message", NotificationType.LOW_STOCK_ALERT, false, false,
+            null, null, Instant.now()
         );
     }
 

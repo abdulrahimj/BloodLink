@@ -8,6 +8,11 @@ export function getNotifications() {
   return apiRequest('/api/notifications');
 }
 
+/** GET /api/notifications/appeals — the signed-in donor's complete appeal history, newest first. */
+export function getMyDonationAppeals() {
+  return apiRequest('/api/notifications/appeals');
+}
+
 /** GET /api/notifications/unread-count — just the badge number. */
 export function getUnreadCount() {
   return apiRequest('/api/notifications/unread-count');
