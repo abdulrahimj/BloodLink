@@ -597,7 +597,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
             <ClockIcon /> Donation History
           </button>
           <button type="button"><DropletOutlineIcon /> Donation Appeals</button>
-          <button type="button"><HeartIcon /> My Impact</button>
           <button type="button"><AwardIcon /> Certificate</button>
           <button
             type="button" className={view === "settings" ? "is-active" : ""}
