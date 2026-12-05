@@ -46,19 +46,6 @@ public interface DonationRepository extends JpaRepository<Donation, UUID> {
     @Query("select count(distinct d.donor.id) from Donation d where d.bloodBank.id = :bloodBankId")
     long countDistinctDonorsByBloodBankId(@Param("bloodBankId") UUID bloodBankId);
 
-    /**
-     * Donation counts per calendar month from start onward, citywide, for the Donation Trends chart (not units).
-     * Native SQL for date_trunc; empty months are absent and filled in by AdminReportService.
-     */
-    @Query(value = """
-        select date_trunc('month', donation_date)::date as bucket, count(*) as total
-        from donations
-        where donation_date >= :start
-        group by bucket
-        order by bucket
-        """, nativeQuery = true)
-    List<MonthlyDonationCount> countMonthlyFrom(@Param("start") LocalDate start);
-
     // ---------- Admin Reports: donations in a date range (Business Rule 23) ----------
     // donation_date is a plain DATE, so months need no time-zone conversion.
 
@@ -104,7 +91,7 @@ public interface DonationRepository extends JpaRepository<Donation, UUID> {
         long getTotal();
     }
 
-    /** One calendar month's donation count, from {@link #countMonthlyFrom}. */
+    /** One calendar month's donation count from a date-bounded query. */
     interface MonthlyDonationCount {
         LocalDate getBucket();
         long getTotal();

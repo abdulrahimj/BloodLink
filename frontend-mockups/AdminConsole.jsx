@@ -296,7 +296,7 @@ export default function AdminConsole() {
           <div className="ad-panel">
             <div className="ad-panel-head">
               <div className="ad-panel-title">Donation Trends</div>
-              <div className="ad-panel-link">Last 6 months</div>
+              <div className="ad-panel-link">January–December 2026</div>
             </div>
             <div className="ad-chart-wrap"><TrendChart /></div>
           </div>

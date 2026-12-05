@@ -1,5 +1,6 @@
 package com.bloodlink.admin;
 
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
@@ -28,8 +29,8 @@ import com.bloodlink.repository.UserRepository;
 @Service
 public class AdminReportService {
 
-    /** Matches the mockup's own "Last 6 months" framing for the trend chart. */
-    private static final int TREND_MONTHS = 6;
+    private static final int TREND_YEAR = 2026;
+    private static final int TREND_MONTHS = 12;
 
     private final DonationRepository donationRepository;
     private final BloodRequestRepository bloodRequestRepository;
@@ -46,15 +47,16 @@ public class AdminReportService {
     }
 
     /**
-     * Donation counts for the six most recent calendar months, oldest first, current month included.
+     * Donation counts for January through December 2026, oldest first.
      * Every month appears, zero when empty, so a quiet month shows as zero rather than vanishing from the chart.
      */
     @Transactional(readOnly = true)
     public List<MonthlyDonationTotal> donationTrends() {
-        YearMonth currentMonth = YearMonth.now();
-        YearMonth startMonth = currentMonth.minusMonths(TREND_MONTHS - 1L);
+        LocalDate start = LocalDate.of(TREND_YEAR, 1, 1);
+        LocalDate end = LocalDate.of(TREND_YEAR, 12, 31);
+        YearMonth startMonth = YearMonth.from(start);
 
-        Map<YearMonth, Long> countsByMonth = donationRepository.countMonthlyFrom(startMonth.atDay(1)).stream()
+        Map<YearMonth, Long> countsByMonth = donationRepository.countMonthlyBetween(start, end).stream()
             .collect(Collectors.toMap(
                 (MonthlyDonationCount row) -> YearMonth.from(row.getBucket()),
                 MonthlyDonationCount::getTotal
