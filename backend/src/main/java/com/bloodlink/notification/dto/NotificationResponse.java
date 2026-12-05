@@ -16,6 +16,8 @@ public record NotificationResponse(
     NotificationType type,
     boolean read,
     boolean accepted,
+    String bloodType,
+    String bloodBankName,
     Instant createdAt
 ) {
 
@@ -26,6 +28,8 @@ public record NotificationResponse(
             notification.getType(),
             notification.isRead(),
             notification.isAccepted(),
+            notification.getBloodType() == null ? null : notification.getBloodType().getLabel(),
+            notification.getSourceBloodBank() == null ? null : notification.getSourceBloodBank().getName(),
             notification.getCreatedAt()
         );
     }

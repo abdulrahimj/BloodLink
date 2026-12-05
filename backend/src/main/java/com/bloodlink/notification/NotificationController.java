@@ -35,6 +35,12 @@ public class NotificationController {
         return notificationService.listForUser(principal.getId());
     }
 
+    /** The caller's complete donation-appeal inbox, newest first. */
+    @GetMapping("/appeals")
+    public List<NotificationResponse> donationAppeals(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return notificationService.listDonationAppealsForUser(principal.getId());
+    }
+
     /**
      * Just the badge number, separate because it is needed on every page load and the list only when the bell opens.
      */

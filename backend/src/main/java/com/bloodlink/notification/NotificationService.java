@@ -89,6 +89,14 @@ public class NotificationService {
             .toList();
     }
 
+    /** The signed-in donor's complete appeal history, newest first. */
+    @Transactional(readOnly = true)
+    public List<NotificationResponse> listDonationAppealsForUser(UUID userId) {
+        return notificationRepository.findDonationAppealsForRecipient(userId).stream()
+            .map(NotificationResponse::from)
+            .toList();
+    }
+
     /** The number on the bell. */
     @Transactional(readOnly = true)
     public long unreadCount(UUID userId) {
