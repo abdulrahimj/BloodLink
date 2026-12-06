@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { getAdminStockAlertCards } from './adminStockAlerts.js';
+import { getAdminStockAlertCards, getVisibleCriticalGroups } from './adminStockAlerts.js';
 import { getAdminStockPanelView } from './adminStockPanel.js';
 
 const sampleAlerts = {
@@ -18,9 +18,17 @@ test('stock alert model builds the three dashboard cards from sample data', () =
   assert.deepEqual(view.cards.map((card) => card.value), [2, 17, 9]);
   assert.deepEqual(view.cards[0].groupNames, ['B-', 'O-']);
   assert.equal(view.cards[0].subtitle, 'Below 15 units each');
-  assert.equal(view.cards[1].subtitle, 'in 2 batches · 2 blood banks');
-  assert.equal(view.cards[1].note, 'Within 28 days');
-  assert.equal(view.cards[2].note, 'Waiting to be written off by bank staff');
+  assert.equal(view.cards[1].subtitle, '2 batches · 2 banks');
+  assert.equal(view.cards[1].note, 'within 28 days');
+  assert.equal(view.cards[2].note, 'Awaiting write-off');
+  assert.equal(view.cards[2].tooltip, 'Waiting to be written off by bank staff');
+});
+
+test('critical group pills show the first few groups and a remaining count', () => {
+  assert.deepEqual(getVisibleCriticalGroups(['A+', 'A-', 'B+', 'B-', 'O-']), {
+    visible: ['A+', 'A-', 'B+'],
+    remaining: 2,
+  });
 });
 
 test('zero-valued stock alerts use calm all-clear states', () => {

@@ -1,7 +1,7 @@
 const CARD_DEFINITIONS = [
   { key: 'criticalGroups', title: 'Critical Groups', tone: 'critical', icon: 'warning' },
   { key: 'expiringSoon', title: 'Expiring Soon', tone: 'expiring', icon: 'clock' },
-  { key: 'expired', title: 'Expired Units', tone: 'expired', icon: 'archive' },
+  { key: 'expired', title: 'Expired Units', tone: 'expired', icon: 'expired' },
 ];
 
 /** Maps the backend alert response to independent, accessible dashboard card states. */
@@ -39,13 +39,22 @@ export function getAdminStockAlertCards({ alerts = null, loading = false, error 
       state,
       displayIcon: state === 'clear' ? 'check' : definition.icon,
       value: units,
-      subtitle: `in ${data.batches ?? 0} batches · ${data.bloodBanks ?? 0} blood banks`,
+      subtitle: `${data.batches ?? 0} batches · ${data.bloodBanks ?? 0} banks`,
       note: definition.key === 'expiringSoon'
-        ? `Within ${data.windowDays} days`
-        : 'Waiting to be written off by bank staff',
+        ? `within ${data.windowDays} days`
+        : 'Awaiting write-off',
+      tooltip: definition.key === 'expired' ? 'Waiting to be written off by bank staff' : null,
       emptyMessage: 'None right now',
     };
   });
 
   return { state: cards.some((card) => card.state === 'error') ? 'partial' : 'ready', cards };
+}
+
+export function getVisibleCriticalGroups(groupNames, maxVisible = 3) {
+  const groups = Array.isArray(groupNames) ? groupNames : [];
+  return {
+    visible: groups.slice(0, maxVisible),
+    remaining: Math.max(0, groups.length - maxVisible),
+  };
 }

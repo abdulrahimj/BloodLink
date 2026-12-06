@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { getAdminStockPanelView, refreshesAdminStock } from './adminStockPanel.js';
+import { getAdminStockChartMaximum, getAdminStockPanelView, refreshesAdminStock } from './adminStockPanel.js';
 
 const sampleStock = {
   totalUsableUnits: 244,
@@ -36,6 +36,12 @@ test('stock panel model includes all groups with status colours and accessible s
   assert.equal(view.groups[0].accessibleLabel, 'A+, 10 units, Critical');
   assert.deepEqual([view.criticalGroups, view.lowGroups, view.healthyGroups], [2, 3, 3]);
   assert.deepEqual([view.criticalBelow, view.lowBelow], [15, 40]);
+});
+
+test('stock chart scale adds headroom above the tallest bar', () => {
+  assert.equal(getAdminStockChartMaximum(80), 100);
+  assert.equal(getAdminStockChartMaximum(41), 50);
+  assert.equal(getAdminStockChartMaximum(0), 50);
 });
 
 test('stock panel model shows the empty state when all usable stock is zero', () => {

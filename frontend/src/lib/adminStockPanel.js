@@ -6,6 +6,10 @@ const STATUS_META = {
 
 const STOCK_NOTICES = new Set(['LOW_STOCK_ALERT', 'BATCH_EXPIRED', 'BATCH_EXPIRY_REMINDER']);
 
+export function getAdminStockChartMaximum(highestUnits) {
+  return Math.max(50, Math.ceil((Math.max(0, highestUnits) * 1.15) / 10) * 10);
+}
+
 /** Builds the accessible chart rows and state copy from the dashboard response. */
 export function getAdminStockPanelView({ loading = false, error = null, stock = null } = {}) {
   if (loading) return { state: 'loading' };
