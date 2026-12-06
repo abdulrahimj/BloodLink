@@ -38,6 +38,11 @@
     view-transition-name: blood-bank-content;
   }
 
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+
   ::view-transition-group(blood-bank-sidebar),
   ::view-transition-group(blood-bank-content) {
     animation-duration: 220ms;
