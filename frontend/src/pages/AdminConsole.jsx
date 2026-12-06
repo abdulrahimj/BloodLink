@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   getAdminUsers, getUserCounts, createStaffAccount, updateUserStatus, editAccountDetails, resetUserPassword, getAuditLog,
-  getDonationTrends, getTotalDonationCount, getDonorRegistrationTrends, getRequestOutcomes, createBloodBank, createHospital,
+  getDonationTrends, getTotalDonationCount, getDonorRegistrationTrends, getRequestOutcomes, getDonorReport, createBloodBank, createHospital,
   getPasswordResetRequests, getWaitingPasswordResetCount, closePasswordResetRequest,
 } from "../api/admin.js";
 import {
@@ -19,6 +19,7 @@ import {
 import { getBloodBanks } from "../api/bloodBanks.js";
 import { getHospitals } from "../api/hospitals.js";
 import ProfileSettings from "../components/ProfileSettings.jsx";
+import AdminStockPanel from "../components/AdminStockPanel.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
 import {
@@ -32,6 +33,7 @@ import {
   AUDIT_LOG_PAGE_SIZES, canGoToPreviousPage, canGoToNextPage,
   clampPageToAvailable, isAuditLogEmpty, describeAuditLogPage,
 } from "../lib/auditLogPaging.js";
+import { refreshesAdminStock } from "../lib/adminStockPanel.js";
 
 /* BloodLink — Admin Console: Dashboard (stats and charts), User Accounts (search, create, and a Manage box per account),
    Audit Log, Blood Banks/Hospitals, Reports and Settings, switched from the sidebar. */
@@ -152,6 +154,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
   const [userCounts, setUserCounts] = useState(null);
   const [donorTrends, setDonorTrends] = useState([]);
   const [donationTrends, setDonationTrends] = useState([]);
+  const [donorBloodGroups, setDonorBloodGroups] = useState([]);
   const [totalDonations, setTotalDonations] = useState(0);
   const [outcomes, setOutcomes] = useState(null);
   // Facility lists from the public endpoints, kept for the stat card's total and the Create Account pickers.
@@ -163,29 +166,35 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
 
   // Password reset requests waiting (Business Rule 33): the menu badge and the User Accounts banner.
   const [waitingRequests, setWaitingRequests] = useState(0);
+  const dashboardStockRefreshRef = useRef(null);
   function reloadWaitingRequests() {
     getWaitingPasswordResetCount().then((data) => setWaitingRequests(data.waiting)).catch(() => {});
   }
   useEffect(reloadWaitingRequests, []);
-  // The bell, re-read every 30 seconds; that same poll, and any new request notice, refresh the count.
+  // The bell poll refreshes its count and the mounted dashboard's stock; relevant stock notices do the same.
   const bell = useNotifications({
-    onPoll: reloadWaitingRequests,
+    onPoll: () => {
+      reloadWaitingRequests();
+      dashboardStockRefreshRef.current?.();
+    },
     onNotification: (notification) => {
       if (notification.type === PASSWORD_REQUEST_NOTIFICATION) reloadWaitingRequests();
+      if (refreshesAdminStock(notification.type)) dashboardStockRefreshRef.current?.();
     },
   });
 
   async function load() {
-    const [countsData, donorTrendsData, donationTrendsData, totalDonationsData, outcomesData, banks, hospitals] = await Promise.all([
+    const [countsData, donorTrendsData, donationTrendsData, totalDonationsData, outcomesData, donorReportData, banks, hospitals] = await Promise.all([
       getUserCounts(),
       getDonorRegistrationTrends(),
       getDonationTrends(),
       getTotalDonationCount(),
       getRequestOutcomes(),
+      getDonorReport(),
       getBloodBanks(),
       getHospitals(),
     ]);
-    return { countsData, donorTrendsData, donationTrendsData, totalDonationsData, outcomesData, banks, hospitals };
+    return { countsData, donorTrendsData, donationTrendsData, totalDonationsData, outcomesData, donorReportData, banks, hospitals };
   }
 
   /** Re-reads account counts after an account change; on failure the old numbers stay rather than an error banner. */
@@ -203,11 +212,12 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
     setError(null);
 
     load()
-      .then(({ countsData, donorTrendsData, donationTrendsData, totalDonationsData, outcomesData, banks: bankRows, hospitals: hospitalRows }) => {
+      .then(({ countsData, donorTrendsData, donationTrendsData, totalDonationsData, outcomesData, donorReportData, banks: bankRows, hospitals: hospitalRows }) => {
         if (cancelled) return;
         setUserCounts(countsData);
         setDonorTrends(donorTrendsData);
         setDonationTrends(donationTrendsData);
+        setDonorBloodGroups(donorReportData.byBloodType);
         setTotalDonations(totalDonationsData);
         setOutcomes(outcomesData);
         setBanks(bankRows);
@@ -389,15 +399,71 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-i-green { background: var(--green); }
         .ad-i-amber { background: var(--amber); }
 
+        .ad-dashboard-view {
+          flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column;
+          gap: clamp(9px, 1.6vh, 18px); overflow-y: auto; overflow-x: hidden; padding: 0 2px 2px 0;
+        }
+
         /* ===== PANELS ===== */
-        /* Grows below the stat cards; the two trends share the first row and
-           request outcomes use the second. */
-        .ad-charts { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: clamp(9px, 1.1vw, 18px); }
-        .ad-panel-outcomes { grid-column: 1 / -1; }
+        /* Four charts share a balanced two-by-two dashboard grid beneath the stock overview. */
+        .ad-charts { flex: 1 0 420px; min-height: 420px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: clamp(9px, 1.1vw, 18px); }
         .ad-panel {
           background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
           padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
           display: flex; flex-direction: column; min-height: 0;
+        }
+        .ad-stock-panel { flex: 0 0 auto; gap: 12px; border: 1px solid rgba(28,58,94,.08); }
+        .ad-stock-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+        .ad-stock-subtitle { margin-top: 4px; color: var(--ink-muted); font-size: 13px; }
+        .ad-stock-total { display: flex; flex-direction: column; align-items: flex-end; min-width: 110px; }
+        .ad-stock-total strong { color: var(--navy); font-size: clamp(24px, 2.4vw, 32px); font-weight: 800; line-height: 1; }
+        .ad-stock-total > span:last-child { margin-top: 5px; color: var(--ink-muted); font-size: 11px; font-weight: 600; }
+        .ad-stock-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 28px; }
+        .ad-stock-pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 700; }
+        .ad-stock-pill i, .ad-stock-legend-item i { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+        .ad-stock-pill--critical { color: #A50E26; background: rgba(200,16,46,.08); border-color: rgba(200,16,46,.16); }
+        .ad-stock-pill--critical i, .ad-stock-legend-item--critical i { background: var(--red); }
+        .ad-stock-pill--low { color: #8A4B08; background: rgba(217,138,31,.1); border-color: rgba(217,138,31,.2); }
+        .ad-stock-pill--low i, .ad-stock-legend-item--low i { background: var(--amber); }
+        .ad-stock-pill--healthy { color: #17643A; background: rgba(30,127,69,.09); border-color: rgba(30,127,69,.18); }
+        .ad-stock-pill--healthy i, .ad-stock-legend-item--healthy i { background: var(--green); }
+        .ad-stock-chart-scroll { width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; }
+        .ad-stock-chart { display: block; width: 100%; min-width: 820px; height: auto; }
+        .ad-stock-axis-title { fill: var(--ink-muted); font-size: 10px; font-weight: 600; }
+        .ad-stock-axis-label { fill: var(--ink-muted); font-size: 10px; font-family: inherit; }
+        .ad-stock-baseline { stroke: #C9CED6; stroke-width: 1; }
+        .ad-stock-guide { stroke-width: 1; stroke-dasharray: 4 4; }
+        .ad-stock-guide--critical { stroke: var(--red); opacity: .48; }
+        .ad-stock-guide--low { stroke: var(--amber); opacity: .58; }
+        .ad-stock-guide-label { font-size: 10px; font-family: inherit; font-weight: 600; }
+        .ad-stock-guide-label--critical { fill: #A50E26; }
+        .ad-stock-guide-label--low { fill: #8A4B08; }
+        .ad-stock-value { fill: #344054; font-size: 11px; font-family: inherit; font-weight: 700; }
+        .ad-stock-group-label { fill: #344054; font-size: 12px; font-family: inherit; font-weight: 700; }
+        .ad-stock-axis-status { font-size: 9px; font-family: inherit; font-weight: 700; }
+        .ad-stock-axis-status--critical { fill: #A50E26; }
+        .ad-stock-axis-status--low { fill: #8A4B08; }
+        .ad-stock-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+        .ad-stock-legend-item { display: inline-flex; align-items: center; gap: 6px; color: #475467; font-size: 11px; font-weight: 600; }
+        .ad-stock-message, .ad-stock-empty { min-height: 150px; display: flex; align-items: center; justify-content: center; gap: 12px; color: #475467; font-size: 13px; text-align: center; }
+        .ad-stock-empty { border: 1px dashed #D5DAE2; border-radius: 8px; background: #FAFBFC; }
+        .ad-stock-retry { border: 0; border-radius: 6px; padding: 7px 12px; background: var(--navy); color: #FFF; font: inherit; font-weight: 700; cursor: pointer; }
+        .ad-stock-retry:hover { background: var(--navy-soft); }
+        .ad-stock-retry:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+        .ad-stock-chart-skeleton { height: 190px; display: flex; align-items: flex-end; justify-content: space-around; gap: 18px; padding: 12px 8% 0; border-bottom: 1px solid var(--line); }
+        .ad-stock-skeleton { display: block; border-radius: 5px 5px 0 0; background: linear-gradient(90deg, #E8EBEF 25%, #F4F6F8 50%, #E8EBEF 75%); background-size: 200% 100%; animation: ad-stock-shimmer 1.4s ease-in-out infinite; }
+        .ad-stock-chart-skeleton .ad-stock-skeleton { width: 7%; }
+        .ad-stock-total-skeleton { width: 82px; height: 30px; border-radius: 5px; }
+        .ad-stock-pill-skeleton { width: 84px; height: 27px; border-radius: 999px; }
+        @keyframes ad-stock-shimmer { to { background-position: -200% 0; } }
+        .ad-charts > .ad-panel {
+          border: 1px solid rgba(28,58,94,.08);
+          box-shadow: 0 2px 4px rgba(17,24,39,.035), 0 10px 24px rgba(28,58,94,.075), inset 0 1px 0 rgba(255,255,255,.9);
+          transition: transform .18s ease, box-shadow .18s ease;
+        }
+        .ad-charts > .ad-panel:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 4px 8px rgba(17,24,39,.045), 0 16px 30px rgba(28,58,94,.11), inset 0 1px 0 rgba(255,255,255,.9);
         }
         .ad-panel-head { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: clamp(6px, 1vh, 12px); }
         .ad-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; }
@@ -415,8 +481,14 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
 
         @media (max-width: 900px) {
           .ad-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-          .ad-charts { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(190px, auto)); overflow-y: auto; }
-          .ad-panel-outcomes { grid-column: auto; }
+          .ad-charts { flex: 0 0 auto; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(4, minmax(210px, auto)); overflow: visible; }
+        }
+        @media (max-width: 560px) {
+          .ad-stock-head { align-items: flex-start; gap: 10px; }
+          .ad-stock-total { min-width: 90px; }
+          .ad-stock-total strong { font-size: 24px; }
+          .ad-stock-chart-skeleton { min-width: 820px; }
+          .ad-stock-message { flex-direction: column; }
         }
 
         /* donut + legend */
@@ -871,9 +943,11 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
               counts={userCounts}
               donorTrends={donorTrends}
               donationTrends={donationTrends}
+              donorBloodGroups={donorBloodGroups}
               totalDonations={totalDonations}
               outcomes={outcomes}
               facilityCount={banks.length + hospitals.length}
+              refreshRef={dashboardStockRefreshRef}
             />
           )
         )}
@@ -882,17 +956,14 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
   );
 }
 
-/**
- * Dashboard: the read-only system summary, five stat cards and three charts;
- * the user counts come from GET /api/admin/reports/users.
- */
-function DashboardView({ counts, donorTrends, donationTrends, totalDonations, outcomes, facilityCount }) {
+/** Dashboard: five stat cards, citywide stock and four charts; counts come from GET /api/admin/reports/users. */
+function DashboardView({ counts, donorTrends, donationTrends, donorBloodGroups, totalDonations, outcomes, facilityCount, refreshRef }) {
   const totalUsers = roleCount(counts, "");
   const registeredDonors = roleCount(counts, "DONOR");
   const pendingRequests = outcomes.pending ?? 0;
 
   return (
-    <>
+    <div className="ad-dashboard-view">
       {/* ---- stat cards ---- */}
       <div className="ad-stats">
         <Stat tone="navy" icon={<UsersFillIcon />} figure={totalUsers} label="Total Users" note="All roles" />
@@ -901,6 +972,8 @@ function DashboardView({ counts, donorTrends, donationTrends, totalDonations, ou
         <Stat tone="green" icon={<BuildingIcon />} figure={facilityCount} label="Partner Facilities" note="Hospitals & blood banks" />
         <Stat tone="amber" icon={<AlertIcon />} figure={pendingRequests} label="Pending Requests" note="Needs attention" />
       </div>
+
+      <AdminStockPanel refreshRef={refreshRef} />
 
       {/* ---- charts ---- */}
       <div className="ad-charts">
@@ -920,7 +993,15 @@ function DashboardView({ counts, donorTrends, donationTrends, totalDonations, ou
           <div className="ad-chart-wrap"><DonationTrendChart data={donationTrends} /></div>
         </div>
 
-        <div className="ad-panel ad-panel-outcomes">
+        <div className="ad-panel">
+          <div className="ad-panel-head">
+            <div className="ad-panel-title">Donors by Blood Group</div>
+            <div className="ad-panel-link">8 blood groups</div>
+          </div>
+          <div className="ad-chart-wrap"><DonorBloodGroupChart data={donorBloodGroups} /></div>
+        </div>
+
+        <div className="ad-panel">
           <div className="ad-panel-head">
             <div className="ad-panel-title">Request Outcomes</div>
             <div className="ad-panel-link">{outcomes.total.toLocaleString()} total</div>
@@ -940,7 +1021,7 @@ function DashboardView({ counts, donorTrends, donationTrends, totalDonations, ou
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -2492,58 +2573,82 @@ function Stat({ tone, icon, figure, label, note }) {
  * The vertical scale follows the data (rounded up to a multiple of 4, minimum 4)
  * so small real numbers aren't drawn as slivers.
  */
+function ExtrudedBar({ x, y, baseY, width, depth = 5, front, top, side }) {
+  if (baseY <= y || width <= 0) return null;
+
+  return (
+    <g aria-hidden="true">
+      <path d={`M ${x} ${y} H ${x + width} V ${baseY} H ${x} Z`} fill={front} />
+      <path d={`M ${x + width} ${y} l ${depth} -${depth} v ${baseY - y} l -${depth} ${depth} Z`} fill={side} />
+      <path d={`M ${x} ${y} l ${depth} -${depth} h ${width} l -${depth} ${depth} Z`} fill={top} />
+      <path d={`M ${x} ${baseY} H ${x + width}`} fill="none" stroke="rgba(255,255,255,.28)" strokeWidth="1" />
+    </g>
+  );
+}
+
+/** Donor registrations use dimensional columns with a common, rounded scale. */
 function TrendChart({ data }) {
-  const CW = 430, CH = 180, PAD_L = 34, PAD_B = 26, PAD_T = 12;
+  const CW = 430, CH = 180, PAD_L = 34, PAD_B = 26, PAD_T = 23, DEPTH = 5;
   const highest = Math.max(0, ...data.map((d) => d.totalDonors));
   const max = Math.max(4, Math.ceil(highest / 4) * 4);
   const plotH = CH - PAD_B - PAD_T;
-  const plotW = CW - PAD_L - 10;
+  const plotW = CW - PAD_L - 15;
   const slot = plotW / Math.max(data.length, 1);
-  const barW = Math.min(34, slot * 0.52);
+  const barW = Math.min(30, slot * 0.52);
+  const baseY = PAD_T + plotH;
   const ticks = [0, max / 4, max / 2, (max * 3) / 4, max];
 
   return (
     <svg viewBox={`0 0 ${CW} ${CH}`} role="img"
-         aria-label="Bar chart of monthly registered donors from January through December 2026">
+         aria-label="Three-dimensional bar chart of monthly registered donors from January through December 2026">
+      <defs>
+        <linearGradient id="donorTrendBar" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#A50E26" />
+          <stop offset="1" stopColor="#D92C49" />
+        </linearGradient>
+      </defs>
       {ticks.map((t) => {
         const y = PAD_T + plotH - (t / max) * plotH;
         return (
           <g key={t}>
-            <line x1={PAD_L} y1={y} x2={CW - 10} y2={y} stroke="#EEF0F2" strokeWidth="1" />
+            <line x1={PAD_L} y1={y} x2={CW - 10} y2={y} stroke="#E9EDF2" strokeWidth="1" />
             <text x={PAD_L - 7} y={y + 3.5} textAnchor="end"
-                  fontSize="9" fill="#9A9A9A" fontFamily="Inter, Arial, sans-serif">{Math.round(t)}</text>
+                  fontSize="9" fill="#8792A0" fontFamily="Inter, Arial, sans-serif">{Math.round(t)}</text>
           </g>
         );
       })}
       {data.map((d, i) => {
         const h = (d.totalDonors / max) * plotH;
         const x = PAD_L + slot * i + (slot - barW) / 2;
-        const y = PAD_T + plotH - h;
+        const y = baseY - h;
         return (
           <g key={d.month + i}>
-            <rect x={x} y={y} width={barW} height={h} rx="3" fill="#C8102E" />
-            <text x={x + barW / 2} y={y - 5} textAnchor="middle"
-                  fontSize="9.5" fontWeight="700" fill="#333" fontFamily="Inter, Arial, sans-serif">
+            <ExtrudedBar x={x} y={y} baseY={baseY} width={barW} depth={DEPTH}
+                         front="url(#donorTrendBar)" top="#F06B7D" side="#85091F" />
+            <text x={x + barW / 2 + DEPTH / 2} y={Math.max(11, y - DEPTH - 5)} textAnchor="middle"
+                  fontSize="9" fontWeight="700" fill="#344054" fontFamily="Inter, Arial, sans-serif">
               {d.totalDonors}
             </text>
             <text x={x + barW / 2} y={CH - 9} textAnchor="middle"
-                  fontSize="10" fill="#666" fontFamily="Inter, Arial, sans-serif">
+                  fontSize="10" fill="#667085" fontFamily="Inter, Arial, sans-serif">
               {d.month}
             </text>
           </g>
         );
       })}
-      <line x1={PAD_L} y1={PAD_T + plotH} x2={CW - 10} y2={PAD_T + plotH} stroke="#D8DBDF" strokeWidth="1.2" />
+      <line x1={PAD_L} y1={baseY} x2={CW - 10} y2={baseY} stroke="#C9D1DB" strokeWidth="1.2" />
     </svg>
   );
 }
 
+/** A softly raised line and shaded area keep the monthly donation trend legible. */
 function DonationTrendChart({ data }) {
-  const CW = 430, CH = 180, PAD_L = 34, PAD_B = 26, PAD_T = 12, PAD_R = 10;
+  const CW = 430, CH = 180, PAD_L = 34, PAD_B = 26, PAD_T = 20, PAD_R = 10;
   const highest = Math.max(0, ...data.map((d) => d.totalDonations));
   const max = Math.max(4, Math.ceil(highest / 4) * 4);
   const plotH = CH - PAD_B - PAD_T;
   const plotW = CW - PAD_L - PAD_R;
+  const baseY = PAD_T + plotH;
   const step = data.length > 1 ? plotW / (data.length - 1) : 0;
   const ticks = [0, max / 4, max / 2, (max * 3) / 4, max];
   const points = data.map((d, i) => ({
@@ -2551,38 +2656,117 @@ function DonationTrendChart({ data }) {
     x: PAD_L + step * i,
     y: PAD_T + plotH - (d.totalDonations / max) * plotH,
   }));
+  const pointList = points.map((point) => `${point.x},${point.y}`).join(" ");
+  const areaPoints = points.length > 0
+    ? `${points[0].x},${baseY} ${pointList} ${points[points.length - 1].x},${baseY}`
+    : "";
 
   return (
     <svg viewBox={`0 0 ${CW} ${CH}`} role="img"
-         aria-label="Line chart of monthly donations from January through December 2026">
+         aria-label="Shaded line chart of monthly donations from January through December 2026">
+      <defs>
+        <linearGradient id="donationTrendArea" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="#1C3A5E" stopOpacity=".23" />
+          <stop offset="1" stopColor="#1C3A5E" stopOpacity=".015" />
+        </linearGradient>
+        <linearGradient id="donationTrendLine" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#385F8A" />
+          <stop offset="1" stopColor="#1C3A5E" />
+        </linearGradient>
+      </defs>
       {ticks.map((t) => {
         const y = PAD_T + plotH - (t / max) * plotH;
         return (
           <g key={t}>
-            <line x1={PAD_L} y1={y} x2={CW - PAD_R} y2={y} stroke="#EEF0F2" strokeWidth="1" />
+            <line x1={PAD_L} y1={y} x2={CW - PAD_R} y2={y} stroke="#E9EDF2" strokeWidth="1" />
             <text x={PAD_L - 7} y={y + 3.5} textAnchor="end"
-                  fontSize="9" fill="#9A9A9A" fontFamily="Inter, Arial, sans-serif">{Math.round(t)}</text>
+                  fontSize="9" fill="#8792A0" fontFamily="Inter, Arial, sans-serif">{Math.round(t)}</text>
           </g>
         );
       })}
       {points.length > 1 && (
-        <polyline points={points.map((point) => `${point.x},${point.y}`).join(" ")}
-                  fill="none" stroke="#1C3A5E" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        <>
+          <polygon points={areaPoints} fill="url(#donationTrendArea)" />
+          <polyline points={points.map((point) => `${point.x},${point.y + 3}`).join(" ")}
+                    fill="none" stroke="#142B46" strokeWidth="6" strokeOpacity=".15"
+                    strokeLinecap="round" strokeLinejoin="round" />
+          <polyline points={pointList} fill="none" stroke="url(#donationTrendLine)" strokeWidth="4"
+                    strokeLinecap="round" strokeLinejoin="round" />
+          <polyline points={pointList} fill="none" stroke="#7190B2" strokeWidth="1"
+                    strokeOpacity=".65" strokeLinecap="round" strokeLinejoin="round" />
+        </>
       )}
       {points.map((point, i) => (
         <g key={point.month + i}>
-          <circle cx={point.x} cy={point.y} r="3.5" fill="#1C3A5E" />
-          <text x={point.x} y={Math.max(PAD_T + 9, point.y - 7)} textAnchor="middle"
-                fontSize="9" fontWeight="700" fill="#333" fontFamily="Inter, Arial, sans-serif">
+          <circle cx={point.x} cy={point.y + 2.5} r="5" fill="#10243A" fillOpacity=".2" />
+          <circle cx={point.x} cy={point.y} r="4.2" fill="#1C3A5E" stroke="#FFF" strokeWidth="1.8" />
+          <circle cx={point.x - 1} cy={point.y - 1} r="1.1" fill="#FFF" fillOpacity=".9" />
+          <text x={point.x} y={Math.max(PAD_T + 9, point.y - 8)} textAnchor="middle"
+                fontSize="9" fontWeight="700" fill="#344054" fontFamily="Inter, Arial, sans-serif">
             {point.totalDonations}
           </text>
           <text x={point.x} y={CH - 9} textAnchor="middle"
-                fontSize="10" fill="#666" fontFamily="Inter, Arial, sans-serif">
+                fontSize="10" fill="#667085" fontFamily="Inter, Arial, sans-serif">
             {point.month}
           </text>
         </g>
       ))}
-      <line x1={PAD_L} y1={PAD_T + plotH} x2={CW - PAD_R} y2={PAD_T + plotH} stroke="#D8DBDF" strokeWidth="1.2" />
+      <line x1={PAD_L} y1={baseY} x2={CW - PAD_R} y2={baseY} stroke="#C9D1DB" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
+function DonorBloodGroupChart({ data = [] }) {
+  const groups = data.filter((group) => group.label !== "Unknown");
+  const CW = 430, CH = 180, PAD_L = 34, PAD_B = 29, PAD_T = 23, DEPTH = 5;
+  const highest = Math.max(0, ...groups.map((group) => group.count));
+  const average = groups.length ? groups.reduce((total, group) => total + group.count, 0) / groups.length : 0;
+  const max = Math.max(4, Math.ceil(highest / 4) * 4);
+  const plotH = CH - PAD_B - PAD_T;
+  const plotW = CW - PAD_L - 15;
+  const slot = plotW / Math.max(groups.length, 1);
+  const barW = Math.min(34, slot * 0.52);
+  const baseY = PAD_T + plotH;
+  const ticks = [0, max / 4, max / 2, (max * 3) / 4, max];
+
+  return (
+    <svg viewBox={`0 0 ${CW} ${CH}`} role="img"
+         aria-label="Three-dimensional bar chart showing registered donor counts for each of the eight blood groups; untyped donors are not included">
+      {ticks.map((t) => {
+        const y = PAD_T + plotH - (t / max) * plotH;
+        return (
+          <g key={t}>
+            <line x1={PAD_L} y1={y} x2={CW - 10} y2={y} stroke="#E9EDF2" strokeWidth="1" />
+            <text x={PAD_L - 7} y={y + 3.5} textAnchor="end"
+                  fontSize="9" fill="#8792A0" fontFamily="Inter, Arial, sans-serif">{Math.round(t)}</text>
+          </g>
+        );
+      })}
+      {groups.map((group, i) => {
+        const h = (group.count / max) * plotH;
+        const x = PAD_L + slot * i + (slot - barW) / 2;
+        const y = baseY - h;
+        const palette = group.count === highest
+          ? { front: "#C8102E", top: "#F06B7D", side: "#85091F" }
+          : group.count < average
+            ? { front: "#7B91A8", top: "#A8B6C5", side: "#566A7F" }
+            : { front: "#1C3A5E", top: "#52759A", side: "#102944" };
+        return (
+          <g key={group.label}>
+            <ExtrudedBar x={x} y={y} baseY={baseY} width={barW} depth={DEPTH}
+                         front={palette.front} top={palette.top} side={palette.side} />
+            <text x={x + barW / 2 + DEPTH / 2} y={Math.max(11, y - DEPTH - 5)} textAnchor="middle"
+                  fontSize="9" fontWeight="700" fill="#344054" fontFamily="Inter, Arial, sans-serif">
+              {group.count}
+            </text>
+            <text x={x + barW / 2} y={CH - 9} textAnchor="middle"
+                  fontSize="10" fontWeight="600" fill="#667085" fontFamily="Inter, Arial, sans-serif">
+              {group.label}
+            </text>
+          </g>
+        );
+      })}
+      <line x1={PAD_L} y1={baseY} x2={CW - 10} y2={baseY} stroke="#C9D1DB" strokeWidth="1.2" />
     </svg>
   );
 }
@@ -2591,20 +2775,21 @@ function DonutChart({ outcomes }) {
   const R = 52, C = 2 * Math.PI * R;
   const slices = outcomeSlices(outcomes);
   let offset = 0;
+  const segments = slices.map((slice) => {
+    const length = (slice.pct / 100) * C;
+    const segment = { ...slice, length, offset };
+    offset += length;
+    return segment;
+  });
 
   return (
     <svg viewBox="0 0 140 140" role="img" aria-label="Donut chart of blood request outcomes">
       <g transform="translate(70 70) rotate(-90)">
         <circle r={R} fill="none" stroke="#F0F1F3" strokeWidth="20" />
-        {outcomes.total === 0 ? null : slices.map((o) => {
-          const len = (o.pct / 100) * C;
-          const seg = (
-            <circle key={o.label} r={R} fill="none" stroke={o.color} strokeWidth="20"
-                    strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-offset} />
-          );
-          offset += len;
-          return seg;
-        })}
+        {outcomes.total > 0 && segments.map((segment) => (
+          <circle key={segment.label} r={R} fill="none" stroke={segment.color} strokeWidth="20"
+                  strokeDasharray={`${segment.length} ${C - segment.length}`} strokeDashoffset={-segment.offset} />
+        ))}
       </g>
       <text x="70" y="66" textAnchor="middle" fontSize="20" fontWeight="800"
             fill="#111" fontFamily="Inter, Arial, sans-serif">{outcomes.total.toLocaleString()}</text>

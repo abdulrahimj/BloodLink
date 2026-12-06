@@ -2056,6 +2056,31 @@
           "description": "Read-only figures, counted by the database. No donor's personal details appear anywhere (Business Rule 23).",
           "item": [
             {
+              "name": "Dashboard Stock",
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/dashboard/stock",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "dashboard",
+                    "stock"
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "description": "Read-only citywide usable units by blood group for the Admin dashboard. Returns all eight groups, totalUsableUnits, criticalGroups, lowGroups, healthyGroups, and criticalBelow/lowBelow from StockStatus; batch-expired units are excluded. Status is CRITICAL below criticalBelow, LOW below lowBelow, or HEALTHY otherwise."
+              }
+            },
+            {
               "name": "Donation Trends",
               "request": {
                 "method": "GET",

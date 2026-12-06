@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bloodlink.admin.dto.MonthlyDonorRegistrationTotal;
+import com.bloodlink.admin.dto.DashboardStockResponse;
 import com.bloodlink.admin.report.dto.ReportDtos.CountRow;
 import com.bloodlink.admin.report.dto.ReportDtos.DonationReport;
 import com.bloodlink.admin.report.dto.ReportDtos.DonorReport;
@@ -51,6 +52,7 @@ import com.bloodlink.domain.enums.BloodType;
 import com.bloodlink.domain.enums.Gender;
 import com.bloodlink.domain.enums.RequestStatus;
 import com.bloodlink.domain.enums.Role;
+import com.bloodlink.domain.enums.StockStatus;
 import com.bloodlink.domain.enums.UrgencyLevel;
 import com.bloodlink.repository.BloodBankRepository;
 import com.bloodlink.repository.BloodInventoryBatchRepository;
@@ -120,6 +122,32 @@ class ReportsIT {
         // which are zero units — Critical, exactly as the bank's own page shows them.
         assertThat(bankRow(report, seeded)).isEqualTo(new StockBankRow(seeded.getName(), 108, 5, 2));
         assertThat(bankRow(report, empty)).isEqualTo(new StockBankRow(empty.getName(), 0, 8, 0));
+    }
+
+    @Test
+    void dashboardStockZeroFillsAllGroupsAndExcludesExpiredBatches() throws Exception {
+        BloodBank bank = bank("Dashboard Stock Bank " + mark);
+        stock(bank, BloodType.A_POSITIVE, 14, STOCK_TODAY.plusDays(20));
+        stock(bank, BloodType.A_NEGATIVE, 15, STOCK_TODAY.plusDays(20));
+        stock(bank, BloodType.B_POSITIVE, 39, STOCK_TODAY.plusDays(20));
+        stock(bank, BloodType.B_NEGATIVE, 40, STOCK_TODAY.plusDays(20));
+        stock(bank, BloodType.O_POSITIVE, 5, STOCK_TODAY.minusDays(1));
+        flush();
+
+        DashboardStockResponse dashboard = dashboardStock();
+
+        assertThat(dashboard.totalUsableUnits()).isEqualTo(108);
+        assertThat(dashboard.criticalGroups()).isEqualTo(5);
+        assertThat(dashboard.lowGroups()).isEqualTo(2);
+        assertThat(dashboard.healthyGroups()).isEqualTo(1);
+        assertThat(dashboard.criticalBelow()).isEqualTo(StockStatus.CRITICAL_BELOW);
+        assertThat(dashboard.lowBelow()).isEqualTo(StockStatus.LOW_BELOW);
+        assertThat(dashboard.groups()).extracting(DashboardStockResponse.Group::bloodType)
+            .containsExactly("A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-");
+        assertThat(dashboard.groups()).extracting(DashboardStockResponse.Group::units)
+            .containsExactly(14L, 15L, 39L, 40L, 0L, 0L, 0L, 0L);
+        assertThat(dashboard.groups()).extracting(DashboardStockResponse.Group::status)
+            .containsExactly("CRITICAL", "LOW", "LOW", "HEALTHY", "CRITICAL", "CRITICAL", "CRITICAL", "CRITICAL");
     }
 
     /**
@@ -413,7 +441,7 @@ class ReportsIT {
     void donorHospitalAndBankStaffAreRefusedAndNoTokenIsUnauthenticated() throws Exception {
         List<String> paths = List.of("/api/admin/reports/summary/stock", "/api/admin/reports/summary/requests",
             "/api/admin/reports/summary/donations", "/api/admin/reports/summary/donors",
-            "/api/admin/reports/summary/donors/export");
+            "/api/admin/reports/summary/donors/export", "/api/admin/dashboard/stock");
         for (Role role : List.of(Role.DONOR, Role.HOSPITAL_STAFF, Role.BLOOD_BANK_STAFF)) {
             String token = signIn(user("Not Admin", role));
             for (String path : paths) {
@@ -593,6 +621,10 @@ class ReportsIT {
 
     private StockReport stockReport() throws Exception {
         return page("/api/admin/reports/summary/stock", StockReport.class);
+    }
+
+    private DashboardStockResponse dashboardStock() throws Exception {
+        return page("/api/admin/dashboard/stock", DashboardStockResponse.class);
     }
 
     private List<MonthlyDonorRegistrationTotal> donorRegistrationTrend() throws Exception {

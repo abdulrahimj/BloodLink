@@ -18,6 +18,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.bloodlink.admin.dto.DashboardStockResponse;
 import com.bloodlink.admin.report.dto.ReportDtos;
 import com.bloodlink.admin.report.dto.ReportDtos.CountRow;
 import com.bloodlink.admin.report.dto.ReportDtos.DonationReport;
@@ -75,6 +76,28 @@ class ReportSummaryServiceTest {
         assertThat(report.groups()).extracting(StockGroupRow::bloodType)
             .containsExactly("A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-");
         assertThat(report.totalUnits()).isEqualTo(108);
+    }
+
+    @Test
+    void dashboardStockZeroFillsGroupsAndUsesCriticalLowAndHealthyBoundaries() {
+        when(batchRepository.sumUsableUnitsByBloodType(TODAY)).thenReturn(List.of(
+            typeCount(BloodType.A_POSITIVE, 14), typeCount(BloodType.A_NEGATIVE, 15),
+            typeCount(BloodType.B_POSITIVE, 39), typeCount(BloodType.B_NEGATIVE, 40)));
+
+        DashboardStockResponse dashboard = service.dashboardStock(TODAY);
+
+        assertThat(dashboard.totalUsableUnits()).isEqualTo(108);
+        assertThat(dashboard.criticalGroups()).isEqualTo(5);
+        assertThat(dashboard.lowGroups()).isEqualTo(2);
+        assertThat(dashboard.healthyGroups()).isEqualTo(1);
+        assertThat(dashboard.criticalBelow()).isEqualTo(StockStatus.CRITICAL_BELOW);
+        assertThat(dashboard.lowBelow()).isEqualTo(StockStatus.LOW_BELOW);
+        assertThat(dashboard.groups()).extracting(DashboardStockResponse.Group::bloodType)
+            .containsExactly("A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-");
+        assertThat(dashboard.groups()).extracting(DashboardStockResponse.Group::units)
+            .containsExactly(14L, 15L, 39L, 40L, 0L, 0L, 0L, 0L);
+        assertThat(dashboard.groups()).extracting(DashboardStockResponse.Group::status)
+            .containsExactly("CRITICAL", "LOW", "LOW", "HEALTHY", "CRITICAL", "CRITICAL", "CRITICAL", "CRITICAL");
     }
 
     /**
