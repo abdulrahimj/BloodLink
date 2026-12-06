@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import BloodBankDashboard from "./BloodBankDashboard.jsx";
 import BloodBankInventory from "./BloodBankInventory.jsx";
 import BloodBankDonors from "./BloodBankDonors.jsx";
@@ -29,6 +30,21 @@ export default function BloodBankPortal({ user, onSignOut, onUserUpdated }) {
     return () => { cancelled = true; };
   }, [bank]);
 
+  function navigateToView(nextView) {
+    if (nextView === view) return;
+
+    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+    if (typeof document.startViewTransition === "function" && !prefersReducedMotion) {
+      const transition = document.startViewTransition(() => {
+        flushSync(() => setView(nextView));
+      });
+      transition.finished.catch(() => {});
+      return;
+    }
+
+    setView(nextView);
+  }
+
   if (!bank) {
     return (
       <BankPicker
@@ -42,7 +58,7 @@ export default function BloodBankPortal({ user, onSignOut, onUserUpdated }) {
 
   // Five views from four page components; Settings is shown inside the Dashboard page,
   // keeping its sidebar and bell mounted.
-  const shared = { bloodBankId: bank.id, user, onSignOut, activeView: view, onNavigate: setView, onUserUpdated };
+  const shared = { bloodBankId: bank.id, user, onSignOut, activeView: view, onNavigate: navigateToView, onUserUpdated };
   if (view === "inventory") return <BloodBankInventory {...shared} />;
   if (view === "donors") return <BloodBankDonors {...shared} />;
   if (view === "history") return <BloodBankRequestHistory {...shared} />;

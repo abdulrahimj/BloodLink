@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   getAdminUsers, getUserCounts, createStaffAccount, updateUserStatus, editAccountDetails, resetUserPassword, getAuditLog,
   getDonationTrends, getTotalDonationCount, getDonorRegistrationTrends, getRequestOutcomes, createBloodBank, createHospital,
@@ -132,6 +133,21 @@ const ROLE_FILTERS = ["ALL", "DONOR", "HOSPITAL_STAFF", "BLOOD_BANK_STAFF", "ADM
 export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
   const [view, setView] = useState(VIEW.DASHBOARD);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  function navigateToView(nextView) {
+    if (nextView === view) return;
+
+    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+    if (typeof document.startViewTransition === "function" && !prefersReducedMotion) {
+      const transition = document.startViewTransition(() => {
+        flushSync(() => setView(nextView));
+      });
+      transition.finished.catch(() => {});
+      return;
+    }
+
+    setView(nextView);
+  }
 
   const [userCounts, setUserCounts] = useState(null);
   const [donorTrends, setDonorTrends] = useState([]);
@@ -757,19 +773,19 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         <div className="ad-role">ADMINISTRATOR</div>
 
         <nav className="ad-nav" onClick={() => setMobileMenuOpen(false)}>
-          <NavButton view={VIEW.DASHBOARD} current={view} onSelect={setView}><GridIcon /> Dashboard</NavButton>
-          <NavButton view={VIEW.USERS} current={view} onSelect={setView}><UsersIcon /> User Accounts</NavButton>
-          <NavButton view={VIEW.REQUESTS} current={view} onSelect={setView}>
+          <NavButton view={VIEW.DASHBOARD} current={view} onSelect={navigateToView}><GridIcon /> Dashboard</NavButton>
+          <NavButton view={VIEW.USERS} current={view} onSelect={navigateToView}><UsersIcon /> User Accounts</NavButton>
+          <NavButton view={VIEW.REQUESTS} current={view} onSelect={navigateToView}>
             <KeyIcon /> Password requests
             {badgeLabel(waitingRequests) && (
               <span className="ad-nav-badge" aria-label={waitingBannerText(waitingRequests)}>{badgeLabel(waitingRequests)}</span>
             )}
           </NavButton>
-          <NavButton view={VIEW.BANKS} current={view} onSelect={setView}><BankIcon /> Blood Banks</NavButton>
-          <NavButton view={VIEW.HOSPITALS} current={view} onSelect={setView}><HospitalIcon /> Hospitals</NavButton>
-          <NavButton view={VIEW.REPORTS} current={view} onSelect={setView}><ChartIcon /> Reports</NavButton>
-          <NavButton view={VIEW.AUDIT} current={view} onSelect={setView}><LogIcon /> Audit Log</NavButton>
-          <NavButton view={VIEW.SETTINGS} current={view} onSelect={setView}><GearIcon /> Settings</NavButton>
+          <NavButton view={VIEW.BANKS} current={view} onSelect={navigateToView}><BankIcon /> Blood Banks</NavButton>
+          <NavButton view={VIEW.HOSPITALS} current={view} onSelect={navigateToView}><HospitalIcon /> Hospitals</NavButton>
+          <NavButton view={VIEW.REPORTS} current={view} onSelect={navigateToView}><ChartIcon /> Reports</NavButton>
+          <NavButton view={VIEW.AUDIT} current={view} onSelect={navigateToView}><LogIcon /> Audit Log</NavButton>
+          <NavButton view={VIEW.SETTINGS} current={view} onSelect={navigateToView}><GearIcon /> Settings</NavButton>
         </nav>
 
         <button type="button" className="ad-logout" onClick={onSignOut}><LogoutIcon /> Logout</button>
@@ -791,7 +807,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
               onMarkAllRead={bell.markAllRead}
               onOpen={{
                 canOpen: (item) => item.type === PASSWORD_REQUEST_NOTIFICATION,
-                open: () => setView(VIEW.REQUESTS),
+                open: () => navigateToView(VIEW.REQUESTS),
               }}
             />
             <div className="ad-avatar">{initials(user.fullName)}</div>
@@ -831,7 +847,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
               banks={banks}
               hospitals={hospitals}
               waitingRequests={waitingRequests}
-              onViewRequests={() => setView(VIEW.REQUESTS)}
+              onViewRequests={() => navigateToView(VIEW.REQUESTS)}
             />
           ) : view === VIEW.REQUESTS ? (
             <PasswordRequestsView
