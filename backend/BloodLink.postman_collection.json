@@ -2081,6 +2081,24 @@
               }
             },
             {
+              "name": "Dashboard Stock Alerts",
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/dashboard/stock-alerts",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["api", "admin", "dashboard", "stock-alerts"]
+                },
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "description": "Read-only ADMIN dashboard alerts: expiringSoon and expired each report units, batches and affected bloodBanks; expiringSoon.windowDays comes from StockPolicy. criticalGroups reports its count, bloodGroups, totalUnits and StockStatus criticalBelow threshold. Empty aggregates return zero and an empty group list."
+              }
+            },
+            {
               "name": "Donation Trends",
               "request": {
                 "method": "GET",

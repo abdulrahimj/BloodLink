@@ -20,6 +20,7 @@ import { getBloodBanks } from "../api/bloodBanks.js";
 import { getHospitals } from "../api/hospitals.js";
 import ProfileSettings from "../components/ProfileSettings.jsx";
 import AdminStockPanel from "../components/AdminStockPanel.jsx";
+import AdminStockAlerts from "../components/AdminStockAlerts.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
 import {
@@ -167,6 +168,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
   // Password reset requests waiting (Business Rule 33): the menu badge and the User Accounts banner.
   const [waitingRequests, setWaitingRequests] = useState(0);
   const dashboardStockRefreshRef = useRef(null);
+  const dashboardStockAlertsRefreshRef = useRef(null);
   function reloadWaitingRequests() {
     getWaitingPasswordResetCount().then((data) => setWaitingRequests(data.waiting)).catch(() => {});
   }
@@ -176,10 +178,14 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
     onPoll: () => {
       reloadWaitingRequests();
       dashboardStockRefreshRef.current?.();
+      dashboardStockAlertsRefreshRef.current?.();
     },
     onNotification: (notification) => {
       if (notification.type === PASSWORD_REQUEST_NOTIFICATION) reloadWaitingRequests();
-      if (refreshesAdminStock(notification.type)) dashboardStockRefreshRef.current?.();
+      if (refreshesAdminStock(notification.type)) {
+        dashboardStockRefreshRef.current?.();
+        dashboardStockAlertsRefreshRef.current?.();
+      }
     },
   });
 
@@ -412,6 +418,32 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
           display: flex; flex-direction: column; min-height: 0;
         }
+        .ad-stock-alerts { flex: 0 0 auto; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(9px, 1.1vw, 18px); }
+        .ad-stock-alert-card {
+          --alert-accent: var(--red); --alert-background: #FDF3F5; --alert-ink: #A50E26;
+          min-width: 0; min-height: 142px; padding: 14px 15px; border: 1px solid rgba(28,58,94,.08);
+          border-left: 4px solid var(--alert-accent); border-radius: var(--radius); background: var(--alert-background);
+          box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 5px;
+        }
+        .ad-stock-alert-card--expiring { --alert-accent: var(--amber); --alert-background: #FBF5EA; --alert-ink: #80500A; }
+        .ad-stock-alert-card--expired { --alert-accent: #6B3442; --alert-background: #F7F1F3; --alert-ink: #552735; }
+        .ad-stock-alert-card.is-clear { --alert-accent: var(--green); --alert-background: #F1F7F3; --alert-ink: #17643A; }
+        .ad-stock-alert-top { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .ad-stock-alert-top h2 { margin: 0; color: var(--alert-ink); font-size: 13px; font-weight: 750; }
+        .ad-stock-alert-icon { flex: 0 0 auto; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: var(--alert-ink); background: rgba(255,255,255,.78); }
+        .ad-stock-alert-icon svg { width: 19px; height: 19px; }
+        .ad-stock-alert-value { color: var(--ink); font-size: clamp(24px, 2.2vw, 30px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
+        .ad-stock-alert-subtitle { color: #475467; font-size: 12px; line-height: 1.35; }
+        .ad-stock-alert-groups { display: flex; flex-wrap: wrap; gap: 5px; }
+        .ad-stock-alert-groups span { padding: 2px 7px; border: 1px solid rgba(200,16,46,.18); border-radius: 999px; background: rgba(255,255,255,.75); color: #A50E26; font-size: 10px; font-weight: 750; }
+        .ad-stock-alert-note { color: var(--alert-ink); font-size: 11px; font-weight: 650; }
+        .ad-stock-alert-view { align-self: flex-start; margin-top: auto; padding: 3px 0 0; border: 0; background: transparent; color: var(--alert-ink); font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; }
+        .ad-stock-alert-view:focus-visible { outline: 2px solid var(--navy); outline-offset: 3px; border-radius: 3px; }
+        .ad-stock-alert-error { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: #A50E26; font-size: 12px; }
+        .ad-stock-alert-loading { display: flex; flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 8px; }
+        .ad-stock-alert-number-skeleton { width: 70px; height: 28px; border-radius: 5px; }
+        .ad-stock-alert-line-skeleton { width: 82%; height: 11px; border-radius: 4px; }
+        .ad-stock-alert-line-skeleton.short { width: 52%; }
         .ad-stock-panel { flex: 0 0 auto; gap: 12px; border: 1px solid rgba(28,58,94,.08); }
         .ad-stock-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
         .ad-stock-subtitle { margin-top: 4px; color: var(--ink-muted); font-size: 13px; }
@@ -482,6 +514,9 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         @media (max-width: 900px) {
           .ad-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           .ad-charts { flex: 0 0 auto; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(4, minmax(210px, auto)); overflow: visible; }
+        }
+        @media (max-width: 700px) {
+          .ad-stock-alerts { grid-template-columns: minmax(0, 1fr); }
         }
         @media (max-width: 560px) {
           .ad-stock-head { align-items: flex-start; gap: 10px; }
@@ -948,6 +983,8 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
               outcomes={outcomes}
               facilityCount={banks.length + hospitals.length}
               refreshRef={dashboardStockRefreshRef}
+              alertsRefreshRef={dashboardStockAlertsRefreshRef}
+              onViewReports={() => navigateToView(VIEW.REPORTS)}
             />
           )
         )}
@@ -957,7 +994,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
 }
 
 /** Dashboard: five stat cards, citywide stock and four charts; counts come from GET /api/admin/reports/users. */
-function DashboardView({ counts, donorTrends, donationTrends, donorBloodGroups, totalDonations, outcomes, facilityCount, refreshRef }) {
+function DashboardView({ counts, donorTrends, donationTrends, donorBloodGroups, totalDonations, outcomes, facilityCount, refreshRef, alertsRefreshRef, onViewReports }) {
   const totalUsers = roleCount(counts, "");
   const registeredDonors = roleCount(counts, "DONOR");
   const pendingRequests = outcomes.pending ?? 0;
@@ -973,6 +1010,7 @@ function DashboardView({ counts, donorTrends, donationTrends, donorBloodGroups, 
         <Stat tone="amber" icon={<AlertIcon />} figure={pendingRequests} label="Pending Requests" note="Needs attention" />
       </div>
 
+      <AdminStockAlerts refreshRef={alertsRefreshRef} onViewReports={onViewReports} />
       <AdminStockPanel refreshRef={refreshRef} />
 
       {/* ---- charts ---- */}

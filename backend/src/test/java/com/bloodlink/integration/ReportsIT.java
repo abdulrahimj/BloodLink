@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bloodlink.admin.dto.MonthlyDonorRegistrationTotal;
+import com.bloodlink.admin.dto.DashboardStockAlertsResponse;
 import com.bloodlink.admin.dto.DashboardStockResponse;
 import com.bloodlink.admin.report.dto.ReportDtos.CountRow;
 import com.bloodlink.admin.report.dto.ReportDtos.DonationReport;
@@ -62,6 +63,7 @@ import com.bloodlink.repository.DonationRepository;
 import com.bloodlink.repository.DonorRepository;
 import com.bloodlink.repository.HospitalRepository;
 import com.bloodlink.repository.UserRepository;
+import com.bloodlink.stock.StockPolicy;
 
 import jakarta.persistence.EntityManager;
 // Jackson 3 under Spring Boot 4 — see the same note on BloodRequestLifecycleIT.
@@ -148,6 +150,47 @@ class ReportsIT {
             .containsExactly(14L, 15L, 39L, 40L, 0L, 0L, 0L, 0L);
         assertThat(dashboard.groups()).extracting(DashboardStockResponse.Group::status)
             .containsExactly("CRITICAL", "LOW", "LOW", "HEALTHY", "CRITICAL", "CRITICAL", "CRITICAL", "CRITICAL");
+    }
+
+    @Test
+    void dashboardStockAlertsRespectExpiryWindowRemaindersAndSharedCriticalClassification() throws Exception {
+        BloodBank firstBank = bank("Dashboard Alert Bank One " + mark);
+        BloodBank secondBank = bank("Dashboard Alert Bank Two " + mark);
+        stock(firstBank, BloodType.A_POSITIVE, 8, STOCK_TODAY.plusDays(10));
+        stock(secondBank, BloodType.A_NEGATIVE, 9,
+            STOCK_TODAY.plusDays(StockPolicy.EXPIRING_SOON_WINDOW_DAYS));
+        stock(firstBank, BloodType.B_POSITIVE, 12, STOCK_TODAY.plusDays(40));
+        stock(firstBank, BloodType.B_NEGATIVE, 7, STOCK_TODAY.minusDays(1));
+        stock(secondBank, BloodType.B_NEGATIVE, 5, STOCK_TODAY.minusDays(2));
+        BloodInventoryBatch writtenOffSoon = stock(firstBank, BloodType.O_POSITIVE, 4, STOCK_TODAY.plusDays(5));
+        writtenOffSoon.deductUnits(4);
+        BloodInventoryBatch emptyExpired = stock(secondBank, BloodType.O_NEGATIVE, 3, STOCK_TODAY.minusDays(3));
+        emptyExpired.deductUnits(3);
+        flush();
+
+        DashboardStockAlertsResponse alerts = page("/api/admin/dashboard/stock-alerts", DashboardStockAlertsResponse.class);
+
+        assertThat(alerts.expiringSoon().units()).isEqualTo(17);
+        assertThat(alerts.expiringSoon().batches()).isEqualTo(2);
+        assertThat(alerts.expiringSoon().bloodBanks()).isEqualTo(2);
+        assertThat(alerts.expiringSoon().windowDays()).isEqualTo(StockPolicy.EXPIRING_SOON_WINDOW_DAYS);
+        assertThat(alerts.expired().units()).isEqualTo(12);
+        assertThat(alerts.expired().batches()).isEqualTo(2);
+        assertThat(alerts.expired().bloodBanks()).isEqualTo(2);
+        assertThat(alerts.criticalGroups().criticalBelow()).isEqualTo(StockStatus.CRITICAL_BELOW);
+
+        DashboardStockResponse stock = dashboardStock();
+        List<String> expectedCritical = stock.groups().stream()
+            .filter(group -> "CRITICAL".equals(group.status()))
+            .map(DashboardStockResponse.Group::bloodType)
+            .toList();
+        long expectedCriticalUnits = stock.groups().stream()
+            .filter(group -> "CRITICAL".equals(group.status()))
+            .mapToLong(DashboardStockResponse.Group::units)
+            .sum();
+        assertThat(alerts.criticalGroups().count()).isEqualTo(expectedCritical.size());
+        assertThat(alerts.criticalGroups().bloodGroups()).containsExactlyElementsOf(expectedCritical);
+        assertThat(alerts.criticalGroups().totalUnits()).isEqualTo(expectedCriticalUnits);
     }
 
     /**
@@ -441,7 +484,8 @@ class ReportsIT {
     void donorHospitalAndBankStaffAreRefusedAndNoTokenIsUnauthenticated() throws Exception {
         List<String> paths = List.of("/api/admin/reports/summary/stock", "/api/admin/reports/summary/requests",
             "/api/admin/reports/summary/donations", "/api/admin/reports/summary/donors",
-            "/api/admin/reports/summary/donors/export", "/api/admin/dashboard/stock");
+            "/api/admin/reports/summary/donors/export", "/api/admin/dashboard/stock",
+            "/api/admin/dashboard/stock-alerts");
         for (Role role : List.of(Role.DONOR, Role.HOSPITAL_STAFF, Role.BLOOD_BANK_STAFF)) {
             String token = signIn(user("Not Admin", role));
             for (String path : paths) {
@@ -534,8 +578,8 @@ class ReportsIT {
     }
 
     /** One batch of stock: since Business Rule 24 a bank's stock is its batches. */
-    private void stock(BloodBank bank, BloodType type, int units, LocalDate expiry) {
-        batchRepository.save(BloodInventoryBatch.manual(bank, type, units, expiry));
+    private BloodInventoryBatch stock(BloodBank bank, BloodType type, int units, LocalDate expiry) {
+        return batchRepository.save(BloodInventoryBatch.manual(bank, type, units, expiry));
     }
 
     private BloodRequest request(BloodType type, UrgencyLevel urgency, RequestStatus status, String createdAt) {

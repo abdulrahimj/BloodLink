@@ -176,6 +176,33 @@ public interface BloodInventoryBatchRepository extends Repository<BloodInventory
     @Query("select coalesce(sum(b.unitsRemaining), 0) from BloodInventoryBatch b where b.expiryDate < :today")
     long sumExpiredUnits(@Param("today") LocalDate today);
 
+    /** Positive units and affected batches/banks expiring within the shared usable window. */
+    @Query("""
+        select coalesce(sum(b.unitsRemaining), 0) as units,
+               count(b.id) as batches,
+               count(distinct b.bloodBank.id) as bloodBanks
+          from BloodInventoryBatch b
+         where b.unitsRemaining > 0 and b.expiryDate >= :today and b.expiryDate <= :cutoff
+        """)
+    BatchAlertTotals summariseExpiringSoon(@Param("today") LocalDate today, @Param("cutoff") LocalDate cutoff);
+
+    /** Positive units and affected batches/banks past expiry, still awaiting write-off. */
+    @Query("""
+        select coalesce(sum(b.unitsRemaining), 0) as units,
+               count(b.id) as batches,
+               count(distinct b.bloodBank.id) as bloodBanks
+          from BloodInventoryBatch b
+         where b.unitsRemaining > 0 and b.expiryDate < :today
+        """)
+    BatchAlertTotals summariseExpired(@Param("today") LocalDate today);
+
+    /** Aggregate totals for one citywide batch alert. */
+    interface BatchAlertTotals {
+        long getUnits();
+        long getBatches();
+        long getBloodBanks();
+    }
+
     // ---------- the batch list and history (bank staff and ADMIN only) ----------
 
     /** One bank's live batches (any units left, expired ones included), grouped by

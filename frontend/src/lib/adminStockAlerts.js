@@ -1,0 +1,51 @@
+const CARD_DEFINITIONS = [
+  { key: 'criticalGroups', title: 'Critical Groups', tone: 'critical', icon: 'warning' },
+  { key: 'expiringSoon', title: 'Expiring Soon', tone: 'expiring', icon: 'clock' },
+  { key: 'expired', title: 'Expired Units', tone: 'expired', icon: 'archive' },
+];
+
+/** Maps the backend alert response to independent, accessible dashboard card states. */
+export function getAdminStockAlertCards({ alerts = null, loading = false, error = null } = {}) {
+  if (loading) return { state: 'loading', cards: CARD_DEFINITIONS.map((card) => ({ ...card, state: 'loading' })) };
+
+  const cards = CARD_DEFINITIONS.map((definition) => {
+    const data = alerts?.[definition.key];
+    if (error || !data) {
+      return {
+        ...definition,
+        state: 'error',
+        message: 'Could not load this stock alert.',
+        retryLabel: 'Retry',
+      };
+    }
+
+    if (definition.key === 'criticalGroups') {
+      const state = data.count > 0 ? 'active' : 'clear';
+      return {
+        ...definition,
+        state,
+        displayIcon: state === 'clear' ? 'check' : definition.icon,
+        value: data.count,
+        subtitle: `Below ${data.criticalBelow} units each`,
+        groupNames: Array.isArray(data.bloodGroups) ? data.bloodGroups : [],
+        emptyMessage: 'None right now',
+      };
+    }
+
+    const units = data.units ?? 0;
+    const state = units > 0 ? 'active' : 'clear';
+    return {
+      ...definition,
+      state,
+      displayIcon: state === 'clear' ? 'check' : definition.icon,
+      value: units,
+      subtitle: `in ${data.batches ?? 0} batches · ${data.bloodBanks ?? 0} blood banks`,
+      note: definition.key === 'expiringSoon'
+        ? `Within ${data.windowDays} days`
+        : 'Waiting to be written off by bank staff',
+      emptyMessage: 'None right now',
+    };
+  });
+
+  return { state: cards.some((card) => card.state === 'error') ? 'partial' : 'ready', cards };
+}

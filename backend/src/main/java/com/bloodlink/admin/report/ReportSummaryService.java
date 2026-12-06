@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bloodlink.admin.dto.DashboardStockAlertsResponse;
 import com.bloodlink.admin.dto.DashboardStockResponse;
 import com.bloodlink.admin.report.dto.ReportDtos.CountRow;
 import com.bloodlink.admin.report.dto.ReportDtos.DonationReport;
@@ -139,6 +140,29 @@ public class ReportSummaryService {
             StockStatus.CRITICAL_BELOW,
             StockStatus.LOW_BELOW,
             dashboardGroups
+        );
+    }
+
+    /** Builds dashboard alerts from the same batch, expiry-window and status rules used by Admin Reports. */
+    @Transactional(readOnly = true)
+    public DashboardStockAlertsResponse dashboardStockAlerts(LocalDate today) {
+        List<StockGroupRow> critical = stockGroups(today).stream()
+            .filter(group -> group.status() == StockStatus.CRITICAL)
+            .toList();
+        var expiringSoon = batchRepository.summariseExpiringSoon(today, StockPolicy.expiringSoonCutoff(today));
+        var expired = batchRepository.summariseExpired(today);
+
+        return new DashboardStockAlertsResponse(
+            new DashboardStockAlertsResponse.ExpiringSoon(
+                expiringSoon.getUnits(), expiringSoon.getBatches(), expiringSoon.getBloodBanks(),
+                StockPolicy.EXPIRING_SOON_WINDOW_DAYS),
+            new DashboardStockAlertsResponse.BatchTotals(
+                expired.getUnits(), expired.getBatches(), expired.getBloodBanks()),
+            new DashboardStockAlertsResponse.CriticalGroups(
+                critical.size(),
+                critical.stream().map(StockGroupRow::bloodType).toList(),
+                critical.stream().mapToLong(StockGroupRow::units).sum(),
+                StockStatus.CRITICAL_BELOW)
         );
     }
 
