@@ -427,11 +427,13 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           display: flex; flex-direction: column; min-height: 0;
         }
         .ad-stock-layout { min-width: 0; min-height: clamp(196px, 22vh, 220px); display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 21vw, 260px); gap: clamp(12px, 1.3vw, 20px); align-items: stretch; }
-        .ad-stock-chart-area { display: flex; flex-direction: column; min-width: 0; min-height: clamp(196px, 22vh, 220px); gap: 10px; }
+        .ad-stock-chart-area { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; min-width: 0; min-height: clamp(196px, 22vh, 220px); gap: 10px; }
+        .ad-stock-chart-content { grid-column: 2; display: flex; min-width: 0; min-height: 0; }
+        .ad-stock-chart-content--full { grid-column: 1 / -1; }
         .ad-stock-alerts { min-width: 0; min-height: clamp(196px, 22vh, 220px); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(60px, 1fr)); gap: 8px; }
         .ad-stock-alert-card {
           --alert-accent: var(--red); --alert-background: #FDF3F5; --alert-ink: #A50E26;
-          position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 60px; padding: 9px 12px;
+          position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 60px; overflow: hidden; padding: 9px 12px;
           border: 1px solid rgba(28,58,94,.1); border-radius: var(--radius); background: var(--alert-background);
           box-shadow: 0 2px 7px rgba(28,58,94,.055), inset 0 1px 0 rgba(255,255,255,.72); text-align: left; font: inherit;
         }
@@ -440,27 +442,28 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-alert-card.is-clear { --alert-accent: var(--green); --alert-background: #F1F7F3; --alert-ink: #17643A; }
         .ad-stock-alert-card--clickable { cursor: pointer; transition: transform .18s ease, box-shadow .18s ease; }
         .ad-stock-alert-card--clickable:hover { transform: translateY(-1px); box-shadow: 0 4px 8px rgba(17,24,39,.045), 0 12px 24px rgba(28,58,94,.1); }
-        .ad-stock-alert-copy { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; gap: 3px; }
-        .ad-stock-alert-top { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+        .ad-stock-alert-copy { order: 1; display: flex; flex: 1 1 auto; flex-direction: column; justify-content: center; min-width: 0; overflow: hidden; gap: 3px; }
+        .ad-stock-alert-top { min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
         .ad-stock-alert-top h2 { overflow: hidden; min-width: 0; margin: 0; color: var(--alert-ink); font-size: 11px; font-weight: 750; letter-spacing: .045em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-        .ad-stock-alert-icon { flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: #FFF; background: var(--alert-accent); }
+        .ad-stock-alert-icon { order: 2; flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; margin-left: auto; border-radius: 50%; color: #FFF; background: var(--alert-accent); }
         .ad-stock-alert-icon svg { width: 19px; height: 19px; }
         .ad-stock-alert-icon--critical { background: var(--red); }
         .ad-stock-alert-icon--expiring { background: var(--amber); }
         .ad-stock-alert-icon--expired { background: #6B3442; }
         .ad-stock-alert-icon--clear { background: var(--green); }
-        .ad-stock-alert-value { flex: 0 0 auto; color: var(--ink); font-size: 21px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
-        .ad-stock-alert-subtitle { color: #475467; font-size: 11px; font-weight: 600; line-height: 1.2; }
+        .ad-stock-alert-value { flex: 0 0 auto; overflow: hidden; max-width: 100%; color: var(--ink); font-size: 21px; font-weight: 800; line-height: 1; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }
+        .ad-stock-alert-subtitle { overflow: hidden; color: #475467; font-size: 11px; font-weight: 600; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
         .ad-stock-alert-groups { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; }
-        .ad-stock-alert-groups span { flex: 0 0 auto; padding: 1px 5px; border: 1px solid rgba(200,16,46,.18); border-radius: 999px; background: rgba(255,255,255,.75); color: #A50E26; font-size: 11px; font-weight: 750; line-height: 1.25; }
-        .ad-stock-alert-note { color: var(--alert-ink); font-size: 11px; font-weight: 650; line-height: 1.1; }
+        .ad-stock-alert-groups span { flex: 0 0 auto; overflow: hidden; max-width: 100%; padding: 1px 3px; border: 1px solid rgba(200,16,46,.18); border-radius: 999px; background: rgba(255,255,255,.75); color: #A50E26; font-size: 11px; font-weight: 750; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+        .ad-stock-alert-note { overflow: hidden; color: var(--alert-ink); font-size: 11px; font-weight: 650; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
         .ad-stock-alert-number-skeleton { width: 28px; height: 19px; border-radius: 4px; }
         .ad-stock-alert-line-skeleton { width: 82%; height: 8px; border-radius: 4px; }
         .ad-stock-alert-line-skeleton.short { width: 52%; }
         .ad-stock-alert-loading { display: flex; flex-direction: column; gap: 4px; }
         .ad-stock-alert-link { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
-        .ad-stock-alert-link:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+        .ad-stock-alert-link:focus-visible { outline: 3px solid var(--navy); outline-offset: -4px; }
         .ad-stock-alert-card--clickable .ad-stock-alert-copy, .ad-stock-alert-card--clickable .ad-stock-alert-icon, .ad-stock-alert-card--clickable .ad-stock-alert-chevron { pointer-events: none; }
+        .ad-stock-alert-card--clickable .ad-stock-alert-icon { margin-right: 12px; }
         .ad-stock-alert-chevron { position: absolute; right: 9px; bottom: 3px; color: var(--alert-ink); font-size: 17px; font-weight: 800; line-height: 1; }
         .ad-stock-alert-error { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: #A50E26; font-size: 11px; }
         .ad-stock-panel { flex: 0 0 auto; gap: clamp(8px, 1vh, 10px); padding: clamp(8px, 1.1vh, 12px) clamp(12px, 1.2vw, 20px); border: 1px solid rgba(28,58,94,.08); }
@@ -469,7 +472,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-total { display: flex; flex-direction: column; align-items: flex-end; min-width: 110px; }
         .ad-stock-total strong { color: var(--navy); font-size: clamp(24px, 2.4vw, 32px); font-weight: 800; line-height: 1; }
         .ad-stock-total > span:last-child { margin-top: 5px; color: var(--ink-muted); font-size: 11px; font-weight: 600; }
-        .ad-stock-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 28px; }
+        .ad-stock-pills { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: center; gap: 8px; min-height: 0; }
         .ad-stock-pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 700; }
         .ad-stock-pill i, .ad-stock-legend-item i { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
         .ad-stock-pill--critical { color: #A50E26; background: rgba(200,16,46,.08); border-color: rgba(200,16,46,.16); }
@@ -478,28 +481,28 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-pill--low i, .ad-stock-legend-item--low i { background: var(--amber); }
         .ad-stock-pill--healthy { color: #17643A; background: rgba(30,127,69,.09); border-color: rgba(30,127,69,.18); }
         .ad-stock-pill--healthy i, .ad-stock-legend-item--healthy i { background: var(--green); }
-        .ad-stock-chart-scroll { flex: 1 1 auto; width: 100%; min-width: 0; min-height: 0; overflow-x: auto; overflow-y: hidden; }
-        .ad-stock-chart { display: block; width: 100%; min-width: 820px; height: auto; }
-        .ad-stock-axis-title { fill: var(--ink-muted); font-size: 11px; font-weight: 600; }
-        .ad-stock-axis-label { fill: var(--ink-muted); font-size: 11px; font-family: inherit; }
+        .ad-stock-chart-scroll { flex: 1 1 auto; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow-x: auto; overflow-y: hidden; }
+        .ad-stock-chart { display: block; width: 100%; min-width: 820px; height: 100%; }
+        .ad-stock-axis-title { fill: var(--ink-muted); font-size: 12px; font-weight: 600; }
+        .ad-stock-axis-label { fill: var(--ink-muted); font-size: 12px; font-family: inherit; }
         .ad-stock-baseline { stroke: #C9CED6; stroke-width: 1; }
         .ad-stock-grid { stroke: #E8ECF1; stroke-width: 1; }
-        .ad-stock-guide { stroke-width: 1; stroke-dasharray: 4 4; }
+        .ad-stock-guide { stroke-width: 1.5; stroke-dasharray: 4 4; }
         .ad-stock-guide--critical { stroke: var(--red); opacity: .48; }
         .ad-stock-guide--low { stroke: var(--amber); opacity: .58; }
-        .ad-stock-guide-label { font-size: 11px; font-family: inherit; font-weight: 700; paint-order: stroke; stroke: #FFF; stroke-width: 4px; stroke-linejoin: round; }
+        .ad-stock-guide-label { font-size: 12px; font-family: inherit; font-weight: 700; paint-order: stroke; stroke: #FFF; stroke-width: 4px; stroke-linejoin: round; }
         .ad-stock-guide-label--critical { fill: #A50E26; }
         .ad-stock-guide-label--low { fill: #8A4B08; }
-        .ad-stock-value { fill: #344054; font-size: 11px; font-family: inherit; font-weight: 700; paint-order: stroke; stroke: #FFF; stroke-width: 4px; stroke-linejoin: round; }
+        .ad-stock-value { fill: #344054; font-size: 12px; font-family: inherit; font-weight: 700; paint-order: stroke; stroke: #FFF; stroke-width: 4px; stroke-linejoin: round; }
         .ad-stock-area { fill: url(#ad-stock-area-gradient); }
-        .ad-stock-line { fill: none; stroke: #1C3A5E; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-        .ad-stock-point-halo { fill: #FFF; stroke: #1C3A5E; stroke-width: 1.5; }
-        .ad-stock-point { stroke: #FFF; stroke-width: 1; }
+        .ad-stock-line { fill: none; stroke: #1C3A5E; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+        .ad-stock-point-halo { fill: #FFF; stroke: #1C3A5E; stroke-width: 2; }
+        .ad-stock-point { stroke: #FFF; stroke-width: 1.25; }
         .ad-stock-point--critical { fill: var(--red); }
         .ad-stock-point--low { fill: var(--amber); }
         .ad-stock-point--healthy { fill: var(--green); }
         .ad-stock-group-label { fill: #344054; font-size: 12px; font-family: inherit; font-weight: 700; }
-        .ad-stock-axis-status { font-size: 11px; font-family: inherit; font-weight: 700; }
+        .ad-stock-axis-status { font-size: 12px; font-family: inherit; font-weight: 700; }
         .ad-stock-axis-status--critical { fill: #A50E26; }
         .ad-stock-axis-status--low { fill: #8A4B08; }
         .ad-stock-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }

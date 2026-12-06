@@ -98,32 +98,31 @@ export function AdminStockPanelView({ stock, loading = false, error = null, onRe
         </div>
       </div>
 
-      {view.state === 'loading' ? (
-        <div className="ad-stock-pills" aria-label="Loading stock statuses">
-          {[0, 1, 2].map((item) => <span className="ad-stock-skeleton ad-stock-pill-skeleton" key={item} />)}
-        </div>
-      ) : view.state !== 'error' && (
-        <div className="ad-stock-pills" aria-label="Stock group counts">
-          <StatusPill tone="critical" count={view.criticalGroups} label="Critical" />
-          <StatusPill tone="low" count={view.lowGroups} label="Low" />
-          <StatusPill tone="healthy" count={view.healthyGroups} label="Healthy" />
-        </div>
-      )}
-
       <div className="ad-stock-layout">
         <div className="ad-stock-chart-area">
-          {view.state === 'loading' && <div className="ad-stock-chart-scroll"><StockSkeleton /></div>}
-          {view.state === 'error' && (
-            <div className="ad-stock-message" role="alert">
-              <span>{view.message}</span>
-              <button type="button" className="ad-stock-retry" onClick={onRetry}>{view.retryLabel}</button>
+          {view.state === 'loading' ? (
+            <div className="ad-stock-pills" aria-label="Loading stock statuses">
+              {[0, 1, 2].map((item) => <span className="ad-stock-skeleton ad-stock-pill-skeleton" key={item} />)}
+            </div>
+          ) : view.state !== 'error' && (
+            <div className="ad-stock-pills" aria-label="Stock group counts">
+              <StatusPill tone="critical" count={view.criticalGroups} label="Critical" />
+              <StatusPill tone="low" count={view.lowGroups} label="Low" />
+              <StatusPill tone="healthy" count={view.healthyGroups} label="Sufficient" />
             </div>
           )}
-          {view.state === 'empty' && <div className="ad-stock-empty" role="status">{view.message}</div>}
-          {view.state === 'chart' && (
-            <>
+          <div className={`ad-stock-chart-content${view.state === 'chart' ? '' : ' ad-stock-chart-content--full'}`}>
+            {view.state === 'loading' && <div className="ad-stock-chart-scroll"><StockSkeleton /></div>}
+            {view.state === 'error' && (
+              <div className="ad-stock-message" role="alert">
+                <span>{view.message}</span>
+                <button type="button" className="ad-stock-retry" onClick={onRetry}>{view.retryLabel}</button>
+              </div>
+            )}
+            {view.state === 'empty' && <div className="ad-stock-empty" role="status">{view.message}</div>}
+            {view.state === 'chart' && (
               <div className="ad-stock-chart-scroll" role="region" aria-label="Scrollable blood stock chart">
-                <svg className="ad-stock-chart" viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} role="img"
+                <svg className="ad-stock-chart" viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} preserveAspectRatio="none" role="img"
                      aria-label={`Usable units by blood group, with Critical below ${view.criticalBelow}, Low below ${view.lowBelow}, and Healthy at ${view.lowBelow} or more`}>
                   <defs>
                     <linearGradient id="ad-stock-area-gradient" x1="0" y1="0" x2="0" y2="1">
@@ -163,8 +162,8 @@ export function AdminStockPanelView({ stock, loading = false, error = null, onRe
                     return (
                       <g key={group.label} role="img" tabIndex="0" aria-label={group.accessibleLabel}>
                         <title>{group.accessibleLabel}</title>
-                        <circle cx={x} cy={y} r="6" className="ad-stock-point-halo" />
-                        <circle cx={x} cy={y} r="3.5" className={`ad-stock-point ad-stock-point--${group.status.toLowerCase()}`} />
+                        <circle cx={x} cy={y} r="6.5" className="ad-stock-point-halo" />
+                        <circle cx={x} cy={y} r="4" className={`ad-stock-point ad-stock-point--${group.status.toLowerCase()}`} />
                         <text x={x} y={Math.max(PLOT_TOP + 10, y - 17)} textAnchor="middle" className="ad-stock-value">
                           {group.units.toLocaleString()}
                         </text>
@@ -179,13 +178,8 @@ export function AdminStockPanelView({ stock, loading = false, error = null, onRe
                   })}
                 </svg>
               </div>
-              <div className="ad-stock-legend" aria-label="Stock status legend">
-                <LegendItem tone="critical" label="Critical" />
-                <LegendItem tone="low" label="Low" />
-                <LegendItem tone="healthy" label="Healthy" />
-              </div>
-            </>
-          )}
+            )}
+          </div>
         </div>
         {children}
       </div>
