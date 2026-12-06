@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { getBloodBanks } from "../api/bloodBanks.js";
 import { getInventory } from "../api/inventory.js";
 import { getHospitalRequestSummary, getRequests, submitBloodRequest } from "../api/requests.js";
@@ -91,6 +92,22 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
   // as this component stays mounted.
   const [view, setView] = useState("dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  function navigateToView(nextView) {
+    if (nextView === view) return;
+
+    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+    if (typeof document.startViewTransition === "function" && !prefersReducedMotion) {
+      const transition = document.startViewTransition(() => {
+        flushSync(() => setView(nextView));
+      });
+      transition.finished.catch(() => {});
+      return;
+    }
+
+    setView(nextView);
+  }
+
   const [group, setGroup] = useState("O-");
   const [units, setUnits] = useState(2);
   const [urgency, setUrgency] = useState("EMERGENCY");
@@ -565,33 +582,33 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
           <button
             type="button" className={view === "dashboard" ? "is-active" : ""}
             aria-current={view === "dashboard" ? "page" : undefined}
-            onClick={() => setView("dashboard")}
+            onClick={() => navigateToView("dashboard")}
           >
             <GridIcon /> Dashboard
           </button>
           <button
             type="button" className={view === "history" ? "is-active" : ""}
             aria-current={view === "history" ? "page" : undefined}
-            onClick={() => setView("history")}
+            onClick={() => navigateToView("history")}
           >
             <ClockIcon /> Request history
           </button>
           <button
             type="button" className={view === "availability" ? "is-active" : ""}
             aria-current={view === "availability" ? "page" : undefined}
-            onClick={() => setView("availability")}
+            onClick={() => navigateToView("availability")}
           >
             <DropletIcon /> Blood Availability
           </button>
           <button
             type="button" className={view === "reports" ? "is-active" : ""}
             aria-current={view === "reports" ? "page" : undefined}
-            onClick={() => setView("reports")}
+            onClick={() => navigateToView("reports")}
           ><ChartIcon /> Report</button>
           <button
             type="button" className={view === "settings" ? "is-active" : ""}
             aria-current={view === "settings" ? "page" : undefined}
-            onClick={() => setView("settings")}
+            onClick={() => navigateToView("settings")}
           >
             <GearIcon /> Settings
           </button>
@@ -795,7 +812,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
                 <div className="hp-panel" style={{ flex: "1 1 auto" }}>
                   <div className="hp-panel-head">
                     <div className="hp-panel-title">My Open Requests</div>
-                    <button type="button" className="hp-panel-link hp-link-btn" onClick={() => setView("history")}>
+                    <button type="button" className="hp-panel-link hp-link-btn" onClick={() => navigateToView("history")}>
                       Request history
                     </button>
                   </div>

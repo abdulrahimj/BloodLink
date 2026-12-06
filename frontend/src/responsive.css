@@ -4,6 +4,124 @@
   display: none;
 }
 
+.dn-root .dn-nav button,
+.bb-root .bb-nav button,
+.bi-root .bi-nav button,
+.bd-root .bd-nav button,
+.hp-root .hp-nav button,
+.ad-root .ad-nav button {
+  transition: background-color .2s ease, color .2s ease, border-radius .2s ease, width .2s ease, margin-right .2s ease;
+}
+
+.bb-root .bb-nav button,
+.bi-root .bi-nav button,
+.bd-root .bd-nav button {
+  transition: background-color .2s ease, color .2s ease, border-radius .2s ease;
+}
+
+@supports (view-transition-name: none) {
+  .dn-root .dn-side,
+  .hp-root .hp-side,
+  .ad-root .ad-side,
+  .bb-root .bb-side,
+  .bi-root .bi-side,
+  .bd-root .bd-side {
+    view-transition-name: blood-bank-sidebar;
+  }
+
+  .dn-root .dn-main,
+  .hp-root .hp-main,
+  .ad-root .ad-main,
+  .bb-root .bb-main,
+  .bi-root .bi-main,
+  .bd-root .bd-main {
+    view-transition-name: blood-bank-content;
+  }
+
+  ::view-transition-group(blood-bank-sidebar),
+  ::view-transition-group(blood-bank-content) {
+    animation-duration: 220ms;
+    animation-timing-function: cubic-bezier(.22, 1, .36, 1);
+  }
+
+  ::view-transition-old(blood-bank-sidebar),
+  ::view-transition-old(blood-bank-content) {
+    animation: 120ms ease-out both blood-bank-view-out;
+  }
+
+  ::view-transition-new(blood-bank-sidebar) {
+    animation: 220ms ease-out both blood-bank-view-in;
+  }
+
+  ::view-transition-new(blood-bank-content) {
+    animation: 220ms ease-out both blood-bank-content-in;
+  }
+
+  @keyframes blood-bank-view-out {
+    to { opacity: 0; }
+  }
+
+  @keyframes blood-bank-view-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes blood-bank-content-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@supports not (view-transition-name: none) {
+  @keyframes blood-bank-content-fallback {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes blood-bank-active-fallback {
+    from { background-color: transparent; }
+    to { background-color: #FFF; }
+  }
+
+  .bb-root .bb-main,
+  .bi-root .bi-main,
+  .bd-root .bd-main {
+    animation: 220ms ease-out both blood-bank-content-fallback;
+  }
+
+  .dn-root .dn-main > :not(.dn-top),
+  .hp-root .hp-main > :not(.hp-top),
+  .ad-root .ad-main > :not(.ad-top) {
+    animation: 220ms ease-out both blood-bank-content-fallback;
+  }
+
+  .dn-root .dn-nav button.is-active,
+  .hp-root .hp-nav button.is-active,
+  .ad-root .ad-nav button.is-active,
+  .bb-root .bb-nav button.is-active,
+  .bi-root .bi-nav button.is-active,
+  .bd-root .bd-nav button.is-active {
+    animation: 220ms ease-out both blood-bank-active-fallback;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dn-root .dn-main > :not(.dn-top),
+  .hp-root .hp-main > :not(.hp-top),
+  .ad-root .ad-main > :not(.ad-top),
+  .bb-root .bb-main,
+  .bi-root .bi-main,
+  .bd-root .bd-main,
+  .dn-root .dn-nav button.is-active,
+  .hp-root .hp-nav button.is-active,
+  .ad-root .ad-nav button.is-active,
+  .bb-root .bb-nav button.is-active,
+  .bi-root .bi-nav button.is-active,
+  .bd-root .bd-nav button.is-active {
+    animation: none;
+  }
+}
+
 .dn-root .dn-nav button.is-active,
 .bb-root .bb-nav button.is-active,
 .bi-root .bi-nav button.is-active,
@@ -15,6 +133,30 @@
   color: var(--navy);
   width: calc(100% + clamp(10px, 1vw, 16px));
   margin-right: calc(-1 * clamp(10px, 1vw, 16px));
+}
+
+.dn-root .dn-nav button:not(.is-active):hover,
+.bb-root .bb-nav button:not(.is-active):hover,
+.bi-root .bi-nav button:not(.is-active):hover,
+.bd-root .bd-nav button:not(.is-active):hover,
+.hp-root .hp-nav button:not(.is-active):hover,
+.ad-root .ad-nav button:not(.is-active):hover {
+  background: rgba(255,255,255,.08);
+  border-radius: 999px 0 0 999px;
+  color: #FFF;
+  width: calc(100% + clamp(10px, 1vw, 16px));
+  margin-right: calc(-1 * clamp(10px, 1vw, 16px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dn-root .dn-nav button,
+  .bb-root .bb-nav button,
+  .bi-root .bi-nav button,
+  .bd-root .bd-nav button,
+  .hp-root .hp-nav button,
+  .ad-root .ad-nav button {
+    transition: none;
+  }
 }
 
 @media (max-width: 1024px) {
@@ -134,6 +276,16 @@
   .bd-root.bd-root .bd-nav button.is-active,
   .hp-root.hp-root .hp-nav button.is-active,
   .ad-root.ad-root .ad-nav button.is-active {
+    width: calc(100% + 14px);
+    margin-right: -14px;
+  }
+
+  .dn-root.dn-root .dn-nav button:not(.is-active):hover,
+  .bb-root.bb-root .bb-nav button:not(.is-active):hover,
+  .bi-root.bi-root .bi-nav button:not(.is-active):hover,
+  .bd-root.bd-root .bd-nav button:not(.is-active):hover,
+  .hp-root.hp-root .hp-nav button:not(.is-active):hover,
+  .ad-root.ad-root .ad-nav button:not(.is-active):hover {
     width: calc(100% + 14px);
     margin-right: -14px;
   }

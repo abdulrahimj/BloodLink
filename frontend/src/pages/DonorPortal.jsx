@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { getMyDonorProfile, getMyDonationHistory } from "../api/donors.js";
 import { acceptDonationAppeal } from "../api/appeals.js";
 import { getMyDonationAppeals, getUnreadDonationAppealCount } from "../api/notifications.js";
@@ -94,6 +95,22 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   // The selected donor view; settings uses shared Profile Settings (Business Rule 16).
   const [view, setView] = useState("dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  function navigateToView(nextView) {
+    if (nextView === view) return;
+
+    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+    if (typeof document.startViewTransition === "function" && !prefersReducedMotion) {
+      const transition = document.startViewTransition(() => {
+        flushSync(() => setView(nextView));
+      });
+      transition.finished.catch(() => {});
+      return;
+    }
+
+    setView(nextView);
+  }
+
   const [profile, setProfile] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -715,14 +732,14 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           <button
             type="button" className={view === "dashboard" ? "is-active" : ""}
             aria-current={view === "dashboard" ? "page" : undefined}
-            onClick={() => setView("dashboard")}
+            onClick={() => navigateToView("dashboard")}
           >
             <GridIcon /> Dashboard
           </button>
           <button
             type="button" className={view === "history" ? "is-active" : ""}
             aria-current={view === "history" ? "page" : undefined}
-            onClick={() => setView("history")}
+            onClick={() => navigateToView("history")}
           >
             <ClockIcon /> Donation History
           </button>
@@ -730,7 +747,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
             type="button" className={view === "appeals" ? "is-active" : ""}
             aria-current={view === "appeals" ? "page" : undefined}
             aria-label={unreadAppealCount > 0 ? `Donation Appeals, ${unreadAppealCount} unread` : "Donation Appeals"}
-            onClick={() => setView("appeals")}
+            onClick={() => navigateToView("appeals")}
           >
             <DropletOutlineIcon />
             <span className="dn-nav-label">Donation Appeals</span>
@@ -743,14 +760,14 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           <button
             type="button" className={view === "certificate" ? "is-active" : ""}
             aria-current={view === "certificate" ? "page" : undefined}
-            onClick={() => setView("certificate")}
+            onClick={() => navigateToView("certificate")}
           >
             <AwardIcon /> Certificate
           </button>
           <button
             type="button" className={view === "settings" ? "is-active" : ""}
             aria-current={view === "settings" ? "page" : undefined}
-            onClick={() => setView("settings")}
+            onClick={() => navigateToView("settings")}
           >
             <GearIcon /> Settings
           </button>
@@ -1187,7 +1204,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                       {donationMilestone.earned ? "Milestone certificate earned" : `${donationMilestone.progress} of 5 donations`}
                     </div>
                   </div>
-                  <button type="button" className="dn-cert-btn" onClick={() => setView("certificate")}>
+                  <button type="button" className="dn-cert-btn" onClick={() => navigateToView("certificate")}>
                     {donationMilestone.earned ? "View certificate" : "View progress"}
                   </button>
                 </div>
