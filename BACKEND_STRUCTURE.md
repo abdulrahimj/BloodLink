@@ -25,3 +25,5 @@ so once one is familiar the rest read the same way.
 | `request` | The hospital-to-blood-bank request lifecycle: submitting a request, and a blood bank approving, rejecting, or fulfilling it. |
 | `security` | How a signed-in user is recognised on every request — reading and checking the login token, and enforcing that a suspended account is blocked immediately. |
 | `web` | Shared plumbing for turning errors into a consistent, readable response shape across the whole API. |
+
+The admin dashboard fits the window at widths of at least 1100px and heights of at least 720px, and scrolls below either minimum.

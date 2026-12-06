@@ -42,6 +42,8 @@ import { refreshesAdminStock } from "../lib/adminStockPanel.js";
 /* Shared SVG stroke presets (declared before any component uses them) */
 const ICON = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 const ICON_W = { fill: "none", stroke: "#FFF", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
+const ADMIN_DASHBOARD_MIN_WIDTH = 1100;
+const ADMIN_DASHBOARD_MIN_HEIGHT = 720;
 
 /** DONOR -> "Donor", HOSPITAL_STAFF -> "Hospital Staff", matching how the
  *  mockup's own fixture data phrased each role. */
@@ -244,7 +246,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
   }
 
   return (
-    <div className={`ad-root${mobileMenuOpen ? " is-menu-open" : ""}`}>
+    <div className={`ad-root${view === VIEW.DASHBOARD ? " is-dashboard" : ""}${mobileMenuOpen ? " is-menu-open" : ""}`}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 
@@ -275,6 +277,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           display: flex;
           -webkit-font-smoothing: antialiased;
         }
+        .ad-root.is-dashboard { height: 100dvh; }
         .ad-root *, .ad-root *::before, .ad-root *::after { box-sizing: border-box; }
 
         /* ===== SIDEBAR ===== */
@@ -385,20 +388,20 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         }
 
         /* ===== STAT CARDS ===== */
-        .ad-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(9px, 1.1vw, 18px); }
+        .ad-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(8px, .8vw, 14px); }
         .ad-stat {
           background: var(--stat-background, var(--card-bg)); border: 1px solid rgba(28,58,94,.1); border-radius: var(--radius);
           box-shadow: 0 2px 7px rgba(28,58,94,.055), inset 0 1px 0 rgba(255,255,255,.72);
-          padding: clamp(9px, 1.5vh, 16px) clamp(11px, 1.1vw, 18px);
+          padding: clamp(5px, .7vh, 7px) clamp(9px, .8vw, 14px);
           display: flex; align-items: center; justify-content: space-between; gap: 10px;
         }
         .ad-stat--navy { --stat-background: #F1F4F8; }
         .ad-stat--red { --stat-background: #FDF3F5; }
         .ad-stat--green { --stat-background: #F1F7F3; }
         .ad-stat--amber { --stat-background: #FBF5EA; }
-        .ad-stat-figure { font-size: clamp(22px, 2.3vw, 30px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
-        .ad-stat-label { font-size: clamp(13px, 1vw, 15px); font-weight: 700; margin-top: 1px; }
-        .ad-stat-note { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+        .ad-stat-figure { font-size: clamp(20px, 1.35vw, 26px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
+        .ad-stat-label { font-size: clamp(12px, .75vw, 14px); font-weight: 700; line-height: 1.15; margin-top: 1px; }
+        .ad-stat-note { font-size: 11px; color: var(--ink-muted); line-height: 1.2; margin-top: 2px; }
         .ad-stat-icon {
           flex: 0 0 auto;
           width: clamp(30px, 4.6vh, 44px); height: clamp(30px, 4.6vh, 44px);
@@ -412,23 +415,23 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
 
         .ad-dashboard-view {
           flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column;
-          gap: clamp(9px, 1.6vh, 18px); overflow-y: auto; overflow-x: hidden; padding: 0 2px 2px 0;
+          gap: clamp(6px, .8vh, 9px); overflow-y: auto; overflow-x: hidden; padding: 0 2px 2px 0;
         }
 
         /* ===== PANELS ===== */
         /* Four charts share a balanced two-by-two dashboard grid beneath the stock overview. */
-        .ad-charts { flex: 1 0 420px; min-height: 420px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: clamp(9px, 1.1vw, 18px); }
+        .ad-charts { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: clamp(8px, .9vw, 14px); }
         .ad-panel {
           background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
           padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
           display: flex; flex-direction: column; min-height: 0;
         }
-        .ad-stock-layout { min-width: 0; min-height: 270px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 21vw, 260px); gap: clamp(12px, 1.3vw, 20px); align-items: stretch; }
-        .ad-stock-chart-area { display: flex; flex-direction: column; min-width: 0; min-height: 270px; gap: 10px; }
-        .ad-stock-alerts { min-width: 0; min-height: 270px; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(80px, 1fr)); gap: 8px; }
+        .ad-stock-layout { min-width: 0; min-height: clamp(196px, 22vh, 220px); display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 21vw, 260px); gap: clamp(12px, 1.3vw, 20px); align-items: stretch; }
+        .ad-stock-chart-area { display: flex; flex-direction: column; min-width: 0; min-height: clamp(196px, 22vh, 220px); gap: 10px; }
+        .ad-stock-alerts { min-width: 0; min-height: clamp(196px, 22vh, 220px); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(60px, 1fr)); gap: 8px; }
         .ad-stock-alert-card {
           --alert-accent: var(--red); --alert-background: #FDF3F5; --alert-ink: #A50E26;
-          position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 80px; padding: 9px 12px;
+          position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 60px; padding: 9px 12px;
           border: 1px solid rgba(28,58,94,.1); border-radius: var(--radius); background: var(--alert-background);
           box-shadow: 0 2px 7px rgba(28,58,94,.055), inset 0 1px 0 rgba(255,255,255,.72); text-align: left; font: inherit;
         }
@@ -439,7 +442,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-alert-card--clickable:hover { transform: translateY(-1px); box-shadow: 0 4px 8px rgba(17,24,39,.045), 0 12px 24px rgba(28,58,94,.1); }
         .ad-stock-alert-copy { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; gap: 3px; }
         .ad-stock-alert-top { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-        .ad-stock-alert-top h2 { overflow: hidden; min-width: 0; margin: 0; color: var(--alert-ink); font-size: 10px; font-weight: 750; letter-spacing: .045em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+        .ad-stock-alert-top h2 { overflow: hidden; min-width: 0; margin: 0; color: var(--alert-ink); font-size: 11px; font-weight: 750; letter-spacing: .045em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
         .ad-stock-alert-icon { flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: #FFF; background: var(--alert-accent); }
         .ad-stock-alert-icon svg { width: 19px; height: 19px; }
         .ad-stock-alert-icon--critical { background: var(--red); }
@@ -447,10 +450,10 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-alert-icon--expired { background: #6B3442; }
         .ad-stock-alert-icon--clear { background: var(--green); }
         .ad-stock-alert-value { flex: 0 0 auto; color: var(--ink); font-size: 21px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
-        .ad-stock-alert-subtitle { color: #475467; font-size: 10px; font-weight: 600; line-height: 1.2; }
+        .ad-stock-alert-subtitle { color: #475467; font-size: 11px; font-weight: 600; line-height: 1.2; }
         .ad-stock-alert-groups { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; }
-        .ad-stock-alert-groups span { flex: 0 0 auto; padding: 1px 5px; border: 1px solid rgba(200,16,46,.18); border-radius: 999px; background: rgba(255,255,255,.75); color: #A50E26; font-size: 9px; font-weight: 750; line-height: 1.25; }
-        .ad-stock-alert-note { color: var(--alert-ink); font-size: 9px; font-weight: 650; line-height: 1.1; }
+        .ad-stock-alert-groups span { flex: 0 0 auto; padding: 1px 5px; border: 1px solid rgba(200,16,46,.18); border-radius: 999px; background: rgba(255,255,255,.75); color: #A50E26; font-size: 11px; font-weight: 750; line-height: 1.25; }
+        .ad-stock-alert-note { color: var(--alert-ink); font-size: 11px; font-weight: 650; line-height: 1.1; }
         .ad-stock-alert-number-skeleton { width: 28px; height: 19px; border-radius: 4px; }
         .ad-stock-alert-line-skeleton { width: 82%; height: 8px; border-radius: 4px; }
         .ad-stock-alert-line-skeleton.short { width: 52%; }
@@ -459,8 +462,8 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-alert-link:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
         .ad-stock-alert-card--clickable .ad-stock-alert-copy, .ad-stock-alert-card--clickable .ad-stock-alert-icon, .ad-stock-alert-card--clickable .ad-stock-alert-chevron { pointer-events: none; }
         .ad-stock-alert-chevron { position: absolute; right: 9px; bottom: 3px; color: var(--alert-ink); font-size: 17px; font-weight: 800; line-height: 1; }
-        .ad-stock-alert-error { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: #A50E26; font-size: 10px; }
-        .ad-stock-panel { flex: 0 0 auto; gap: 12px; border: 1px solid rgba(28,58,94,.08); }
+        .ad-stock-alert-error { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: #A50E26; font-size: 11px; }
+        .ad-stock-panel { flex: 0 0 auto; gap: clamp(8px, 1vh, 10px); padding: clamp(8px, 1.1vh, 12px) clamp(12px, 1.2vw, 20px); border: 1px solid rgba(28,58,94,.08); }
         .ad-stock-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
         .ad-stock-subtitle { margin-top: 4px; color: var(--ink-muted); font-size: 13px; }
         .ad-stock-total { display: flex; flex-direction: column; align-items: flex-end; min-width: 110px; }
@@ -477,14 +480,14 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-pill--healthy i, .ad-stock-legend-item--healthy i { background: var(--green); }
         .ad-stock-chart-scroll { flex: 1 1 auto; width: 100%; min-width: 0; min-height: 0; overflow-x: auto; overflow-y: hidden; }
         .ad-stock-chart { display: block; width: 100%; min-width: 820px; height: auto; }
-        .ad-stock-axis-title { fill: var(--ink-muted); font-size: 10px; font-weight: 600; }
-        .ad-stock-axis-label { fill: var(--ink-muted); font-size: 10px; font-family: inherit; }
+        .ad-stock-axis-title { fill: var(--ink-muted); font-size: 11px; font-weight: 600; }
+        .ad-stock-axis-label { fill: var(--ink-muted); font-size: 11px; font-family: inherit; }
         .ad-stock-baseline { stroke: #C9CED6; stroke-width: 1; }
         .ad-stock-grid { stroke: #E8ECF1; stroke-width: 1; }
         .ad-stock-guide { stroke-width: 1; stroke-dasharray: 4 4; }
         .ad-stock-guide--critical { stroke: var(--red); opacity: .48; }
         .ad-stock-guide--low { stroke: var(--amber); opacity: .58; }
-        .ad-stock-guide-label { font-size: 10px; font-family: inherit; font-weight: 700; paint-order: stroke; stroke: #FFF; stroke-width: 4px; stroke-linejoin: round; }
+        .ad-stock-guide-label { font-size: 11px; font-family: inherit; font-weight: 700; paint-order: stroke; stroke: #FFF; stroke-width: 4px; stroke-linejoin: round; }
         .ad-stock-guide-label--critical { fill: #A50E26; }
         .ad-stock-guide-label--low { fill: #8A4B08; }
         .ad-stock-value { fill: #344054; font-size: 11px; font-family: inherit; font-weight: 700; paint-order: stroke; stroke: #FFF; stroke-width: 4px; stroke-linejoin: round; }
@@ -496,7 +499,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-point--low { fill: var(--amber); }
         .ad-stock-point--healthy { fill: var(--green); }
         .ad-stock-group-label { fill: #344054; font-size: 12px; font-family: inherit; font-weight: 700; }
-        .ad-stock-axis-status { font-size: 9px; font-family: inherit; font-weight: 700; }
+        .ad-stock-axis-status { font-size: 11px; font-family: inherit; font-weight: 700; }
         .ad-stock-axis-status--critical { fill: #A50E26; }
         .ad-stock-axis-status--low { fill: #8A4B08; }
         .ad-stock-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
@@ -517,6 +520,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-pill-skeleton { width: 84px; height: 27px; border-radius: 999px; }
         @keyframes ad-stock-shimmer { to { background-position: -200% 0; } }
         .ad-charts > .ad-panel {
+          padding: clamp(7px, .9vh, 10px) clamp(10px, 1.2vw, 18px);
           border: 1px solid rgba(28,58,94,.08);
           box-shadow: 0 2px 4px rgba(17,24,39,.035), 0 10px 24px rgba(28,58,94,.075), inset 0 1px 0 rgba(255,255,255,.9);
           transition: transform .18s ease, box-shadow .18s ease;
@@ -526,14 +530,11 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           box-shadow: 0 4px 8px rgba(17,24,39,.045), 0 16px 30px rgba(28,58,94,.11), inset 0 1px 0 rgba(255,255,255,.9);
         }
         .ad-panel-head { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: clamp(6px, 1vh, 12px); }
+        .ad-charts .ad-panel-head { margin-bottom: clamp(4px, .7vh, 7px); }
         .ad-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; }
         .ad-panel-link { font-size: 13px; font-weight: 600; color: var(--red); cursor: pointer; }
-        /* The chart fills whatever height the panel has, positioned absolutely so
-           the SVG takes its size from the box rather than the box from the SVG
-           (an SVG sized by height:auto grows with width only, and would never use
-           the extra height). min-height is the chart's old fixed size, so on a
-           short screen it is never smaller than it used to be — it only grows. */
-        .ad-chart-wrap { flex: 1 1 auto; position: relative; min-height: clamp(120px, 20vh, 178px); }
+        /* The chart fills its allocated panel height instead of sizing the box from the SVG. */
+        .ad-chart-wrap { flex: 1 1 auto; position: relative; min-height: clamp(120px, 15vh, 150px); }
         /* Scaled with the SVG default preserveAspectRatio ("meet"): the chart grows
            until it touches the box's width or height, whichever comes first, and
            is centred in the rest — never stretched out of proportion. */
@@ -548,6 +549,31 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-stock-chart-skeleton { min-width: 700px; }
           .ad-stock-alerts { min-height: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; }
           .ad-stock-alert-card { min-height: 88px; }
+        }
+        @media (min-width: 901px) and (max-height: 899px) {
+          .ad-charts { flex: 0 0 auto; min-height: 470px; }
+          .ad-chart-wrap { min-height: 178px; }
+        }
+        @media (min-width: ${ADMIN_DASHBOARD_MIN_WIDTH}px) and (min-height: ${ADMIN_DASHBOARD_MIN_HEIGHT}px) {
+          .ad-root.is-dashboard .ad-main { padding: clamp(8px, 1.2vh, 14px) clamp(12px, 1.4vw, 24px); gap: clamp(6px, .8vh, 10px); }
+          .ad-root.is-dashboard .ad-title { font-size: clamp(20px, 1.7vw, 24px); }
+          .ad-root.is-dashboard .ad-sub { font-size: clamp(11px, .8vw, 13px); }
+          .ad-root.is-dashboard .ad-dashboard-view {
+            display: grid; grid-template-rows: auto minmax(0, 2fr) minmax(0, 3fr);
+            gap: clamp(6px, .7vh, 8px); overflow: hidden;
+          }
+          .ad-stock-panel { min-height: 0; gap: clamp(5px, .6vh, 8px); padding: clamp(6px, .8vh, 8px) clamp(10px, 1vw, 16px); }
+          .ad-stock-layout { flex: 1 1 0; min-height: 0; }
+          .ad-stock-chart-area { min-height: 0; gap: 6px; }
+          .ad-stock-alerts { min-height: 0; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 6px; }
+          .ad-stock-alert-card { min-height: 0; padding: 6px 9px; }
+          .ad-stock-chart { height: 100%; }
+          .ad-stock-chart-skeleton { height: 100%; }
+          .ad-stock-message, .ad-stock-empty { min-height: 0; }
+          .ad-charts { flex: 1 1 0; min-height: 0; gap: clamp(6px, .7vw, 10px); }
+          .ad-charts > .ad-panel { overflow: hidden; }
+          .ad-chart-wrap { min-height: clamp(120px, 15vh, 150px); }
+          .ad-legend { gap: clamp(3px, .5vh, 6px); }
         }
         @media (max-width: 700px) {
           .ad-stock-alerts { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(80px, auto)); }
@@ -2687,7 +2713,7 @@ function TrendChart({ data }) {
           <g key={t}>
             <line x1={PAD_L} y1={y} x2={CW - 10} y2={y} stroke="#E9EDF2" strokeWidth="1" />
             <text x={PAD_L - 7} y={y + 3.5} textAnchor="end"
-                  fontSize="9" fill="#8792A0" fontFamily="Inter, Arial, sans-serif">{Math.round(t)}</text>
+                  fontSize="11" fill="#8792A0" fontFamily="Inter, Arial, sans-serif">{Math.round(t)}</text>
           </g>
         );
       })}
@@ -2700,11 +2726,11 @@ function TrendChart({ data }) {
             <ExtrudedBar x={x} y={y} baseY={baseY} width={barW} depth={DEPTH}
                          front="url(#donorTrendBar)" top="#F06B7D" side="#85091F" />
             <text x={x + barW / 2 + DEPTH / 2} y={Math.max(11, y - DEPTH - 5)} textAnchor="middle"
-                  fontSize="9" fontWeight="700" fill="#344054" fontFamily="Inter, Arial, sans-serif">
+                  fontSize="11" fontWeight="700" fill="#344054" fontFamily="Inter, Arial, sans-serif">
               {d.totalDonors}
             </text>
             <text x={x + barW / 2} y={CH - 9} textAnchor="middle"
-                  fontSize="10" fill="#667085" fontFamily="Inter, Arial, sans-serif">
+                  fontSize="11" fill="#667085" fontFamily="Inter, Arial, sans-serif">
               {d.month}
             </text>
           </g>
@@ -2754,7 +2780,7 @@ function DonationTrendChart({ data }) {
           <g key={t}>
             <line x1={PAD_L} y1={y} x2={CW - PAD_R} y2={y} stroke="#E9EDF2" strokeWidth="1" />
             <text x={PAD_L - 7} y={y + 3.5} textAnchor="end"
-                  fontSize="9" fill="#8792A0" fontFamily="Inter, Arial, sans-serif">{Math.round(t)}</text>
+                  fontSize="11" fill="#8792A0" fontFamily="Inter, Arial, sans-serif">{Math.round(t)}</text>
           </g>
         );
       })}
@@ -2776,11 +2802,11 @@ function DonationTrendChart({ data }) {
           <circle cx={point.x} cy={point.y} r="4.2" fill="#1C3A5E" stroke="#FFF" strokeWidth="1.8" />
           <circle cx={point.x - 1} cy={point.y - 1} r="1.1" fill="#FFF" fillOpacity=".9" />
           <text x={point.x} y={Math.max(PAD_T + 9, point.y - 8)} textAnchor="middle"
-                fontSize="9" fontWeight="700" fill="#344054" fontFamily="Inter, Arial, sans-serif">
+                fontSize="11" fontWeight="700" fill="#344054" fontFamily="Inter, Arial, sans-serif">
             {point.totalDonations}
           </text>
           <text x={point.x} y={CH - 9} textAnchor="middle"
-                fontSize="10" fill="#667085" fontFamily="Inter, Arial, sans-serif">
+                fontSize="11" fill="#667085" fontFamily="Inter, Arial, sans-serif">
             {point.month}
           </text>
         </g>
@@ -2812,7 +2838,7 @@ function DonorBloodGroupChart({ data = [] }) {
           <g key={t}>
             <line x1={PAD_L} y1={y} x2={CW - 10} y2={y} stroke="#E9EDF2" strokeWidth="1" />
             <text x={PAD_L - 7} y={y + 3.5} textAnchor="end"
-                  fontSize="9" fill="#8792A0" fontFamily="Inter, Arial, sans-serif">{Math.round(t)}</text>
+                  fontSize="11" fill="#8792A0" fontFamily="Inter, Arial, sans-serif">{Math.round(t)}</text>
           </g>
         );
       })}
@@ -2830,11 +2856,11 @@ function DonorBloodGroupChart({ data = [] }) {
             <ExtrudedBar x={x} y={y} baseY={baseY} width={barW} depth={DEPTH}
                          front={palette.front} top={palette.top} side={palette.side} />
             <text x={x + barW / 2 + DEPTH / 2} y={Math.max(11, y - DEPTH - 5)} textAnchor="middle"
-                  fontSize="9" fontWeight="700" fill="#344054" fontFamily="Inter, Arial, sans-serif">
+                  fontSize="11" fontWeight="700" fill="#344054" fontFamily="Inter, Arial, sans-serif">
               {group.count}
             </text>
             <text x={x + barW / 2} y={CH - 9} textAnchor="middle"
-                  fontSize="10" fontWeight="600" fill="#667085" fontFamily="Inter, Arial, sans-serif">
+                  fontSize="11" fontWeight="600" fill="#667085" fontFamily="Inter, Arial, sans-serif">
               {group.label}
             </text>
           </g>
@@ -2867,7 +2893,7 @@ function DonutChart({ outcomes }) {
       </g>
       <text x="70" y="66" textAnchor="middle" fontSize="20" fontWeight="800"
             fill="#111" fontFamily="Inter, Arial, sans-serif">{outcomes.total.toLocaleString()}</text>
-      <text x="70" y="82" textAnchor="middle" fontSize="9.5"
+      <text x="70" y="82" textAnchor="middle" fontSize="11"
             fill="#8A8A8A" fontFamily="Inter, Arial, sans-serif">Requests</text>
     </svg>
   );
