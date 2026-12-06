@@ -387,10 +387,15 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         /* ===== STAT CARDS ===== */
         .ad-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(9px, 1.1vw, 18px); }
         .ad-stat {
-          background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
+          background: var(--stat-background, var(--card-bg)); border: 1px solid rgba(28,58,94,.1); border-radius: var(--radius);
+          box-shadow: 0 2px 7px rgba(28,58,94,.055), inset 0 1px 0 rgba(255,255,255,.72);
           padding: clamp(9px, 1.5vh, 16px) clamp(11px, 1.1vw, 18px);
           display: flex; align-items: center; justify-content: space-between; gap: 10px;
         }
+        .ad-stat--navy { --stat-background: #F1F4F8; }
+        .ad-stat--red { --stat-background: #FDF3F5; }
+        .ad-stat--green { --stat-background: #F1F7F3; }
+        .ad-stat--amber { --stat-background: #FBF5EA; }
         .ad-stat-figure { font-size: clamp(22px, 2.3vw, 30px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
         .ad-stat-label { font-size: clamp(13px, 1vw, 15px); font-weight: 700; margin-top: 1px; }
         .ad-stat-note { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
@@ -418,15 +423,14 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
           display: flex; flex-direction: column; min-height: 0;
         }
-        .ad-stock-layout { min-width: 0; min-height: 270px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: clamp(12px, 1.3vw, 20px); align-items: stretch; }
+        .ad-stock-layout { min-width: 0; min-height: 270px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 21vw, 260px); gap: clamp(12px, 1.3vw, 20px); align-items: stretch; }
         .ad-stock-chart-area { display: flex; flex-direction: column; min-width: 0; min-height: 270px; gap: 10px; }
         .ad-stock-alerts { min-width: 0; min-height: 270px; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(80px, 1fr)); gap: 8px; }
         .ad-stock-alert-card {
           --alert-accent: var(--red); --alert-background: #FDF3F5; --alert-ink: #A50E26;
-          position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 80px; padding: 8px 10px;
-          border: 1px solid rgba(28,58,94,.08);
-          border-left: 4px solid var(--alert-accent); border-radius: var(--radius); background: var(--alert-background);
-          box-shadow: var(--shadow); text-align: left; font: inherit;
+          position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 80px; padding: 9px 12px;
+          border: 1px solid rgba(28,58,94,.1); border-radius: var(--radius); background: var(--alert-background);
+          box-shadow: 0 2px 7px rgba(28,58,94,.055), inset 0 1px 0 rgba(255,255,255,.72); text-align: left; font: inherit;
         }
         .ad-stock-alert-card--expiring { --alert-accent: var(--amber); --alert-background: #FBF5EA; --alert-ink: #80500A; }
         .ad-stock-alert-card--expired { --alert-accent: #6B3442; --alert-background: #F7F1F3; --alert-ink: #552735; }
@@ -434,15 +438,15 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-alert-card--clickable { cursor: pointer; transition: transform .18s ease, box-shadow .18s ease; }
         .ad-stock-alert-card--clickable:hover { transform: translateY(-1px); box-shadow: 0 4px 8px rgba(17,24,39,.045), 0 12px 24px rgba(28,58,94,.1); }
         .ad-stock-alert-copy { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; gap: 3px; }
-        .ad-stock-alert-top { min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-        .ad-stock-alert-top h2 { overflow: hidden; min-width: 0; margin: 0; color: var(--alert-ink); font-size: 12px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
-        .ad-stock-alert-icon { flex: 0 0 34px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; color: #FFF; background: var(--alert-accent); }
+        .ad-stock-alert-top { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+        .ad-stock-alert-top h2 { overflow: hidden; min-width: 0; margin: 0; color: var(--alert-ink); font-size: 10px; font-weight: 750; letter-spacing: .045em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+        .ad-stock-alert-icon { flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: #FFF; background: var(--alert-accent); }
         .ad-stock-alert-icon svg { width: 19px; height: 19px; }
         .ad-stock-alert-icon--critical { background: var(--red); }
         .ad-stock-alert-icon--expiring { background: var(--amber); }
         .ad-stock-alert-icon--expired { background: #6B3442; }
         .ad-stock-alert-icon--clear { background: var(--green); }
-        .ad-stock-alert-value { flex: 0 0 auto; color: var(--ink); font-size: 19px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+        .ad-stock-alert-value { flex: 0 0 auto; color: var(--ink); font-size: 21px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
         .ad-stock-alert-subtitle { color: #475467; font-size: 10px; font-weight: 600; line-height: 1.2; }
         .ad-stock-alert-groups { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; }
         .ad-stock-alert-groups span { flex: 0 0 auto; padding: 1px 5px; border: 1px solid rgba(200,16,46,.18); border-radius: 999px; background: rgba(255,255,255,.75); color: #A50E26; font-size: 9px; font-weight: 750; line-height: 1.25; }
@@ -476,6 +480,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-axis-title { fill: var(--ink-muted); font-size: 10px; font-weight: 600; }
         .ad-stock-axis-label { fill: var(--ink-muted); font-size: 10px; font-family: inherit; }
         .ad-stock-baseline { stroke: #C9CED6; stroke-width: 1; }
+        .ad-stock-grid { stroke: #E8ECF1; stroke-width: 1; }
         .ad-stock-guide { stroke-width: 1; stroke-dasharray: 4 4; }
         .ad-stock-guide--critical { stroke: var(--red); opacity: .48; }
         .ad-stock-guide--low { stroke: var(--amber); opacity: .58; }
@@ -483,6 +488,13 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-guide-label--critical { fill: #A50E26; }
         .ad-stock-guide-label--low { fill: #8A4B08; }
         .ad-stock-value { fill: #344054; font-size: 11px; font-family: inherit; font-weight: 700; paint-order: stroke; stroke: #FFF; stroke-width: 4px; stroke-linejoin: round; }
+        .ad-stock-area { fill: url(#ad-stock-area-gradient); }
+        .ad-stock-line { fill: none; stroke: #1C3A5E; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+        .ad-stock-point-halo { fill: #FFF; stroke: #1C3A5E; stroke-width: 1.5; }
+        .ad-stock-point { stroke: #FFF; stroke-width: 1; }
+        .ad-stock-point--critical { fill: var(--red); }
+        .ad-stock-point--low { fill: var(--amber); }
+        .ad-stock-point--healthy { fill: var(--green); }
         .ad-stock-group-label { fill: #344054; font-size: 12px; font-family: inherit; font-weight: 700; }
         .ad-stock-axis-status { font-size: 9px; font-family: inherit; font-weight: 700; }
         .ad-stock-axis-status--critical { fill: #A50E26; }
@@ -495,9 +507,12 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-retry { border: 0; border-radius: 6px; padding: 7px 12px; background: var(--navy); color: #FFF; font: inherit; font-weight: 700; cursor: pointer; }
         .ad-stock-retry:hover { background: var(--navy-soft); }
         .ad-stock-retry:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
-        .ad-stock-chart-skeleton { height: 190px; display: flex; align-items: flex-end; justify-content: space-around; gap: 18px; padding: 12px 8% 0; border-bottom: 1px solid var(--line); }
+        .ad-stock-chart-skeleton { width: 100%; min-width: 820px; height: 190px; }
+        .ad-stock-chart-skeleton svg { display: block; width: 100%; height: 100%; }
+        .ad-stock-skeleton-grid { stroke: #E8ECF1; stroke-width: 1; }
+        .ad-stock-skeleton-line { fill: none; stroke: #D7DEE7; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+        .ad-stock-skeleton-point { fill: #FFF; stroke: #D7DEE7; stroke-width: 2; }
         .ad-stock-skeleton { display: block; border-radius: 5px 5px 0 0; background: linear-gradient(90deg, #E8EBEF 25%, #F4F6F8 50%, #E8EBEF 75%); background-size: 200% 100%; animation: ad-stock-shimmer 1.4s ease-in-out infinite; }
-        .ad-stock-chart-skeleton .ad-stock-skeleton { width: 7%; }
         .ad-stock-total-skeleton { width: 82px; height: 30px; border-radius: 5px; }
         .ad-stock-pill-skeleton { width: 84px; height: 27px; border-radius: 999px; }
         @keyframes ad-stock-shimmer { to { background-position: -200% 0; } }
@@ -530,6 +545,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-stock-layout { grid-template-columns: minmax(0, 1fr); min-height: 0; }
           .ad-stock-chart-area { min-height: 260px; }
           .ad-stock-chart { min-width: 700px; }
+          .ad-stock-chart-skeleton { min-width: 700px; }
           .ad-stock-alerts { min-height: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; }
           .ad-stock-alert-card { min-height: 88px; }
         }
@@ -540,7 +556,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-stock-head { align-items: flex-start; gap: 10px; }
           .ad-stock-total { min-width: 90px; }
           .ad-stock-total strong { font-size: 24px; }
-          .ad-stock-chart-skeleton { min-width: 820px; }
+          .ad-stock-chart-skeleton { min-width: 760px; }
           .ad-stock-chart { min-width: 760px; }
           .ad-stock-message { flex-direction: column; }
         }
@@ -2614,7 +2630,7 @@ function outcomeSlices(outcomes) {
 
 function Stat({ tone, icon, figure, label, note }) {
   return (
-    <div className="ad-stat">
+    <div className={`ad-stat ad-stat--${tone}`}>
       <div>
         <div className="ad-stat-figure">{figure}</div>
         <div className="ad-stat-label">{label}</div>

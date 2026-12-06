@@ -70,6 +70,18 @@ export function AdminStockPanelView({ stock, loading = false, error = null, onRe
   const chartMax = getAdminStockChartMaximum(maxUnits);
   const yFor = (units) => PLOT_BOTTOM - (units / chartMax) * (PLOT_BOTTOM - PLOT_TOP);
   const slot = (PLOT_RIGHT - PLOT_LEFT) / Math.max(view.groups?.length ?? 0, 1);
+  const chartPoints = view.groups?.map((group, index) => ({
+    group,
+    x: PLOT_LEFT + slot * (index + 0.5),
+    y: yFor(group.units),
+  })) ?? [];
+  const linePath = createSmoothLinePath(chartPoints);
+  const areaPath = chartPoints.length > 1
+    ? `${linePath} L ${chartPoints[chartPoints.length - 1].x} ${PLOT_BOTTOM} L ${chartPoints[0].x} ${PLOT_BOTTOM} Z`
+    : '';
+  const axisTicks = [...new Set([0, view.criticalBelow, view.lowBelow, chartMax])]
+    .filter(Number.isFinite)
+    .sort((left, right) => left - right);
 
   return (
     <section className="ad-panel ad-stock-panel" aria-labelledby="ad-stock-title">
@@ -113,13 +125,24 @@ export function AdminStockPanelView({ stock, loading = false, error = null, onRe
               <div className="ad-stock-chart-scroll" role="region" aria-label="Scrollable blood stock chart">
                 <svg className="ad-stock-chart" viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} role="img"
                      aria-label={`Usable units by blood group, with Critical below ${view.criticalBelow}, Low below ${view.lowBelow}, and Healthy at ${view.lowBelow} or more`}>
+                  <defs>
+                    <linearGradient id="ad-stock-area-gradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#1C3A5E" stopOpacity="0.2" />
+                      <stop offset="100%" stopColor="#1C3A5E" stopOpacity="0.015" />
+                    </linearGradient>
+                  </defs>
                   <text x="18" y="110" transform="rotate(-90 18 110)" className="ad-stock-axis-title">Units</text>
-                  {[0, view.criticalBelow, view.lowBelow, chartMax].map((tick) => (
-                    <text key={tick} x={PLOT_LEFT - 10} y={yFor(tick) + 4} textAnchor="end" className="ad-stock-axis-label">
-                      {tick.toLocaleString()}
-                    </text>
+                  {axisTicks.map((tick) => (
+                    <g key={tick}>
+                      <line x1={PLOT_LEFT} y1={yFor(tick)} x2={PLOT_RIGHT} y2={yFor(tick)}
+                            className={tick === 0 ? 'ad-stock-baseline' : 'ad-stock-grid'} />
+                      <text x={PLOT_LEFT - 10} y={yFor(tick) + 4} textAnchor="end" className="ad-stock-axis-label">
+                        {tick.toLocaleString()}
+                      </text>
+                    </g>
                   ))}
-                  <line x1={PLOT_LEFT} y1={PLOT_BOTTOM} x2={PLOT_RIGHT} y2={PLOT_BOTTOM} className="ad-stock-baseline" />
+                  {areaPath && <path d={areaPath} className="ad-stock-area" />}
+                  <path d={linePath} className="ad-stock-line" />
                   {[
                     { units: view.criticalBelow, label: `Critical < ${view.criticalBelow}`, tone: 'critical' },
                     { units: view.lowBelow, label: `Low < ${view.lowBelow}`, tone: 'low' },
@@ -136,20 +159,18 @@ export function AdminStockPanelView({ stock, loading = false, error = null, onRe
                       </g>
                     );
                   })}
-                  {view.groups.map((group, index) => {
-                    const center = PLOT_LEFT + slot * (index + 0.5);
-                    const x = center - 21;
-                    const y = yFor(group.units);
+                  {chartPoints.map(({ group, x, y }) => {
                     return (
                       <g key={group.label} role="img" tabIndex="0" aria-label={group.accessibleLabel}>
                         <title>{group.accessibleLabel}</title>
-                        {group.units > 0 && <path d={barPath(x, y, PLOT_BOTTOM, 42)} fill={group.color} />}
-                        <text x={center} y={Math.max(PLOT_TOP + 10, y - 12)} textAnchor="middle" className="ad-stock-value">
+                        <circle cx={x} cy={y} r="6" className="ad-stock-point-halo" />
+                        <circle cx={x} cy={y} r="3.5" className={`ad-stock-point ad-stock-point--${group.status.toLowerCase()}`} />
+                        <text x={x} y={Math.max(PLOT_TOP + 10, y - 17)} textAnchor="middle" className="ad-stock-value">
                           {group.units.toLocaleString()}
                         </text>
-                        <text x={center} y="214" textAnchor="middle" className="ad-stock-group-label">{group.label}</text>
+                        <text x={x} y="214" textAnchor="middle" className="ad-stock-group-label">{group.label}</text>
                         {group.axisStatus && (
-                          <text x={center} y="230" textAnchor="middle" className={`ad-stock-axis-status ad-stock-axis-status--${group.status.toLowerCase()}`}>
+                          <text x={x} y="230" textAnchor="middle" className={`ad-stock-axis-status ad-stock-axis-status--${group.status.toLowerCase()}`}>
                             {group.axisStatus}
                           </text>
                         )}
@@ -192,21 +213,38 @@ function LegendItem({ tone, label }) {
 function StockSkeleton() {
   return (
     <div className="ad-stock-chart-skeleton" role="img" aria-label="Loading blood stock chart">
-      {Array.from({ length: 8 }, (_, index) => (
-        <span className="ad-stock-skeleton" key={index} style={{ height: `${32 + ((index * 17) % 46)}%` }} />
-      ))}
+      <svg viewBox="0 0 1040 190" aria-hidden="true" focusable="false">
+        {[48, 96, 144].map((y) => <line key={y} x1="64" y1={y} x2="1004" y2={y} className="ad-stock-skeleton-grid" />)}
+        <path d="M 122 142 C 160 136 174 103 240 110 S 330 138 357 118 S 453 75 475 82 S 569 120 593 98 S 704 113 710 66 S 824 75 828 54 S 941 35 946 28" className="ad-stock-skeleton-line" />
+        {[[122, 142], [240, 110], [357, 118], [475, 82], [593, 98], [710, 66], [828, 54], [946, 28]].map(([x, y]) => (
+          <circle key={x} cx={x} cy={y} r="5" className="ad-stock-skeleton-point" />
+        ))}
+      </svg>
     </div>
   );
 }
 
-function barPath(x, y, baseY, width) {
-  const radius = Math.min(6, baseY - y, width / 2);
-  return `M ${x} ${baseY} L ${x} ${y + radius} Q ${x} ${y} ${x + radius} ${y} H ${x + width - radius} Q ${x + width} ${y} ${x + width} ${y + radius} L ${x + width} ${baseY} Z`;
+function createSmoothLinePath(points) {
+  if (points.length === 0) return '';
+
+  let path = `M ${points[0].x} ${points[0].y}`;
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const previous = points[Math.max(0, index - 1)];
+    const current = points[index];
+    const next = points[index + 1];
+    const following = points[Math.min(points.length - 1, index + 2)];
+    const controlOneX = current.x + (next.x - previous.x) / 6;
+    const controlOneY = current.y + (next.y - previous.y) / 6;
+    const controlTwoX = next.x - (following.x - current.x) / 6;
+    const controlTwoY = next.y - (following.y - current.y) / 6;
+    path += ` C ${controlOneX} ${controlOneY} ${controlTwoX} ${controlTwoY} ${next.x} ${next.y}`;
+  }
+  return path;
 }
 
 function guideLabelPosition(guide, groups, slot, yFor) {
   const options = [
-    { x: PLOT_RIGHT - 8, anchor: 'end' },
+    { x: PLOT_RIGHT - 26, anchor: 'end' },
     { x: PLOT_LEFT + 8, anchor: 'start' },
   ];
   const width = guide.label.length * 5.4;
@@ -219,7 +257,7 @@ function guideLabelPosition(guide, groups, slot, yFor) {
       const labelRight = option.anchor === 'end' ? option.x : option.x + width;
       const overlapsValue = groups.some((group, index) => {
         const center = PLOT_LEFT + slot * (index + 0.5);
-        const valueY = Math.max(PLOT_TOP + 10, yFor(group.units) - 12);
+        const valueY = Math.max(PLOT_TOP + 10, yFor(group.units) - 17);
         return center + 15 > labelLeft && center - 15 < labelRight && Math.abs(valueY - y) < 12;
       });
       if (!overlapsValue) return { ...option, y };

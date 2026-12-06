@@ -73,6 +73,7 @@ export function AdminStockAlertsView({ alerts, loading = false, error = null, on
             title={card.tooltip ?? undefined}
             aria-labelledby={`ad-stock-alert-${card.key}`}
           >
+            <AlertIcon kind={card.displayIcon ?? card.icon} tone={card.tone} state={card.state} />
             <div className="ad-stock-alert-copy">
               <div className="ad-stock-alert-top">
                 <h2 id={`ad-stock-alert-${card.key}`}>{card.title}</h2>
@@ -111,7 +112,6 @@ export function AdminStockAlertsView({ alerts, loading = false, error = null, on
                 </>
               )}
             </div>
-            <AlertIcon kind={card.displayIcon ?? card.icon} tone={card.tone} state={card.state} />
             {canViewReports && (
               <>
                 <button

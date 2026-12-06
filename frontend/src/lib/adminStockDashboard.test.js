@@ -67,6 +67,18 @@ test('three alert cards render in order inside the right-hand stock layout colum
 
   assert.ok(layoutStart >= 0 && chartStart > layoutStart && alertsStart > chartStart);
   assert.ok(titlePositions.every((position, index) => position >= alertsStart && (index === 0 || position > titlePositions[index - 1])));
+  const firstCardStart = html.indexOf('class="ad-stock-alert-card', alertsStart);
+  const firstIconStart = html.indexOf('class="ad-stock-alert-icon', firstCardStart);
+  const firstCopyStart = html.indexOf('class="ad-stock-alert-copy', firstCardStart);
+  assert.ok(firstIconStart > firstCardStart && firstCopyStart > firstIconStart);
+  assert.match(html, /class="ad-stock-area"/);
+  assert.match(html, /class="ad-stock-line"/);
+  assert.equal((html.match(/class="ad-stock-point ad-stock-point--/g) ?? []).length, 8);
+  assert.equal((html.match(/ad-stock-bar-face/g) ?? []).length, 0);
+  assert.equal((html.match(/class="ad-stock-point ad-stock-point--critical"/g) ?? []).length, 2);
+  assert.equal((html.match(/class="ad-stock-point ad-stock-point--low"/g) ?? []).length, 2);
+  assert.equal((html.match(/class="ad-stock-point ad-stock-point--healthy"/g) ?? []).length, 4);
+  assert.match(html, /x="978"[^>]*text-anchor="end"[^>]*ad-stock-guide-label/);
   assert.equal((html.match(/class="ad-stock-group-label"/g) ?? []).length, 8);
   assert.match(html, /2 batches · 2 banks/);
   assert.match(html, /within 28 days/);
