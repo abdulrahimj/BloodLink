@@ -31,6 +31,7 @@ import com.bloodlink.domain.enums.NotificationType;
 import com.bloodlink.domain.enums.Role;
 import com.bloodlink.domain.enums.StockStatus;
 import com.bloodlink.notification.dto.NotificationResponse;
+import com.bloodlink.notification.dto.AppealResponsePayload;
 import com.bloodlink.repository.BloodBankRepository;
 import com.bloodlink.repository.BloodRequestDeclineRepository;
 import com.bloodlink.repository.DonorRepository;
@@ -126,6 +127,44 @@ public class NotificationService {
         Notification notification = notificationRepository.findByIdAndRecipientId(notificationId, userId)
             .orElseThrow(() -> new NotFoundException("No notification found for this id."));
         notification.setRead(true);
+        return NotificationResponse.from(notificationRepository.save(notification));
+    }
+
+    /** Records a donor's acceptance of an appeal addressed to their account. */
+    @Transactional
+    public NotificationResponse respondToAppeal(UUID notificationId, UUID userId, AppealResponsePayload payload) {
+        String decision = payload.decision().trim().toUpperCase(java.util.Locale.ROOT);
+        if (!decision.equals("ACCEPTED") && !decision.equals("DECLINED")) {
+            throw new IllegalArgumentException("Decision must be ACCEPTED or DECLINED.");
+        }
+        String reason = payload.reason().trim();
+        if (reason.length() < 5 || reason.length() > 500) {
+            throw new IllegalArgumentException("Reason must be between 5 and 500 characters.");
+        }
+        Donor donor = donorRepository.findByUserId(userId)
+            .orElseThrow(() -> new NotFoundException("No donor profile found for this account."));
+        if (decision.equals("ACCEPTED") && !donor.isEligibleToDonate()) {
+            throw new ConflictException("You must be eligible to donate to accept this appeal.");
+        }
+        Notification notification = notificationRepository.findByIdAndRecipientIdForUpdate(notificationId, userId)
+            .filter(row -> row.getType() == NotificationType.DONATION_APPEAL)
+            .orElseThrow(() -> new NotFoundException("No donation appeal found for this id."));
+        if (notification.getAppealResponse() == null && !notification.isAccepted()) {
+            notification.setAppealResponse(decision);
+            notification.setAppealResponseReason(reason);
+            notification.setAccepted(decision.equals("ACCEPTED"));
+            notification.setRead(true);
+            notificationRepository.save(notification);
+            BloodBank bank = notification.getSourceBloodBank();
+            if (bank != null && notification.getBloodType() != null) {
+                String action = decision.equals("ACCEPTED") ? "accepted" : "declined";
+                String message = "%s %s your appeal for %s. Reason: %s".formatted(
+                    donor.getUser().getFullName(), action, notification.getBloodType().getLabel(), reason
+                );
+                notification.setAcceptanceAlertSent(true);
+                dispatch(activeBankStaff(bank.getId()), message, NotificationType.DONATION_APPEAL_ACCEPTED);
+            }
+        }
         return NotificationResponse.from(notificationRepository.save(notification));
     }
 

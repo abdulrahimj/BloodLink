@@ -59,6 +59,12 @@ public class Notification {
     @Column(name = "accepted", nullable = false)
     private boolean accepted = false;
 
+    @Column(name = "appeal_response", length = 16)
+    private String appealResponse;
+
+    @Column(name = "appeal_response_reason", length = 500)
+    private String appealResponseReason;
+
     @Column(name = "acceptance_alert_sent", nullable = false)
     private boolean acceptanceAlertSent = false;
 

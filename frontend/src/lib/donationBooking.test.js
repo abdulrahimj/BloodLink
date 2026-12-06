@@ -66,7 +66,7 @@ test("dates read as plain days and times as words", () => {
 
 test("the booking and cancel questions name the bank, the date and the half-day", () => {
   assert.equal(describeBookingQuestion("Holy Spirit Blood Bank", "2026-11-02", "MORNING"),
-    "Book a donation at Holy Spirit Blood Bank on 2 Nov 2026, morning?");
+    "Donate at Holy Spirit Blood Bank on 2 Nov 2026, morning?");
   assert.equal(describeCancelQuestion({ bloodBankName: "Holy Spirit Blood Bank", bookingDate: "2026-11-02",
     timeOfDay: "AFTERNOON" }), "Cancel your donation visit to Holy Spirit Blood Bank on 2 Nov 2026, afternoon?");
 });

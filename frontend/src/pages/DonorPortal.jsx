@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { getMyDonorProfile, getMyDonationHistory } from "../api/donors.js";
-import { acceptDonationAppeal } from "../api/appeals.js";
+import { respondToDonationAppeal } from "../api/appeals.js";
 import { getMyDonationAppeals, getUnreadDonationAppealCount } from "../api/notifications.js";
 import { getBloodBanks } from "../api/bloodBanks.js";
 import { cancelMyBooking, createBooking, getMyBooking } from "../api/bookings.js";
@@ -11,6 +11,7 @@ import ProfileSettings from "../components/ProfileSettings.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
 import { describeDonorPortalBloodGroup } from "../lib/bloodGroup.js";
 import { getDonationMilestone } from "../lib/donorCertificate.js";
+import { DEVELOPMENT_DONATION_HISTORY_PREVIEW } from "../lib/donorHistoryPreview.js";
 import { mergeDonationAppeals, sortDonationAppeals } from "../lib/donationAppeals.js";
 import {
   bookingDateRange, bookingFormProblems, canCancelBooking, describeBookingQuestion, describeBookingWhen,
@@ -36,7 +37,9 @@ function parseIsoDate(isoDate) {
 
 /** "12 May 2026" — used for the eligibility banner and Certificate panel. */
 function formatFullDate(isoDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate || "")) return "Date unavailable";
   const d = parseIsoDate(isoDate);
+  if (Number.isNaN(d.getTime())) return "Date unavailable";
   return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
 }
 
@@ -141,6 +144,8 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   });
   const [acceptingAppealId, setAcceptingAppealId] = useState(null);
   const [appealFeedback, setAppealFeedback] = useState({});
+  const [appealReasons, setAppealReasons] = useState({});
+  const [appealChoices, setAppealChoices] = useState({});
   const [donationAppeals, setDonationAppeals] = useState([]);
   const [appealsLoading, setAppealsLoading] = useState(false);
   const [appealsError, setAppealsError] = useState(null);
@@ -235,18 +240,23 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
 
   // "Respond" accepts the appeal (Business Rule 25); a 409 means the server found the donor ineligible,
   // so the profile is re-read and the button disappears.
-  async function respondToAppeal(appeal) {
-    if (!isEligible || appeal.accepted || acceptingAppealId) return;
+  async function respondToAppeal(appeal, decision) {
+    const reason = (appealReasons[appeal.id] || "").trim();
+    if ((decision === "ACCEPTED" && !isEligible) || appeal.response || appeal.accepted || acceptingAppealId) return;
+    if (reason.length < 5 || reason.length > 500) {
+      setAppealFeedback((current) => ({ ...current, [appeal.id]: "Enter a reason between 5 and 500 characters." }));
+      return;
+    }
     setAcceptingAppealId(appeal.id);
     setAppealFeedback((current) => ({ ...current, [appeal.id]: null }));
     try {
-      const updated = await acceptDonationAppeal(appeal.id);
+      const updated = await respondToDonationAppeal(appeal.id, { decision, reason });
       updateNotification(updated);
       setDonationAppeals((current) => mergeDonationAppeals(current, [updated]));
       refreshUnreadAppealCount();
       setAppealFeedback((current) => ({
         ...current,
-        [appeal.id]: updated.accepted ? "Your response was sent successfully." : "Could not accept this appeal.",
+        [appeal.id]: updated.response ? "Your response was sent successfully." : "Could not submit your response.",
       }));
     } catch (err) {
       if (err.status === 409) {
@@ -288,8 +298,25 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   const bloodGroupCard = describeDonorPortalBloodGroup(profile?.bloodType);
   // The panel's CSS clips overflow rather than scrolling it, so it is capped here at
   // the same five rows the mockup's fixture happened to have.
-  const visibleHistory = history.slice(0, 5);
-  const sortedHistory = [...history].sort((a, b) => b.donationDate.localeCompare(a.donationDate));
+  const usesDonationPreview = import.meta.env.DEV && history.length === 0;
+  const donationHistoryForDisplay = usesDonationPreview ? DEVELOPMENT_DONATION_HISTORY_PREVIEW : history;
+  const sortedHistory = [...donationHistoryForDisplay].sort((a, b) => (b.donationDate || "").localeCompare(a.donationDate || ""));
+  const visibleHistory = sortedHistory.slice(0, 5);
+  const [historyMonth, setHistoryMonth] = useState("");
+  const [historyYear, setHistoryYear] = useState("");
+  const filteredHistory = sortedHistory.filter((item) => {
+    const [year, month] = (item.donationDate || "").split("-");
+    return (!historyYear || year === historyYear) && (!historyMonth || month === historyMonth);
+  });
+  const historyYears = [...new Set(sortedHistory.map((item) => item.donationDate?.slice(0, 4)).filter(Boolean))].sort().reverse();
+  const donationTrends = (() => {
+    const buckets = new Map();
+    sortedHistory.forEach(({ donationDate }) => {
+      const key = /^\d{4}-\d{2}-\d{2}$/.test(donationDate || "") ? donationDate.slice(0, 7) : null;
+      if (key) buckets.set(key, (buckets.get(key) || 0) + 1);
+    });
+    return [...buckets.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-8);
+  })();
   const donationMilestone = getDonationMilestone(history);
   const historyViewError = historyError || profileError;
 
@@ -318,6 +345,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           color: var(--ink);
           background: var(--page-bg);
           height: 100vh;
+          width: 100%; max-width: 100vw; min-width: 0;
           min-height: 680px;
           overflow: hidden;
           display: flex;
@@ -376,7 +404,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
 
         /* ===== MAIN ===== */
         .dn-main {
-          flex: 1 1 auto; min-width: 0;
+          flex: 1 1 auto; min-width: 0; max-width: 100%;
           display: flex; flex-direction: column;
           padding: clamp(12px, 2.2vh, 24px) clamp(14px, 1.6vw, 28px);
           gap: clamp(9px, 1.6vh, 18px);
@@ -446,10 +474,11 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           padding: clamp(9px, 1.5vh, 15px) clamp(12px, 1.2vw, 20px);
           display: flex; align-items: center; gap: clamp(10px, 1vw, 15px);
         }
+        .dn-elig { background: transparent; color: var(--green); border: 1px solid rgba(30,127,69,.25); }
         /* Additive variant, same tokens as the rest of the design system (CLAUDE.md:
            amber = low/pending) — used only while a real donor is inside the 90-day
            window, which the static mockup never had to represent. */
-        .dn-elig--ineligible { background: var(--amber); }
+        .dn-elig--ineligible { background: var(--amber); color: #FFF; border-color: transparent; }
         .dn-elig svg { width: clamp(20px, 3vh, 27px); height: clamp(20px, 3vh, 27px); flex: 0 0 auto; }
         .dn-elig-main { font-size: clamp(12px, 1.85vh, 16px); font-weight: 700; }
         .dn-elig-sub { font-size: clamp(12px, 1.35vh, 12px); opacity: .9; margin-top: 1px; }
@@ -545,9 +574,15 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         .dn-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; }
         .dn-panel-link { font-size: 13px; font-weight: 600; color: var(--red); cursor: pointer; }
 
-        .dn-history-panel { flex: 1 1 0; min-height: 0; width: 100%; max-width: 1100px; overflow: auto; }
-        .dn-history-table-wrap { overflow-x: auto; }
-        .dn-history-table { width: 100%; min-width: 560px; border-collapse: collapse; text-align: left; }
+        .dn-history-panel { flex: 1 1 0; min-height: 0; min-width: 0; width: 100%; overflow-x: hidden; overflow-y: auto; }
+        .dn-history-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "filters" "records"; align-items: start; gap: 14px; min-width: 0; width: 100%; }
+        .dn-history-records { grid-area: records; min-width: 0; width: 100%; }
+        .dn-history-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+        .dn-history-table { width: 100%; min-width: 520px; table-layout: fixed; border-collapse: collapse; text-align: left; }
+        .dn-history-table th:nth-child(1), .dn-history-table td:nth-child(1) { width: 27%; }
+        .dn-history-table th:nth-child(2), .dn-history-table td:nth-child(2) { width: 18%; }
+        .dn-history-table th:nth-child(3), .dn-history-table td:nth-child(3) { width: 20%; }
+        .dn-history-table th:nth-child(4), .dn-history-table td:nth-child(4) { width: 35%; }
         .dn-history-table th {
           color: var(--ink-muted); font-size: 12px; font-weight: 700; padding: 10px;
           border-bottom: 1px solid var(--line); white-space: nowrap;
@@ -587,6 +622,29 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         .dn-appeal-feedback { flex-basis: 100%; font-size: 12px; line-height: 1.4; }
         .dn-appeal-feedback.is-error { color: var(--red); }
         .dn-appeal-feedback.is-success { color: var(--green); }
+        .dn-appeal-reason { width: 100%; min-height: 68px; resize: vertical; font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 7px; padding: 9px; }
+        .dn-appeal-reason:focus-visible, .dn-filter:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+        .dn-appeal-action--decline { background: #FFF; color: var(--red); border: 1px solid rgba(200,16,46,.45); }
+        .dn-appeal-action--decline:hover { background: #FBE9EC; }
+        .dn-history-filters { grid-area: filters; display: flex; flex-direction: row; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; padding: 4px 0 0; }
+        .dn-history-filters .dn-filter { flex: 0 1 145px; }
+        .dn-history-filters .dn-filter-clear { flex: 0 0 auto; }
+        .dn-filter { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #3D3D3D; }
+        .dn-filter-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+        .dn-filter select { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: #FFF; font: inherit; color: var(--ink); }
+        .dn-filter-clear { min-height: 38px; white-space: nowrap; padding: 8px 12px; border: 1px solid var(--line); border-radius: 7px; color: var(--navy); background: #FFF; font: inherit; font-weight: 700; cursor: pointer; }
+        .dn-preview-note { margin: 0 0 10px; border-left: 3px solid var(--amber); border-radius: 5px; background: #FBF1E3; color: #80510B; padding: 8px 10px; font-size: 11px; line-height: 1.4; }
+        .dn-chart { margin: 0 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #FBFBFC; }
+        .dn-chart-title { font-size: 14px; font-weight: 800; margin-bottom: 8px; }
+        .dn-chart-bars { min-height: 100px; display: flex; align-items: end; gap: 12px; overflow-x: auto; padding: 8px 2px 0; }
+        .dn-chart-bar { min-width: 40px; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 5px; height: 88px; }
+        .dn-chart-bar i { display: block; width: min(30px, 80%); min-height: 3px; border-radius: 5px 5px 0 0; background: var(--green); }
+        .dn-chart-bar b { font-size: 11px; color: var(--navy); }
+        .dn-chart-bar span { font-size: 10px; color: var(--ink-muted); white-space: nowrap; }
+        .dn-cert-badges { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; max-width: 860px; }
+        .dn-cert-badge { flex: 1 1 180px; padding: 13px; border: 1px solid var(--line); border-radius: 9px; background: #FFF; }
+        .dn-cert-badge strong { display: block; color: var(--navy); font-size: 14px; }
+        .dn-cert-badge span { display: block; color: var(--ink-muted); font-size: 12px; margin-top: 4px; }
 
         .dn-list { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: clamp(4px, .8vh, 9px); }
         .dn-item {
@@ -685,6 +743,14 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         }
         .dn-empty { font-size: clamp(12px, 1.5vh, 13px); color: var(--ink-muted); padding: clamp(8px, 1.4vh, 14px) 2px; }
 
+        @media (max-width: 760px) {
+          .dn-main { overflow-x: hidden; overflow-y: auto; }
+          .dn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .dn-panels { grid-template-columns: minmax(0, 1fr); flex: 0 0 auto; }
+          .dn-history-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "filters" "records"; gap: 14px; }
+          .dn-history-filters { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; padding-top: 0; }
+          .dn-filter-clear { min-height: 36px; }
+        }
         @media (max-width: 640px) {
           .dn-history-panel { flex: 0 0 auto; overflow: visible; }
           .dn-history-table-wrap { display: none; }
@@ -834,10 +900,11 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
             ) : (
               <div className="dn-appeal-list">
                 {orderedDonationAppeals.map((appeal) => {
-                  const accepted = appeal.accepted;
+                  const accepted = appeal.accepted || appeal.response === "ACCEPTED";
+                  const declined = appeal.response === "DECLINED";
                   const feedback = appealFeedback[appeal.id];
-                  const canRespond = isEligible && !accepted;
-                  const feedbackIsSuccess = Boolean(accepted && feedback?.includes("successfully"));
+                  const canRespond = !accepted && !declined;
+                  const feedbackIsSuccess = Boolean((accepted || declined) && feedback?.includes("successfully"));
 
                   return (
                     <article className="dn-appeal-card" key={appeal.id}>
@@ -853,19 +920,38 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                         <div className="dn-appeal-group">Blood group needed: {appeal.bloodType || "Not specified"}</div>
                         <p className="dn-appeal-message">{appeal.message}</p>
                         <div className="dn-appeal-actions">
-                          {accepted ? (
-                            <span className="dn-pill dn-p-planned" aria-label="Appeal accepted">Accepted</span>
+                          {accepted || declined ? (
+                            <>
+                            <span className={`dn-pill ${accepted ? "dn-p-planned" : "dn-appeal-pending"}`} aria-label={`Appeal ${accepted ? "accepted" : "declined"}`}>{accepted ? "Accepted" : "Declined"}</span>
+                            {appeal.responseReason && <p className="dn-appeal-message"><strong>Your reason:</strong> {appeal.responseReason}</p>}
+                            </>
                           ) : (
                             <span className="dn-pill dn-appeal-pending">Awaiting your response</span>
                           )}
                           {canRespond && (
-                            <button type="button" className="dn-appeal-action" disabled={acceptingAppealId !== null}
-                              aria-label={`I can donate in response to ${appeal.bloodBankName || "this blood bank"}'s appeal`}
-                              onClick={() => respondToAppeal(appeal)}>
-                              {acceptingAppealId === appeal.id ? "Sending…" : "I can donate"}
-                            </button>
+                            <>
+                              {!appealChoices[appeal.id] ? (
+                                <>
+                                  <button type="button" className="dn-appeal-action" disabled={acceptingAppealId !== null || !isEligible}
+                                    onClick={() => setAppealChoices((current) => ({ ...current, [appeal.id]: "ACCEPTED" }))}>Accept</button>
+                                  <button type="button" className="dn-appeal-action dn-appeal-action--decline" disabled={acceptingAppealId !== null}
+                                    onClick={() => setAppealChoices((current) => ({ ...current, [appeal.id]: "DECLINED" }))}>Decline</button>
+                                </>
+                              ) : (
+                                <>
+                                  <label className="dn-appeal-note" htmlFor={`appeal-reason-${appeal.id}`}>Reason for {appealChoices[appeal.id] === "ACCEPTED" ? "accepting" : "declining"} (5–500 characters)</label>
+                                  <textarea id={`appeal-reason-${appeal.id}`} className="dn-appeal-reason" minLength={5} maxLength={500}
+                                    value={appealReasons[appeal.id] || ""} onChange={(event) => setAppealReasons((current) => ({ ...current, [appeal.id]: event.target.value }))}
+                                    placeholder="Enter your reason" autoFocus />
+                                  <button type="button" className="dn-appeal-action" disabled={acceptingAppealId !== null || (appealChoices[appeal.id] === "ACCEPTED" && !isEligible)}
+                                    onClick={() => respondToAppeal(appeal, appealChoices[appeal.id])}>{acceptingAppealId === appeal.id ? "Sending…" : "Submit response"}</button>
+                                  <button type="button" className="dn-appeal-action dn-appeal-action--decline" disabled={acceptingAppealId !== null}
+                                    onClick={() => setAppealChoices((current) => ({ ...current, [appeal.id]: null }))}>Cancel</button>
+                                </>
+                              )}
+                            </>
                           )}
-                          {!accepted && !isEligible && (
+                          {!accepted && !declined && !isEligible && (
                             <span className="dn-appeal-note">
                               {profile ? "You are not currently eligible to accept this appeal." : "Your eligibility could not be confirmed."}
                             </span>
@@ -902,6 +988,11 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
 
         {view === "certificate" && !loading && !historyError && (
           <section className="dn-cert-page" aria-label="Five-donation milestone certificate">
+            <div className="dn-cert-badges" aria-label="Donation milestones">
+              <div className="dn-cert-badge"><strong>{donationMilestone.count >= 1 ? "✓ First donation" : "First donation"}</strong><span>{donationMilestone.count >= 1 ? "Earned · 1 donation recorded" : "Record your first donation to earn this badge"}</span></div>
+              <div className="dn-cert-badge"><strong>{donationMilestone.count >= 5 ? "✓ Five donation milestone" : "Five donation milestone"}</strong><span>{donationMilestone.count >= 5 ? "Earned · certificate available" : `${donationMilestone.count} of 5 donations recorded`}</span></div>
+              <div className="dn-cert-badge"><strong>{donationMilestone.count >= 10 ? "✓ Ten donation milestone" : "Ten donation milestone"}</strong><span>{donationMilestone.count >= 10 ? "Earned · 10+ donations recorded" : `${donationMilestone.count} of 10 donations recorded`}</span></div>
+            </div>
             {donationMilestone.earned ? (
               <>
                 <div className="dn-cert-progress">
@@ -980,8 +1071,13 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
             </div>
 
             <section className="dn-panel dn-history-panel" aria-label="Donation records">
+              <div className="dn-history-layout">
+              <div className="dn-history-records">
+              {/* {usesDonationPreview && <div className="dn-preview-note" role="status">Development preview records are shown for layout review only. They are not real donations and do not affect donor totals or certificates.</div>} */}
               {sortedHistory.length === 0 ? (
                 <div className="dn-history-empty" role="status">No donations on record yet.</div>
+              ) : filteredHistory.length === 0 ? (
+                <div className="dn-history-empty" role="status">No donations match these filters. Clear filters or choose another month or year.</div>
               ) : (
                 <>
                   <div className="dn-history-table-wrap">
@@ -995,7 +1091,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {sortedHistory.map((donation, index) => (
+                        {filteredHistory.map((donation, index) => (
                           <tr key={`${donation.donationDate}-${donation.bloodBankName}-${index}`}>
                             <td><time dateTime={donation.donationDate}>{formatFullDate(donation.donationDate)}</time></td>
                             <td>{donation.bloodType}</td>
@@ -1007,7 +1103,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                     </table>
                   </div>
                   <div className="dn-history-mobile-list">
-                    {sortedHistory.map((donation, index) => (
+                    {filteredHistory.map((donation, index) => (
                       <article className="dn-history-mobile-row" key={`${donation.donationDate}-${donation.bloodBankName}-${index}`}>
                         <time className="dn-history-mobile-date" dateTime={donation.donationDate}>
                           {formatFullDate(donation.donationDate)}
@@ -1022,6 +1118,13 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                   </div>
                 </>
               )}
+              </div>
+              <div className="dn-history-filters" aria-label="Filter donation history">
+                <label className="dn-filter"><span className="dn-filter-label">Month</span><select aria-label="Filter by month" value={historyMonth} onChange={(event) => setHistoryMonth(event.target.value)}><option value="">All months</option>{MONTH_NAMES.map((month, index) => <option value={String(index + 1).padStart(2, "0")} key={month}>{month}</option>)}</select></label>
+                <label className="dn-filter"><span className="dn-filter-label">Year</span><select aria-label="Filter by year" value={historyYear} onChange={(event) => setHistoryYear(event.target.value)}><option value="">All years</option>{historyYears.map((year) => <option value={year} key={year}>{year}</option>)}</select></label>
+                <button type="button" className="dn-filter-clear" onClick={() => { setHistoryMonth(""); setHistoryYear(""); }} disabled={!historyMonth && !historyYear}>Clear filters</button>
+              </div>
+              </div>
             </section>
           </>
         )}
@@ -1089,8 +1192,8 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
               </div>
               {/* Eligible donors only, and only one open visit at a time (Business Rule 29); the server checks both. */}
               {isEligible && !booking && (
-                <button type="button" className="dn-elig-btn" onClick={() => setBookingFormOpen(true)}>
-                  Book a Donation
+                  <button type="button" className="dn-elig-btn" onClick={() => setBookingFormOpen(true)}>
+                  Donate
                 </button>
               )}
             </div>
@@ -1131,6 +1234,15 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                   <div className="dn-panel-head">
                     <div className="dn-panel-title">Donation History</div>
                     <div className="dn-panel-link">View All</div>
+                  </div>
+                  <div className="dn-chart" aria-label="Donation trend by month">
+                    <div className="dn-chart-title">Donation history by month</div>
+                    {usesDonationPreview && <div className="dn-preview-note" role="status">Development preview data · not saved or included in donor totals.</div>}
+                    {donationTrends.length ? (
+                      <div className="dn-chart-bars" role="img" aria-label={donationTrends.map(([month, count]) => `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}: ${count} donation${count === 1 ? "" : "s"}`).join(", ")}>
+                        {donationTrends.map(([month, count]) => <div className="dn-chart-bar" key={month} title={`${count} donation${count === 1 ? "" : "s"}`}><b>{count}</b><i style={{ height: `${Math.max(5, count / Math.max(...donationTrends.map(([, value]) => value)) * 52)}px` }} /><span>{MONTH_NAMES[Number(month.slice(5, 7)) - 1].slice(0, 3)} ’{month.slice(2, 4)}</span></div>)}
+                      </div>
+                    ) : <div className="dn-empty">Your donation chart will appear after your first recorded donation.</div>}
                   </div>
                   <div className="dn-list">
                     {visibleHistory.length === 0 && (
@@ -1178,13 +1290,26 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                         </div>
                         {/* Appeals no longer reach donors in recovery (Business Rule 2); this hides Respond
                             if the donor has donated since an appeal arrived. Accepted appeals show a pill (Rule 25). */}
-                        {appeal.accepted ? (
-                          <span className="dn-pill dn-p-planned" aria-label="Appeal accepted">Accepted</span>
-                        ) : isEligible && (
-                          <button type="button" className="dn-help" disabled={acceptingAppealId !== null}
-                            onClick={() => respondToAppeal(appeal)}>
-                            {acceptingAppealId === appeal.id ? "Sending…" : "I can donate"}
-                          </button>
+                        {appeal.accepted || appeal.response ? (
+                          <div className="dn-item-sub"><strong>{appeal.response || "ACCEPTED"}</strong>{appeal.responseReason ? ` · ${appeal.responseReason}` : ""}</div>
+                        ) : (
+                          <div className="dn-appeal-actions" style={{ flex: "1 1 100%" }}>
+                            {!isEligible && <span className="dn-appeal-note">You are not currently eligible to accept this appeal. You can still decline it.</span>}
+                            {!appealChoices[appeal.id] ? (
+                              <>
+                                <button type="button" className="dn-appeal-action" disabled={acceptingAppealId !== null || !isEligible} onClick={() => setAppealChoices((current) => ({ ...current, [appeal.id]: "ACCEPTED" }))}>Accept</button>
+                                <button type="button" className="dn-appeal-action dn-appeal-action--decline" disabled={acceptingAppealId !== null} onClick={() => setAppealChoices((current) => ({ ...current, [appeal.id]: "DECLINED" }))}>Decline</button>
+                              </>
+                            ) : (
+                              <>
+                                <label className="dn-appeal-note" htmlFor={`dash-appeal-reason-${appeal.id}`}>Reason for {appealChoices[appeal.id] === "ACCEPTED" ? "accepting" : "declining"} (5–500 characters)</label>
+                                <textarea id={`dash-appeal-reason-${appeal.id}`} className="dn-appeal-reason" minLength={5} maxLength={500}
+                                  value={appealReasons[appeal.id] || ""} onChange={(event) => setAppealReasons((current) => ({ ...current, [appeal.id]: event.target.value }))} autoFocus />
+                                <button type="button" className="dn-appeal-action" disabled={acceptingAppealId !== null || (appealChoices[appeal.id] === "ACCEPTED" && !isEligible)} onClick={() => respondToAppeal(appeal, appealChoices[appeal.id])}>{acceptingAppealId === appeal.id ? "Sending…" : "Submit response"}</button>
+                                <button type="button" className="dn-appeal-action dn-appeal-action--decline" disabled={acceptingAppealId !== null} onClick={() => setAppealChoices((current) => ({ ...current, [appeal.id]: null }))}>Cancel</button>
+                              </>
+                            )}
+                          </div>
                         )}
                         {appealFeedback[appeal.id] && (
                           <div role="status" className="dn-item-sub" style={{ color: appeal.accepted ? "var(--green)" : "var(--red)" }}>
@@ -1274,7 +1399,7 @@ function BookingDialog({ onClose, onBooked, onRefused }) {
   return (
     <div className="dn-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <form className="dn-modal" onSubmit={handleContinue} noValidate>
-        <div className="dn-modal-title">Book a Donation</div>
+        <div className="dn-modal-title">Donate</div>
         <div className="dn-modal-sub">Choose a blood bank, a day within the next 30 days, and morning or afternoon.</div>
 
         {error && <div className="dn-modal-alert" role="alert">{error}</div>}
@@ -1315,7 +1440,7 @@ function BookingDialog({ onClose, onBooked, onRefused }) {
             <div className="dn-modal-actions">
               <button type="button" className="dn-modal-secondary" onClick={() => setConfirming(false)}>Go back</button>
               <button type="button" className="dn-modal-primary" disabled={saving} onClick={handleConfirm}>
-                {saving ? "Booking…" : "Confirm booking"}
+                {saving ? "Booking…" : "Donate"}
               </button>
             </div>
           </div>

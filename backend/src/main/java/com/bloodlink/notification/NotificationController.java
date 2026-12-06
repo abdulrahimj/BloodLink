@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.RequestBody;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.bloodlink.notification.dto.NotificationResponse;
 import com.bloodlink.notification.dto.UnreadCountResponse;
+import com.bloodlink.notification.dto.AppealResponsePayload;
 import com.bloodlink.security.AuthenticatedUser;
 
 /**
@@ -84,5 +87,15 @@ public class NotificationController {
         @AuthenticationPrincipal AuthenticatedUser principal
     ) {
         return notificationService.acceptAppeal(notificationId, principal.getId());
+    }
+
+    /** Records either donor decision and its required reason. */
+    @PostMapping("/{notificationId}/respond")
+    public NotificationResponse respondToAppeal(
+        @PathVariable UUID notificationId,
+        @Valid @RequestBody AppealResponsePayload payload,
+        @AuthenticationPrincipal AuthenticatedUser principal
+    ) {
+        return notificationService.respondToAppeal(notificationId, principal.getId(), payload);
     }
 }

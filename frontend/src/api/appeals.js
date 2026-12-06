@@ -28,3 +28,11 @@ export function acceptDonationAppeal(notificationId) {
     method: 'POST',
   });
 }
+
+/** POST /api/notifications/{id}/respond — donor decision and required reason. */
+export function respondToDonationAppeal(notificationId, { decision, reason }) {
+  return apiRequest(`/api/notifications/${encodeURIComponent(notificationId)}/respond`, {
+    method: 'POST',
+    body: { decision, reason },
+  });
+}
