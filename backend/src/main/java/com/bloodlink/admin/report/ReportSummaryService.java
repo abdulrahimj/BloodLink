@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bloodlink.admin.dto.DashboardStockResponse;
 import com.bloodlink.admin.report.dto.ReportDtos.CountRow;
 import com.bloodlink.admin.report.dto.ReportDtos.DonationReport;
 import com.bloodlink.admin.report.dto.ReportDtos.DonorReport;
@@ -82,13 +83,7 @@ public class ReportSummaryService {
 
     @Transactional(readOnly = true)
     public StockReport stock(LocalDate today) {
-        Map<BloodType, Long> unitsByGroup = byBloodType(batchRepository.sumUsableUnitsByBloodType(today));
-        List<StockGroupRow> groups = Arrays.stream(BloodType.values())
-            .map(type -> {
-                long units = unitsByGroup.getOrDefault(type, 0L);
-                return new StockGroupRow(type.getLabel(), units, StockStatus.fromUnits((int) units));
-            })
-            .toList();
+        List<StockGroupRow> groups = stockGroups(today);
         long totalUnits = groups.stream().mapToLong(StockGroupRow::units).sum();
 
         // Usable units per (bank, group), summed in the database; at most 8 per bank.
@@ -126,6 +121,40 @@ public class ReportSummaryService {
             groups,
             banks
         );
+    }
+
+    /** Shares the Reports stock query and zero-fill so dashboard totals cannot diverge. */
+    @Transactional(readOnly = true)
+    public DashboardStockResponse dashboardStock(LocalDate today) {
+        List<StockGroupRow> groups = stockGroups(today);
+        List<DashboardStockResponse.Group> dashboardGroups = groups.stream()
+            .map(group -> new DashboardStockResponse.Group(
+                group.bloodType(), group.units(), dashboardStatus(group.status())))
+            .toList();
+        return new DashboardStockResponse(
+            groups.stream().mapToLong(StockGroupRow::units).sum(),
+            (int) groups.stream().filter(group -> group.status() == StockStatus.CRITICAL).count(),
+            (int) groups.stream().filter(group -> group.status() == StockStatus.LOW).count(),
+            (int) groups.stream().filter(group -> group.status() == StockStatus.SUFFICIENT).count(),
+            StockStatus.CRITICAL_BELOW,
+            StockStatus.LOW_BELOW,
+            dashboardGroups
+        );
+    }
+
+    /** Queries usable batches once and supplies all eight groups with shared status rules. */
+    private List<StockGroupRow> stockGroups(LocalDate today) {
+        Map<BloodType, Long> unitsByGroup = byBloodType(batchRepository.sumUsableUnitsByBloodType(today));
+        return Arrays.stream(BloodType.values())
+            .map(type -> {
+                long units = unitsByGroup.getOrDefault(type, 0L);
+                return new StockGroupRow(type.getLabel(), units, StockStatus.fromUnits((int) units));
+            })
+            .toList();
+    }
+
+    private static String dashboardStatus(StockStatus status) {
+        return status == StockStatus.SUFFICIENT ? "HEALTHY" : status.name();
     }
 
     /**

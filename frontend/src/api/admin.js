@@ -101,6 +101,11 @@ export function getRequestOutcomes() {
   return apiRequest('/api/admin/reports/requests');
 }
 
+/** GET /api/admin/dashboard/stock — usable units and status per blood group across all banks. */
+export function getAdminDashboardStock() {
+  return apiRequest('/api/admin/dashboard/stock');
+}
+
 /* ---------- the Reports page (Business Rule 23): four sections, each with a CSV twin at /export ----------
    range is { from, to } (yyyy-MM-dd) for Requests and Donations only; bad ranges are a 400. */
 

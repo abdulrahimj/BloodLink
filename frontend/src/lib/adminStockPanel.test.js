@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { getAdminStockPanelView, refreshesAdminStock } from './adminStockPanel.js';
+
+const sampleStock = {
+  totalUsableUnits: 244,
+  criticalGroups: 2,
+  lowGroups: 3,
+  healthyGroups: 3,
+  criticalBelow: 15,
+  lowBelow: 40,
+  groups: [
+    { bloodType: 'A+', units: 10, status: 'CRITICAL' },
+    { bloodType: 'A-', units: 24, status: 'LOW' },
+    { bloodType: 'B+', units: 58, status: 'HEALTHY' },
+    { bloodType: 'B-', units: 12, status: 'CRITICAL' },
+    { bloodType: 'O+', units: 19, status: 'LOW' },
+    { bloodType: 'O-', units: 42, status: 'HEALTHY' },
+    { bloodType: 'AB+', units: 37, status: 'LOW' },
+    { bloodType: 'AB-', units: 42, status: 'HEALTHY' },
+  ],
+};
+
+test('stock panel model includes all groups with status colours and accessible status labels', () => {
+  const view = getAdminStockPanelView({ stock: sampleStock });
+
+  assert.equal(view.state, 'chart');
+  assert.equal(view.groups.length, 8);
+  assert.deepEqual(view.groups.map((group) => group.label), ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']);
+  assert.deepEqual(view.groups.slice(0, 3).map((group) => [group.statusLabel, group.color, group.axisStatus]), [
+    ['Critical', '#C8102E', 'Critical'],
+    ['Low', '#D98A1F', 'Low'],
+    ['Healthy', '#1E7F45', null],
+  ]);
+  assert.equal(view.groups[0].accessibleLabel, 'A+, 10 units, Critical');
+  assert.deepEqual([view.criticalGroups, view.lowGroups, view.healthyGroups], [2, 3, 3]);
+  assert.deepEqual([view.criticalBelow, view.lowBelow], [15, 40]);
+});
+
+test('stock panel model shows the empty state when all usable stock is zero', () => {
+  const view = getAdminStockPanelView({
+    stock: {
+      ...sampleStock,
+      totalUsableUnits: 0,
+      criticalGroups: 8,
+      lowGroups: 0,
+      healthyGroups: 0,
+      groups: sampleStock.groups.map((group) => ({ ...group, units: 0, status: 'CRITICAL' })),
+    },
+  });
+
+  assert.equal(view.state, 'empty');
+  assert.equal(view.message, 'No usable stock recorded yet');
+});
+
+test('stock panel model exposes a concise error and Retry action', () => {
+  const view = getAdminStockPanelView({ error: 'network failure' });
+
+  assert.equal(view.state, 'error');
+  assert.equal(view.message, 'Could not load current blood stock.');
+  assert.equal(view.retryLabel, 'Retry');
+});
+
+test('stock panel model exposes a loading state before the first response', () => {
+  assert.deepEqual(getAdminStockPanelView({ loading: true }), { state: 'loading' });
+});
+
+test('stock and expiry notices refresh the admin stock panel', () => {
+  assert.equal(refreshesAdminStock('LOW_STOCK_ALERT'), true);
+  assert.equal(refreshesAdminStock('BATCH_EXPIRED'), true);
+  assert.equal(refreshesAdminStock('BATCH_EXPIRY_REMINDER'), true);
+  assert.equal(refreshesAdminStock('PASSWORD_RESET_REQUESTED'), false);
+});

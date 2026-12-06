@@ -8,7 +8,7 @@ so once one is familiar the rest read the same way.
 
 | Package | Responsible for |
 |---|---|
-| `admin` | The Administrator's own screens: listing every user account, activating/suspending one, and the two citywide reports (donation trends, request outcomes). |
+| `admin` | The Administrator's own screens: listing every user account, activating/suspending one, dashboard oversight of usable stock by blood group, and citywide reports (stock, donation trends, request outcomes and donors). |
 | `appeal` | A blood bank asking donors of one blood group to come in and donate — the "Send Appeal" feature. |
 | `auth` | Signing up (donors only) and signing in — issuing the login token every other request depends on. |
 | `bloodbank` | Blood bank reference data (name, location) and the shared rule for "which blood bank is this staff member acting on behalf of." |
