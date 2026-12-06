@@ -151,6 +151,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/notifications/unread-appeal-count").hasRole(Role.DONOR.name())
                 .requestMatchers(HttpMethod.POST, "/api/notifications/*/accept")
                     .hasRole(Role.DONOR.name())
+                .requestMatchers(HttpMethod.POST, "/api/notifications/*/respond")
+                    .hasRole(Role.DONOR.name())
                 .requestMatchers("/api/notifications/**").authenticated()
 
                 // --- The caller's own account (Business Rule 16) --- any valid token; the id comes from the token.

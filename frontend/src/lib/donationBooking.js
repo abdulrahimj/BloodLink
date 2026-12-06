@@ -58,7 +58,7 @@ export function describeBookingWhen({ bookingDate, timeOfDay }) {
 
 /** The booking form's confirmation question. */
 export function describeBookingQuestion(bankName, bookingDate, timeOfDay) {
-  return `Book a donation at ${bankName} on ${formatBookingDate(bookingDate)}, ${timeOfDayLabel(timeOfDay).toLowerCase()}?`;
+  return `Donate at ${bankName} on ${formatBookingDate(bookingDate)}, ${timeOfDayLabel(timeOfDay).toLowerCase()}?`;
 }
 
 /** The cancel step's question on the booking card. */
