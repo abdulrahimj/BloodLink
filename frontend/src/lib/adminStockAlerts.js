@@ -58,3 +58,10 @@ export function getVisibleCriticalGroups(groupNames, maxVisible = 3) {
     remaining: Math.max(0, groups.length - maxVisible),
   };
 }
+
+/** The summary-card colour (summaryCards.css) for an alert card: green when there is nothing to report, otherwise its own. */
+const SUMMARY_COLOURS = { critical: 'red', expiring: 'amber', expired: 'wine' };
+
+export function getAlertCardSummaryColour(card) {
+  return card?.state === 'clear' ? 'green' : (SUMMARY_COLOURS[card?.tone] ?? 'navy');
+}

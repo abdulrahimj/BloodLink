@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { getAdminStockAlertCards, getVisibleCriticalGroups } from './adminStockAlerts.js';
+import { getAdminStockAlertCards, getAlertCardSummaryColour, getVisibleCriticalGroups } from './adminStockAlerts.js';
 import { getAdminStockPanelView } from './adminStockPanel.js';
 
 const sampleAlerts = {
@@ -70,4 +70,21 @@ test('stock alert cards expose a loading skeleton state', () => {
 
   assert.equal(view.state, 'loading');
   assert.deepEqual(view.cards.map((card) => card.state), ['loading', 'loading', 'loading']);
+});
+
+test('alert cards take their summary colour from their kind, and green when all clear', () => {
+  const active = getAdminStockAlertCards({ alerts: sampleAlerts }).cards;
+  assert.deepEqual(active.map(getAlertCardSummaryColour), ['red', 'amber', 'wine']);
+
+  const clear = getAdminStockAlertCards({
+    alerts: {
+      expiringSoon: { units: 0, batches: 0, bloodBanks: 0, windowDays: 28 },
+      expired: { units: 0, batches: 0, bloodBanks: 0 },
+      criticalGroups: { count: 0, bloodGroups: [], totalUnits: 0, criticalBelow: 15 },
+    },
+  }).cards;
+  assert.deepEqual(clear.map(getAlertCardSummaryColour), ['green', 'green', 'green']);
+
+  // Loading and error keep the card's own colour.
+  assert.deepEqual(getAdminStockAlertCards({ loading: true }).cards.map(getAlertCardSummaryColour), ['red', 'amber', 'wine']);
 });

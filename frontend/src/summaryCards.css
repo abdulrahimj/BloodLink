@@ -27,6 +27,8 @@
 .bl-summary.bl-summary--red   { --summary-dark: #A50E26; --summary-light: #D42540; --summary-glow: rgba(200, 16, 46, .36); }
 .bl-summary.bl-summary--green { --summary-dark: #17643A; --summary-light: #24904F; --summary-glow: rgba(30, 127, 69, .36); }
 .bl-summary.bl-summary--amber { --summary-dark: #8A4F07; --summary-light: #BD7714; --summary-glow: rgba(217, 138, 31, .4); }
+/* Wine: the Expired Units alert card's colour (#6B3442 on the dashboard). */
+.bl-summary.bl-summary--wine  { --summary-dark: #552735; --summary-light: #8A4459; --summary-glow: rgba(107, 52, 66, .38); }
 
 /* Figure, label and note: white, the note slightly softer. */
 .bl-summary.bl-summary [class$="-stat-figure"],
@@ -42,4 +44,51 @@
 .bl-summary.bl-summary [class*="-stat-icon"] {
   background: rgba(255, 255, 255, .18);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35);
+}
+
+/*
+ * The Admin Dashboard's three stock alert cards (Critical Groups, Expiring Soon, Expired Units) use the same look:
+ * red, amber and wine, or green when there is nothing to report (lib/adminStockAlerts.js getAlertCardSummaryColour).
+ */
+.bl-summary.bl-summary .ad-stock-alert-top h2,
+.bl-summary.bl-summary .ad-stock-alert-value,
+.bl-summary.bl-summary .ad-stock-alert-note,
+.bl-summary.bl-summary .ad-stock-alert-chevron,
+.bl-summary.bl-summary .ad-stock-alert-error {
+  color: #FFF;
+}
+
+.bl-summary.bl-summary .ad-stock-alert-subtitle {
+  color: rgba(255, 255, 255, .88);
+}
+
+.bl-summary.bl-summary .ad-stock-alert-icon {
+  background: rgba(255, 255, 255, .18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35);
+}
+
+/* The critical blood group chips stay white with red text, so they read as badges on the red card. */
+.bl-summary.bl-summary .ad-stock-alert-groups span {
+  border-color: rgba(255, 255, 255, .6);
+  background: #FFF;
+}
+
+/* Loading placeholders and the Retry button, recoloured for a coloured card. */
+.bl-summary.bl-summary .ad-stock-skeleton {
+  background: linear-gradient(90deg, rgba(255, 255, 255, .22) 25%, rgba(255, 255, 255, .4) 50%, rgba(255, 255, 255, .22) 75%);
+  background-size: 200% 100%;
+}
+
+.bl-summary.bl-summary .ad-stock-retry {
+  background: #FFF;
+  color: var(--summary-dark);
+}
+
+/* Hover keeps the coloured glow; keyboard focus shows a white ring, which a navy one would not on these colours. */
+.bl-summary.bl-summary.ad-stock-alert-card--clickable:hover {
+  box-shadow: 0 14px 26px -12px var(--summary-glow), 0 3px 8px rgba(17, 24, 39, .1);
+}
+
+.bl-summary.bl-summary .ad-stock-alert-link:focus-visible {
+  outline-color: #FFF;
 }

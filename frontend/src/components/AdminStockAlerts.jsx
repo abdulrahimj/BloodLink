@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { getAdminDashboardStockAlerts } from '../api/admin.js';
-import { getAdminStockAlertCards, getVisibleCriticalGroups } from '../lib/adminStockAlerts.js';
+import { getAdminStockAlertCards, getAlertCardSummaryColour, getVisibleCriticalGroups } from '../lib/adminStockAlerts.js';
 import { createRefresher } from '../lib/requestRefresh.js';
 
 export default function AdminStockAlerts({ refreshRef, onViewReports }) {
@@ -68,7 +68,7 @@ export function AdminStockAlertsView({ alerts, loading = false, error = null, on
 
         return (
           <article
-            className={`ad-stock-alert-card ad-stock-alert-card--${card.tone} ${card.state === 'clear' ? 'is-clear' : ''} ${canViewReports ? 'ad-stock-alert-card--clickable' : ''}`}
+            className={`ad-stock-alert-card ad-stock-alert-card--${card.tone} bl-summary bl-summary--${getAlertCardSummaryColour(card)} ${card.state === 'clear' ? 'is-clear' : ''} ${canViewReports ? 'ad-stock-alert-card--clickable' : ''}`}
             key={card.key}
             title={card.tooltip ?? undefined}
             aria-labelledby={`ad-stock-alert-${card.key}`}
