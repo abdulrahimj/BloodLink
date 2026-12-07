@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { getBloodBanks } from "../api/bloodBanks.js";
 import { getInventory } from "../api/inventory.js";
 import { getHospitalRequestSummary, getRequests, submitBloodRequest } from "../api/requests.js";
@@ -93,18 +92,10 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
   const [view, setView] = useState("dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // Switches page at once: no fade. The cross-fade this used to run (a View Transition) showed both pages
+  // half-transparent and washed the navy sidebar out to pale blue-grey on every click, which read as a blink.
   function navigateToView(nextView) {
     if (nextView === view) return;
-
-    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
-    if (typeof document.startViewTransition === "function" && !prefersReducedMotion) {
-      const transition = document.startViewTransition(() => {
-        flushSync(() => setView(nextView));
-      });
-      transition.finished.catch(() => {});
-      return;
-    }
-
     setView(nextView);
   }
 

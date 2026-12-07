@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import { flushSync } from "react-dom";
 import BloodBankDashboard from "./BloodBankDashboard.jsx";
 import BloodBankInventory from "./BloodBankInventory.jsx";
 import BloodBankDonors from "./BloodBankDonors.jsx";
@@ -30,18 +29,10 @@ export default function BloodBankPortal({ user, onSignOut, onUserUpdated }) {
     return () => { cancelled = true; };
   }, [bank]);
 
+  // Switches page at once: no fade. The cross-fade this used to run (a View Transition) showed both pages
+  // half-transparent and washed the navy sidebar out to pale blue-grey on every click, which read as a blink.
   function navigateToView(nextView) {
     if (nextView === view) return;
-
-    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
-    if (typeof document.startViewTransition === "function" && !prefersReducedMotion) {
-      const transition = document.startViewTransition(() => {
-        flushSync(() => setView(nextView));
-      });
-      transition.finished.catch(() => {});
-      return;
-    }
-
     setView(nextView);
   }
 

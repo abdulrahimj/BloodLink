@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import {
   getAdminUsers, getUserCounts, createStaffAccount, updateUserStatus, editAccountDetails, resetUserPassword, getAuditLog,
   getDonationTrends, getTotalDonationCount, getDonorRegistrationTrends, getRequestOutcomes, getDonorReport, createBloodBank, createHospital,
@@ -139,18 +138,10 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
   const [view, setView] = useState(VIEW.DASHBOARD);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // Switches page at once: no fade. The cross-fade this used to run (a View Transition) showed both pages
+  // half-transparent and washed the navy sidebar out to pale blue-grey on every click, which read as a blink.
   function navigateToView(nextView) {
     if (nextView === view) return;
-
-    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
-    if (typeof document.startViewTransition === "function" && !prefersReducedMotion) {
-      const transition = document.startViewTransition(() => {
-        flushSync(() => setView(nextView));
-      });
-      transition.finished.catch(() => {});
-      return;
-    }
-
     setView(nextView);
   }
 
