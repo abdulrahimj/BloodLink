@@ -2673,7 +2673,7 @@ function outcomeSlices(outcomes) {
 
 function Stat({ tone, icon, figure, label, note }) {
   return (
-    <div className={`ad-stat ad-stat--${tone}`}>
+    <div className={`ad-stat ad-stat--${tone} bl-summary bl-summary--${tone}`}>
       <div>
         <div className="ad-stat-figure">{figure}</div>
         <div className="ad-stat-label">{label}</div>

@@ -1,0 +1,45 @@
+/*
+ * Summary cards: the row of figures at the top of each portal's pages (Admin, Blood Bank dashboard and
+ * inventory, Hospital, Donor). Each card is a gradient in its own palette colour (navy, red, green or
+ * amber, the colours the charts and badges use), with white text, a soft glow of the same colour and a
+ * faint ring texture. A page opts a card in with `bl-summary bl-summary--<tone>` beside its own class.
+ *
+ * The gradient runs from the darker shade on the left, where the text is, to the lighter one on the right,
+ * where the icon is, so white text stays readable (at least 4.5:1 across the text's half, amber included).
+ * The class is doubled because each page's own <style> block comes later in the document than this file.
+ */
+.bl-summary.bl-summary {
+  --summary-dark: #1C3A5E;
+  --summary-light: #2F5D91;
+  --summary-glow: rgba(28, 58, 94, .38);
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  color: #FFF;
+  background:
+    repeating-radial-gradient(circle at 108% 125%, rgba(255, 255, 255, .07) 0 1px, transparent 1px 13px),
+    radial-gradient(circle at 88% 10%, rgba(255, 255, 255, .2), transparent 55%),
+    linear-gradient(120deg, var(--summary-dark) 0%, var(--summary-light) 100%);
+  box-shadow: 0 10px 22px -12px var(--summary-glow), 0 2px 6px rgba(17, 24, 39, .08);
+}
+
+.bl-summary.bl-summary--navy  { --summary-dark: #1C3A5E; --summary-light: #2F5D91; --summary-glow: rgba(28, 58, 94, .38); }
+.bl-summary.bl-summary--red   { --summary-dark: #A50E26; --summary-light: #D42540; --summary-glow: rgba(200, 16, 46, .36); }
+.bl-summary.bl-summary--green { --summary-dark: #17643A; --summary-light: #24904F; --summary-glow: rgba(30, 127, 69, .36); }
+.bl-summary.bl-summary--amber { --summary-dark: #8A4F07; --summary-light: #BD7714; --summary-glow: rgba(217, 138, 31, .4); }
+
+/* Figure, label and note: white, the note slightly softer. */
+.bl-summary.bl-summary [class$="-stat-figure"],
+.bl-summary.bl-summary [class$="-stat-label"] {
+  color: #FFF;
+}
+
+.bl-summary.bl-summary [class$="-stat-note"] {
+  color: rgba(255, 255, 255, .88);
+}
+
+/* The icon's circle turns into frosted white on the coloured card; the icons themselves are already white. */
+.bl-summary.bl-summary [class*="-stat-icon"] {
+  background: rgba(255, 255, 255, .18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35);
+}

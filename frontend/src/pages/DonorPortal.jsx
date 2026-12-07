@@ -1150,7 +1150,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           <>
             {/* ---- stat cards ---- */}
             <div className="dn-stats">
-              <div className="dn-stat">
+              <div className="dn-stat bl-summary bl-summary--red">
                 <div>
                   <div className="dn-stat-figure">{bloodGroupCard.figure}</div>
                   <div className="dn-stat-label">Blood Group</div>
@@ -1458,7 +1458,7 @@ function BookingDialog({ onClose, onBooked, onRefused }) {
 /* ================= PIECES ================= */
 function Stat({ tone, icon, figure, label, note }) {
   return (
-    <div className="dn-stat">
+    <div className={`dn-stat bl-summary bl-summary--${tone}`}>
       <div>
         <div className="dn-stat-figure">{figure}</div>
         <div className="dn-stat-label">{label}</div>

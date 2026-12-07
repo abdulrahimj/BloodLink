@@ -786,7 +786,7 @@ function AppealConfirmation({ appeal, onCancel, onConfirm }) {
 
 function Stat({ tone, icon, figure, label, note }) {
   return (
-    <div className="bi-stat">
+    <div className={`bi-stat bl-summary bl-summary--${tone}`}>
       <div>
         <div className="bi-stat-figure">{figure}</div>
         <div className="bi-stat-label">{label}</div>

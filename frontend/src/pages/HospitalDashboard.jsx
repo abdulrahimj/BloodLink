@@ -884,7 +884,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
 /* ================= PIECES ================= */
 function Stat({ tone, icon, figure, label, note }) {
   return (
-    <div className="hp-stat">
+    <div className={`hp-stat bl-summary bl-summary--${tone}`}>
       <div>
         <div className="hp-stat-figure">{figure}</div>
         <div className="hp-stat-label">{label}</div>

@@ -751,7 +751,7 @@ function stateColor(status) {
 
 function Stat({ tone, icon, figure, label, note }) {
   return (
-    <div className="bb-stat">
+    <div className={`bb-stat bl-summary bl-summary--${tone}`}>
       <div>
         <div className="bb-stat-figure">{figure}</div>
         <div className="bb-stat-label">{label}</div>
