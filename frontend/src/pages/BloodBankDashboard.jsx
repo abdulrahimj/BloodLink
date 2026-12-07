@@ -252,7 +252,10 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
         .bb-i-amber { background: var(--amber); } .bb-i-navy { background: var(--navy); }
 
         /* ===== PANELS ===== */
-        .bb-panels { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 1.15fr; gap: clamp(9px, 1.1vw, 18px); }
+        /* minmax(0, …): each column keeps its share of the width. With plain 1fr a column grows to its widest
+           content, and a request's one-line detail (cut with "…" by .bb-item-sub) pushed the requests card past
+           the window's right edge at desktop widths, hiding the end of every row. */
+        .bb-panels { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(9px, 1.1vw, 18px); }
         .bb-panel {
           background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
           padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
@@ -260,7 +263,7 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
         }
         /* Left column: inventory at the height of its rows, booked visits (Business Rule 29) under it, shrinking
            only if the screen is too short; the requests card is the right column at full height. */
-        .bb-col { min-height: 0; display: flex; flex-direction: column; gap: clamp(9px, 1.1vh, 16px); }
+        .bb-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: clamp(9px, 1.1vh, 16px); }
         .bb-panel--fit { flex: 0 0 auto; }
         .bb-panel--visits { flex: 0 1 auto; min-height: 0; }
         /* Compact rows so about five visits fit even on a 768px-tall laptop; then the list scrolls. The cap is five
@@ -354,6 +357,15 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
         .bb-loading, .bb-error { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
         .bb-error-msg { color: var(--red); font-weight: 600; font-size: clamp(12px, 1.6vh, 14px); }
         .bb-empty { font-size: clamp(12px, 1.5vh, 13px); color: var(--ink-muted); padding: clamp(8px, 1.4vh, 14px) 2px; }
+        /* Request rows. The list is a size container, so every row takes the same layout from the list's own width:
+           wide, the badge, units box and buttons sit beside the text; under 720px they drop together to a line of
+           their own under it (right-aligned), rather than squeezing the text into a column one word wide. */
+        .bb-list--requests { container: bb-requests / inline-size; }
+        .bb-item-controls { flex: 0 0 auto; margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: clamp(8px, .8vw, 12px); }
+        @container bb-requests (max-width: 720px) {
+          .bb-item--request { flex-wrap: wrap; row-gap: clamp(6px, .9vh, 9px); }
+          .bb-item--request .bb-item-controls { flex: 1 1 100%; }
+        }
         .bb-item-error { font-size: 12px; color: var(--red); font-weight: 600; line-height: 1.35; white-space: normal; }
 
         /* ===== REJECT CONFIRMATION ===== */
@@ -559,7 +571,7 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
                     Request history
                   </button>
                 </div>
-                <div className="bb-list">
+                <div className="bb-list bb-list--requests">
                   {/* A refused action on a request that has since left this list has no row left to show it on. */}
                   {actionError && !requests.some((r) => r.id === actionError.requestId) && (
                     <div className="bb-item-error" role="alert">{actionError.message}</div>
@@ -619,7 +631,7 @@ function IncomingRequest({ request: r, bloodBankId, stock, busy, error, onContri
     .reduce((total, c) => total + c.unitsContributed, 0);
 
   return (
-    <div className="bb-item">
+    <div className="bb-item bb-item--request">
       <div className="bb-item-grp">{r.bloodType}</div>
       <div className="bb-item-body">
         <div className="bb-item-main">
@@ -645,6 +657,8 @@ function IncomingRequest({ request: r, bloodBankId, stock, busy, error, onContri
         {error && <div className="bb-item-error">{error}</div>}
       </div>
 
+      {/* Badge, units box and buttons move as one block: beside the text when the row has room, under it when not. */}
+      <div className="bb-item-controls">
       <span className={`bb-badge bb-b-${r.status.toLowerCase().replace(/_/g, "-")}`}>
         {titleCase(r.status).replace(/_/g, " ")}
       </span>
@@ -673,6 +687,7 @@ function IncomingRequest({ request: r, bloodBankId, stock, busy, error, onContri
           </button>
         </>
       )}
+      </div>
     </div>
   );
 }
