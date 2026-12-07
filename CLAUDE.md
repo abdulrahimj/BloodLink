@@ -1032,8 +1032,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Endpoints** (`AdminReportController`, `ReportSummaryService`, package `com.bloodlink.admin.report`),
       all GET, all under SecurityConfig's `/api/admin/**` rule (any other role 403, no token 401):
       `GET /api/admin/reports/summary/stock`, `/summary/requests?from&to`, `/summary/donations?from&to`,
-      `/summary/donors`, and each of the four with `/export` appended for its CSV. The three older
-      Dashboard routes (`/api/admin/reports/donations`, `/requests`, `/users`) are unchanged.
+      `/summary/donors`, and each of the four with `/export` appended for its CSV. The Dashboard's own routes
+      (`/api/admin/reports/donations`, `/donations/total`, `/donor-registrations`, `/requests`, `/users`, and
+      `/api/admin/dashboard/**`) are Business Rule 39's. A blood bank's own copy of this page is Business Rule 37.
     - **Counted by the database, never by loading rows** — every figure is a COUNT / SUM / GROUP BY
       query; Java only fills in the zero rows an aggregate leaves out (a group, status, urgency, month
       or bank with nothing in it) so every table always lists every row.
@@ -1061,14 +1062,19 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       and counted as raised but excluded too (Business Rule 35: the banks never answered it). With nothing decided the
       rate is null and the page and CSV say **"No data"** — never 0% or NaN. "Filled by more than one
       bank" counts requests whose contribution rows (Business Rule 20's source of truth) name two or
-      more distinct banks, whatever their status now.
+      more distinct banks, whatever their status now. **"By blood group" is units contributed, not requests
+      raised** (changed in December 2026): the sum of `units_contributed` per requested group, counted by each
+      contribution's own `contributed_at` within the range (`BloodRequestContributionRepository.sumUnitsByBloodTypeInRange`),
+      while every other request figure is still counted by the request's `created_at`. The page and the CSV head it
+      "Units contributed by blood group".
     - **Donations:** counted by `donation_date` within the range — per calendar month (every month in
       the range, zero-filled), per blood bank (every bank) and per tested blood group (Business Rule 4).
     - **Donors:** total `Donor` rows, eligible now, in 90-day recovery (total − eligible), and per
       profile blood group plus "Unknown" for donors not yet typed. Note the total counts donor
       *profiles*, so it can differ from the number of DONOR *accounts* if an account has no profile.
     - **Date range:** `from` / `to`, ISO dates, both inclusive, in UTC (Sierra Leone's own time).
-      Default: the 1st of the month five months back until today — the Dashboard chart's six months.
+      Default: the 1st of the month five months back until today — six calendar months (the Dashboard's trend
+      charts no longer follow it: they show January–December 2026, Business Rule 39).
       **A 400 naming the field, never corrected:** a malformed date (that field), `from` after `to`
       (`from`), longer than five years (`to`). Stock and Donors are "as of today" and take no range.
     - **No personal donor data, anywhere.** The response records (`ReportDtos`) have no field that
@@ -1197,8 +1203,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       be a DONATION_APPEAL addressed to the caller — another user's id, or any other type, is a 404 like a
       missing one. Answers with the notification, now `accepted` and `read`.
     - **An ineligible donor cannot accept (409, nothing written)** — read from `Donor.isEligibleToDonate()`,
-      the same Business Rule 2 calculation every other eligibility gate uses. The Donor Portal hides Respond
-      for an ineligible donor, and on a 409 re-reads the profile so the button disappears.
+      the same Business Rule 2 calculation every other eligibility gate uses. The Donor Portal hides the button
+      (now "I can donate", Business Rule 40) for an ineligible donor, and on a 409 re-reads the profile so the button
+      disappears.
     - **Accepting is a statement of intent, nothing more.** It books no slot, reserves no stock and changes
       no eligibility; the donation is still recorded by bank staff when the donor arrives (Record Donation).
       Acceptance is not withdrawable.
@@ -1438,7 +1445,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Frontend:** `lib/passwordRules.js` is the twin, word for word (same messages, tested against the same cases);
       `components/PasswordChecklist.jsx` shows the five parts under every box where a password is chosen
       (Register, Profile Settings' Change password, Set your own password), each ticking green as it is met, and
-      the submit button stays disabled until `meetsPasswordRule` is true. The server still decides.
+      the submit button stays disabled until `meetsPasswordRule` is true. The server still decides. Sign in's and
+      Register's password boxes also have a show/hide button (`components/PasswordVisibilityToggle.jsx`), display only.
 31. **An administrator can reset another account's password to a temporary one, which that account must replace at
     its next sign-in.** The project owner's decisions, final. Before it there was no way back into an account whose
     password was forgotten. Schema: `V28` (the audit action and the notification type only; no column). A public
@@ -1755,6 +1763,108 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       refreshed live (it is read when the page opens or a filter changes); a bank that only *saw* a request (neither gave nor
       declined) has no record of it once it closes.
 
+37. **A blood bank's staff have their own Reports page: Business Rule 23's four sections, limited to their own bank.**
+    Added December 2026. No migration. `BankReportController` / `BankReportSummaryService` (package `com.bloodlink.bloodbank`).
+    - **Endpoints**, all GET: `GET /api/blood-banks/{bloodBankId}/reports/summary/stock`, `/requests?from&to`,
+      `/donations?from&to`, `/donors`, and each with `/export` appended for its CSV. Same response shapes as Business Rule 23
+      (`ReportDtos`), same date range rules (`ReportRange`: default six months, a 400 naming the field, never corrected), same
+      CSV rules (`ReportCsv`, with a "Scope" row), named `bloodlink-report-bank-<bankId>-<section>-<from>-to-<to>.csv` (or
+      `-<date>.csv` for Stock and Donors).
+    - **Who: active BLOOD_BANK_STAFF assigned to that bank only.** SecurityConfig admits any signed-in role to
+      `GET /api/blood-banks/**`, so the refusal is in the controller: `ActingBankResolver.resolveOwnBank` (BLOOD_BANK_STAFF,
+      ACTIVE, assigned to a bank, before anything is read; ADMIN, hospital staff and donors a 403), then a 403 if the bank in
+      the path is not the caller's own ("You can only view reports for your own blood bank."). An administrator has the
+      citywide page (Business Rule 23).
+    - **What each section counts, for this bank only:** Stock — its usable units per group with Business Rule 3's status
+      (a group with none is Critical), expiring soon (28 days) and expired units awaiting write-off (Business Rule 24).
+      Requests — the requests it **contributed to or declined** (the same reach as Business Rule 36's history), raised in the
+      range: by status, by urgency, fulfilment rate (FULFILLED ÷ (FULFILLED + REJECTED), null when nothing is decided) and
+      "filled by more than one bank"; "Units contributed by blood group" is **its own** contributions by `contributed_at`.
+      Donations — recorded at this bank in the range, per month and per tested group. Donors — its roster (Business Rule 21:
+      donors with a donation here): total, eligible now, in recovery, per profile group plus "Unknown". Aggregates only, no
+      personal donor data, as Business Rule 23.
+    - **Frontend:** the bank sidebar's inert "Blood Logistics" button is now **Reports** on every bank page, opening
+      `pages/BloodBankReports.jsx`, which renders the admin page `AdminReports.jsx` with `bankId` set (one component, worded
+      "this blood bank" when scoped; calls in `api/bankReports.js`).
+    - **Known limit:** `ReportsIT` checks the request section's scoping (`bankRequestReportGroupsOnlyItsOwnContributionUnitsByContributionDate`)
+      but no integration test yet covers the refusals (another bank's id, ADMIN, hospital staff, donor).
+38. **Hospital staff have a Reports page about their own hospital's requests, and a detailed Blood Availability page.**
+    Added December 2026. No migration. `HospitalReportController` / `HospitalReportSummaryService` (package `com.bloodlink.hospital`).
+    - **`GET /api/hospital/reports/requests?from&to`** → `HospitalRequestReportResponse` `{ from, to, totalRequests,
+      unitsRequested, unitsReceived, openRequests, openEmergencies, byMonth[{ month, label, requestCount, unitsRequested }],
+      byBloodType[{ bloodType, requestedUnits, receivedUnits }], byStatus[{ label, count }] }`, every month, group and status
+      zero-filled. Range as Business Rule 23 (`ReportRange`, UTC, both ends inclusive, 400 naming the field).
+    - **The range picks a cohort of requests by when they were raised** (`created_at`); units received count every
+      contribution to those requests, **even one that arrived after the range** — the page says so under the dates. Open
+      requests and open emergencies are PENDING / PARTIALLY_FULFILLED requests of that cohort.
+    - **Who:** HOSPITAL_STAFF only (SecurityConfig `/api/hospital/reports/**`), and again in the service: ACTIVE and assigned
+      to a hospital, or a 403. The hospital comes from the account, never the request. Aggregates only; no CSV export.
+    - **Frontend:** the Hospital Portal's dead "Report" sidebar link opens `pages/HospitalReports.jsx` (four figure cards,
+      monthly trend, demand by blood group requested against received, outcomes; From / To, Apply, "Last 6 months", Refresh);
+      call in `api/hospitalReports.js`, range checks from `lib/reports.js`. The inert "New Request" sidebar item was removed
+      (requests are raised from the dashboard's form). **Blood Availability** now shows a table: for each blood group, every
+      bank's usable units with its status badge and the citywide total, plus the most recent stock change; it is re-read by the
+      30-second poll while open, as the dashboard is. Sidebar: Dashboard, Request history, Blood Availability, Report, Settings.
+    - Tested in `ReportsIT` (`hospitalReportSummarisesOnlyRequestsRaisedInRangeAndIncludesTheirLaterContributions`,
+      `onlyHospitalStaffCanReadTheHospitalReport`).
+39. **The Admin Console's Dashboard shows citywide stock, stock alerts, totals and 2026 trends, read-only and counted by the
+    database.** Added December 2026. No schema migration (V34 and V35 are local sample data, below).
+    - **`GET /api/admin/dashboard/stock`** (`AdminDashboardController`) → `DashboardStockResponse` `{ totalUsableUnits,
+      criticalGroups, lowGroups, healthyGroups, criticalBelow, lowBelow, groups[{ bloodType, units, status }] }`: usable units
+      per group summed across every bank, judged by Business Rule 3's thresholds, status CRITICAL, LOW or HEALTHY (the
+      dashboard's word for SUFFICIENT). Built by `ReportSummaryService.stockGroups`, the same query and zero-fill as Business
+      Rule 23's stock section, so the two cannot disagree.
+    - **`GET /api/admin/dashboard/stock-alerts`** → `DashboardStockAlertsResponse` `{ expiringSoon{ units, batches, bloodBanks,
+      windowDays }, expired{ units, batches, bloodBanks }, criticalGroups{ count, bloodGroups, totalUnits, criticalBelow } }`:
+      expiring soon is usable batches with units expiring today to today + 28 (`StockPolicy`, Business Rule 24); expired is
+      batches past expiry still holding units (awaiting write-off); critical groups are the citywide groups under 15 units.
+    - **`GET /api/admin/reports/donations/total`** → the all-time count of donation rows. **`GET /api/admin/reports/donor-registrations`**
+      → twelve `{ month, totalDonors }` rows: DONOR accounts by `users.created_at` UTC month, January–December 2026.
+      **`GET /api/admin/reports/donations`** now covers January–December 2026 too (it was the last six months). Both years are
+      `AdminReportService.TREND_YEAR = 2026`. All ADMIN only (`/api/admin/**`).
+    - **Frontend (`AdminConsole.jsx` `DashboardView`):** five cards (Total Users, Registered Donors, Total Donations, Partner
+      Facilities, Pending Requests); **Current Blood Stock** (`components/AdminStockPanel.jsx`: a bar per group coloured by
+      status, with the Critical / Low / Healthy counts) beside three alert cards (`components/AdminStockAlerts.jsx`: Critical
+      Groups, Expiring Soon, Expired Units — each with its own loading, error and Retry, and a link to Reports); then four
+      charts: Donors Trend (registrations), Donation Trend, Donors by Blood Group (from `/summary/donors`, untyped donors left
+      out) and Request Outcomes. The stock panel and alerts are re-read by the 30-second poll (`useNotifications` `onPoll`);
+      `refreshesAdminStock` also reacts to LOW_STOCK_ALERT and the two batch notices, though those are addressed to bank staff,
+      so in practice the poll does it. Card and chart logic in `lib/adminStockPanel.js` and `lib/adminStockAlerts.js` (tested,
+      with `adminStockDashboard.test.js`). **The dashboard fits the window at 1100px wide and 720px high or more**
+      (`ADMIN_DASHBOARD_MIN_WIDTH` / `_HEIGHT`) and scrolls below either, text never under 11px.
+    - **Sample data for the trends.** Demo seed `V908` adds older donations by existing demo donors (each at least 120 days
+      before their first), and `V909` adds 20–200 fictional donor registrations per month, January–November 2026 (phones from
+      `+23276000220`). **`V34` and `V35` are in the main migration folder but act only on a database named `bloodlink_dev`**
+      (anywhere else Flyway records them and nothing changes): V34 inserts 958 fictional donor accounts with donor rows in
+      the phone range `+23276000220`–`+23276002419` and 1,160 donations for them, setting only their own
+      `last_donation_date`; V35 adds donations by those donors until March 2026 has 90 and June 2026 has 150, respecting the
+      recovery interval. Both insert only, refuse (nothing written) if the range is partly filled, there is no blood bank or a
+      total would have to go down, and are skipped quietly once complete. **Their donations create no stock batch**, unlike
+      Record Donation, so stock is unchanged.
+    - Tested in `ReportsIT` (`dashboardStockZeroFillsAllGroupsAndExcludesExpiredBatches`,
+      `dashboardStockAlertsRespectExpiryWindowRemaindersAndSharedCriticalClassification`,
+      `donorRegistrationsAreGroupedByUtcMonthAndLimitedToDonorsIn2026`, and the 403s for other roles).
+    - **Known limit:** the trend year is fixed at 2026; from January 2027 the charts need `TREND_YEAR` changed (or made
+      relative to today).
+40. **The Donor Portal has Donation History, Donation Appeals and Certificate pages.** Added December 2026. No migration.
+    Sidebar: Dashboard, Donation History, Donation Appeals, Certificate, Settings ("My Impact" was removed).
+    - **Donation History** reads the existing `GET /api/donors/me/donations` (the donor's own, newest first): totals from the
+      profile (donations and units), then each donation's date, tested blood group, units and bank. Dates only: a donation
+      has no time.
+    - **Donation Appeals: `GET /api/notifications/appeals`** → every DONATION_APPEAL addressed to the caller, newest first,
+      each with `bloodType` and `bloodBankName` (two fields appended to `NotificationResponse`, null on other types and on
+      appeals V21 could not attribute). **`GET /api/notifications/unread-appeal-count`** → `{ unreadCount }`, unread appeals
+      only. Both DONOR only (SecurityConfig, matched before the general notifications rule; other roles 403). The page lists
+      waiting appeals first, then accepted ones (`lib/donationAppeals.js`, tested), merges pushes as they arrive, and answers
+      with **"I can donate"** (Business Rule 25's acceptance, hidden for an ineligible donor; "Saying you can donate tells the
+      blood bank you are willing; it does not book or record a donation."). The sidebar item carries a red unread badge
+      ("99+" over 99), refreshed on a DONATION_APPEAL push, on the 30-second poll and after Mark all read. The dashboard keeps a
+      four-item preview. Tested in `NotificationAppealsIT`.
+    - **Certificate:** a five-donation milestone (`lib/donorCertificate.js`, tested; `FIRST_DONATION_MILESTONE = 5`). Before it,
+      progress ("3 of 5 donations"); once earned, a certificate with the donor's name and the date of their fifth donation,
+      saved with the browser's own Print / Save as PDF. It says it is "a BloodLink milestone recognition, not an official
+      certificate issued by a blood bank." Worked out in the browser from the donation history; nothing is stored.
+
 ## Pending documentation updates (dissertation chapters — not acted on here)
 
 The code and this file are the source of truth; these are the places the written chapters have
@@ -1814,14 +1924,19 @@ listed so nothing is forgotten when the chapters are next revised.
 - **Chapters 3, 4 and 5 — ERD, use cases and narrative for Request history (Business Rule 36, V33).** `BloodRequest` gains
   `closed_at`; new use cases "view request history" for hospital staff and for bank staff; the dashboards now show open requests
   only, and the Hospital dashboard's cards are counted by the server.
+- **Chapters 3, 4 and 5 — use cases and narrative for reports and the dashboards (Business Rules 37–39).** New use cases "view
+  my bank's reports" (bank staff) and "view my hospital's request report" (hospital staff); the Admin Dashboard's citywide stock
+  overview and stock alerts; Admin Reports' "by blood group" now counts units contributed.
+- **Chapters 3, 4 and 5 — use cases for the donor (Business Rule 40).** "View donation history", "view donation appeals" and
+  "print a milestone certificate".
 
 ## Actors (roles) and what each can do
 
-- **Donor** — view own profile/history/eligibility (the blood group as a blood bank recorded it, Business Rule 28), accept donation appeals while eligible (Business Rule 25), book one donation visit at a time while eligible and cancel it (Business Rule 29)
-- **Hospital Staff** — submit blood requests, track their hospital's requests including how many units have arrived and from which banks (Business Rule 20), cancel their hospital's open requests with a reason (Business Rule 35), look back over its finished requests on Request history (Business Rule 36), view live inventory across blood banks (read-only)
-- **Blood Bank/Lab Staff** — manage own bank's inventory, batch by batch (each batch with its own expiry date; view their own bank's batches and each batch's history, and write units off a batch with a reason — Business Rule 24; every stock change — adding, writing off, recording donations, contributing — is theirs alone, Business Rule 8), contribute units to incoming requests or decline them (Business Rule 20), look back over the finished requests their bank contributed to or declined on Request history (Business Rule 36), send donation appeals and be told when a donor accepts one (Business Rule 25), be told daily of their bank's batches 7 days from expiry and of expired batches still to write off (Business Rule 26), view the roster of donors who have given at their own bank and each one's donation history there (Business Rule 21), set or correct any donor's blood group from a test — when recording a donation or by hand with a note (Business Rule 28), see their bank's upcoming booked donation visits and be told when one is booked or cancelled (Business Rule 29)
+- **Donor** — view own profile/history/eligibility (the blood group as a blood bank recorded it, Business Rule 28), accept donation appeals while eligible (Business Rule 25), book one donation visit at a time while eligible and cancel it (Business Rule 29), see every appeal they were sent on Donation Appeals with an unread count, and print a five-donation milestone certificate (Business Rule 40)
+- **Hospital Staff** — submit blood requests, track their hospital's requests including how many units have arrived and from which banks (Business Rule 20), cancel their hospital's open requests with a reason (Business Rule 35), look back over its finished requests on Request history (Business Rule 36), view live inventory across blood banks (read-only; per bank and group on Blood Availability), view a report of its own requests over a date range (Business Rule 38)
+- **Blood Bank/Lab Staff** — manage own bank's inventory, batch by batch (each batch with its own expiry date; view their own bank's batches and each batch's history, and write units off a batch with a reason — Business Rule 24; every stock change — adding, writing off, recording donations, contributing — is theirs alone, Business Rule 8), contribute units to incoming requests or decline them (Business Rule 20), look back over the finished requests their bank contributed to or declined on Request history (Business Rule 36), send donation appeals and be told when a donor accepts one (Business Rule 25), be told daily of their bank's batches 7 days from expiry and of expired batches still to write off (Business Rule 26), view the roster of donors who have given at their own bank and each one's donation history there (Business Rule 21), set or correct any donor's blood group from a test — when recording a donation or by hand with a note (Business Rule 28), see their bank's upcoming booked donation visits and be told when one is booked or cancelled (Business Rule 29), view their own bank's stock, requests, donations and donors reports with CSV export (Business Rule 37)
 - **Administrator** — create staff and administrator accounts (Business Rule 14), add new blood banks and
-  hospitals (Business Rule 19), manage all user accounts (search, filter, sort and page through them — Business Rule 22 — edit another account's phone and facility, reset another account's password to a temporary one — Business Rule 31 — activate/suspend, all from one Manage box per account), handle "Forgot password?" requests: call back the registered number, then reset or mark done (Business Rule 33), view every bank's stock and batches read-only — an administrator cannot add a batch, write one off, record a donation or contribute units to a request, though they may still decline a request on a named bank's behalf (Business Rules 8, 20, 24), view the audit log of administrator actions, stock write-offs, donor blood group changes, sign-in locks and request cancellations (Business Rules 17, 28, 34, 35), view aggregate reports (donation trends and request outcomes on the Dashboard; the Reports page's stock, requests, donations and donors summaries with CSV export — Business Rule 23)
+  hospitals (Business Rule 19), manage all user accounts (search, filter, sort and page through them — Business Rule 22 — edit another account's phone and facility, reset another account's password to a temporary one — Business Rule 31 — activate/suspend, all from one Manage box per account), handle "Forgot password?" requests: call back the registered number, then reset or mark done (Business Rule 33), view every bank's stock and batches read-only — an administrator cannot add a batch, write one off, record a donation or contribute units to a request, though they may still decline a request on a named bank's behalf (Business Rules 8, 20, 24), view the audit log of administrator actions, stock write-offs, donor blood group changes, sign-in locks and request cancellations (Business Rules 17, 28, 34, 35), view aggregate reports (on the Dashboard: citywide usable stock per group, stock alerts, totals, 2026 donor and donation trends, donors by blood group and request outcomes — Business Rule 39; the Reports page's stock, requests, donations and donors summaries with CSV export — Business Rule 23)
 - **Every role** — edit own name, email and password from Profile Settings (Business Rule 16; any new password meets Business Rule 30); an account an administrator created (or the first administrator), or whose password an administrator reset (Business Rule 31), must set its own password at its next sign-in before anything else (Business Rule 27); a password change or reset signs out every earlier session, while the device that made the change stays signed in (Business Rule 32); anyone who forgot their password can ask from the Sign in page for an administrator to call back (Business Rule 33); repeated failed sign-ins lock a number for 15 minutes, and sign-in, "Forgot password?" and registration are limited per internet address (Business Rule 34)
 
 ## Conventions
@@ -1846,6 +1961,9 @@ listed so nothing is forgotten when the chapters are next revised.
     (`createdb bloodlink_smoke`, point `spring.datasource.url` at it, `dropdb` afterwards). Flyway builds
     the schema from scratch, so this costs seconds and cannot damage anything.
   - **Take a `pg_dump` before any manual write to `bloodlink_dev`**, and say in the summary where it was saved.
+  - **Migrations V34 and V35 are the one deliberate exception: they write sample rows into `bloodlink_dev` itself**
+    (Business Rule 39). They only insert, touch only the donors they created themselves, and refuse rather than change
+    anything else. Never write another migration like them without the owner asking.
   - **Never report "test data cleaned up" without evidence.** State the exact statements run and the row
     counts they affected, and confirm the deleted count equals the count inserted. If those two numbers
     disagree, something that was not yours was destroyed — say so immediately rather than reporting success.
@@ -1855,7 +1973,7 @@ listed so nothing is forgotten when the chapters are next revised.
     `DonorOptionalEmailIT`, `AdminFacilityCreationIT`, `PartialFulfilmentIT`, `DonorRosterIT`,
     `AdminUserSearchIT`, `ReportsIT`, `BatchStockSchemaIT`, `BatchStockCutoverIT`, `InventoryApiContractIT`,
     `BatchWriteOffIT`, `AdminStockLockoutIT`, `BatchExpiryNotificationIT`, `NotificationRecipientsIT`,
-    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`),
+    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`),
     every one of which is `@Transactional` and rolls back everything it writes,
     so re-running them never leaves residue to clean up.
     Create it once with `createdb bloodlink_test`; Flyway builds the schema on first use like anywhere else.
