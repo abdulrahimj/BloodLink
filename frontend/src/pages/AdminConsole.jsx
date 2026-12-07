@@ -952,7 +952,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
 
         <nav className="ad-nav" onClick={() => setMobileMenuOpen(false)}>
           <NavButton view={VIEW.DASHBOARD} current={view} onSelect={navigateToView}><GridIcon /> Dashboard</NavButton>
-          <NavButton view={VIEW.USERS} current={view} onSelect={navigateToView}><UsersIcon /> User Accounts</NavButton>
+          <NavButton view={VIEW.USERS} current={view} onSelect={navigateToView}><UsersIcon /> Manage Users</NavButton>
           <NavButton view={VIEW.REQUESTS} current={view} onSelect={navigateToView}>
             <KeyIcon /> Password requests
             {badgeLabel(waitingRequests) && (
