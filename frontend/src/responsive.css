@@ -274,7 +274,8 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  .bb-root.bb-root .bb-table,
+  /* Wide tables keep their columns and scroll sideways inside their card. The Blood Bank Dashboard's stock
+     table is not one of them: its four short columns fit a phone, so it is left at the card's width. */
   .bi-root.bi-root .bi-table,
   .bd-root.bd-root .bd-table,
   .ad-root.ad-root .ad-table {
