@@ -2,7 +2,7 @@
   "info": {
     "name": "BloodLink API",
     "_postman_id": "b1000d10-0000-4000-8000-000000000001",
-    "description": "Every REST endpoint in the BloodLink backend (Spring Boot 4 / Java 25), grouped by module. Checked against the controllers at Stage 5 of the batch-stock work.\n\n**Quick start.** The phone and password variables are pre-filled with the demo accounts, so start the backend in demo mode (see the README) and run the four **Login as …** requests in the Auth folder. Each saves a token (`donorToken`, `hospitalStaffToken`, `bankStaffToken`, `adminToken`) that every other request uses.\n\n**Accounts.** Only donors register themselves (`POST /api/auth/register`). Hospital staff, blood bank staff and administrators are created by an administrator with **Admin > Users > Create Staff Account** (Business Rule 14), which returns a one-time **temporary** password. On an empty database with no administrator yet, start the backend with the four `BLOODLINK_BOOTSTRAP_ADMIN_*` settings (README, \"Creating the first administrator\"), or use demo mode.\n\n**Temporary passwords (Business Rule 27).** An account an administrator created (and the first administrator) signs in with `user.mustChangePassword: true`. Until it changes its password with **My Account > Change My Password** (the temporary password as `currentPassword`), every other request gets 403 with `code: \"PASSWORD_CHANGE_REQUIRED\"`; only Get My Account, Change My Password and the public Auth requests still work, and the WebSocket refuses to connect. The change answers with a fresh token, which works normally straight after it.\n\n**Who may change stock.** Only active blood bank staff, at their own bank: Add New Batch, Write Off Units, Record Donation and Contribute Units. An administrator gets 403 on all four (Business Rule 8); administrators can still read stock, batches and batch history, and may decline a request on a named bank's behalf.\n\n**Blood groups in URLs.** In a path or query string, `+` must be written `%2B` (a raw `+` means a space). In a JSON body, write `O+` as normal. Every request below already does this.\n\n**Error shape.** Every failure (400, 401, 403, 404, 405, 409, 500) returns `{ timestamp, status, error, code?, message, fieldErrors? }`. `fieldErrors` appears only for a validation failure and maps the field name to a message. `code` appears only on a refusal the client must act on: today, `PASSWORD_CHANGE_REQUIRED` (403, Business Rule 27) and `PASSWORD_CHANGED` (401: the token was issued before the account's password last changed, so sign in again; Business Rule 32).\n\n**Forgot password (Business Rule 33).** Auth > Request Password Reset is public and always answers the same; administrators handle the result in Admin > Password Requests and reset with Users > Reset User Password.\n\n**Real-time channel.** `/ws` (STOMP over SockJS) pushes all fourteen notification types to the user they are for, and only to active accounts. It is not a request/response endpoint, so it is not in this collection. Every push is also a stored notification, read with `GET /api/notifications`.",
+    "description": "Every REST endpoint in the BloodLink backend (Spring Boot 4 / Java 25), grouped by module. Checked against the controllers on 2026-12-07.\n\n**Quick start.** The phone and password variables are pre-filled with the demo accounts, so start the backend in demo mode (see the README) and run the four **Login as …** requests in the Auth folder. Each saves a token (`donorToken`, `hospitalStaffToken`, `bankStaffToken`, `adminToken`) that every other request uses.\n\n**Accounts.** Only donors register themselves (`POST /api/auth/register`). Hospital staff, blood bank staff and administrators are created by an administrator with **Admin > Users > Create Staff Account** (Business Rule 14), which returns a one-time **temporary** password. On an empty database with no administrator yet, start the backend with the four `BLOODLINK_BOOTSTRAP_ADMIN_*` settings (README, \"Creating the first administrator\"), or use demo mode.\n\n**Temporary passwords (Business Rule 27).** An account an administrator created (and the first administrator) signs in with `user.mustChangePassword: true`. Until it changes its password with **My Account > Change My Password** (the temporary password as `currentPassword`), every other request gets 403 with `code: \"PASSWORD_CHANGE_REQUIRED\"`; only Get My Account, Change My Password and the public Auth requests still work, and the WebSocket refuses to connect. The change answers with a fresh token, which works normally straight after it.\n\n**Who may change stock.** Only active blood bank staff, at their own bank: Add New Batch, Write Off Units, Record Donation and Contribute Units. An administrator gets 403 on all four (Business Rule 8); administrators can still read stock, batches and batch history, and may decline a request on a named bank's behalf.\n\n**Blood groups in URLs.** In a path or query string, `+` must be written `%2B` (a raw `+` means a space). In a JSON body, write `O+` as normal. Every request below already does this.\n\n**Error shape.** Every failure (400, 401, 403, 404, 405, 409, 500) returns `{ timestamp, status, error, code?, message, fieldErrors? }`. `fieldErrors` appears only for a validation failure and maps the field name to a message. `code` appears only on a refusal the client must act on: today, `PASSWORD_CHANGE_REQUIRED` (403, Business Rule 27) and `PASSWORD_CHANGED` (401: the token was issued before the account's password last changed, so sign in again; Business Rule 32).\n\n**Forgot password (Business Rule 33).** Auth > Request Password Reset is public and always answers the same; administrators handle the result in Admin > Password Requests and reset with Users > Reset User Password.\n\n**Real-time channel.** `/ws` (STOMP over SockJS) pushes all fourteen notification types to the user they are for, and only to active accounts. It is not a request/response endpoint, so it is not in this collection. Every push is also a stored notification, read with `GET /api/notifications`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -692,7 +692,7 @@
     },
     {
       "name": "Blood Banks",
-      "description": "Blood banks are created by an administrator (Admin > Facilities). The list is open to any signed-in role; the dashboard is for bank staff and administrators.",
+      "description": "Blood banks are created by an administrator (Admin > Facilities). The list is open to any signed-in role; the dashboard is for bank staff and administrators; the Bank Report requests are for that bank's own active staff only (Business Rule 37).",
       "item": [
         {
           "name": "List Blood Banks",
@@ -741,12 +741,288 @@
             ],
             "description": "BLOOD_BANK_STAFF or ADMIN. The dashboard stat cards: usable units, donations this month, open requests (pending and partly filled) and registered donors."
           }
+        },
+        {
+          "name": "Bank Report: Stock",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/blood-banks/{{makeniBloodBankId}}/reports/summary/stock",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "blood-banks",
+                "{{makeniBloodBankId}}",
+                "reports",
+                "summary",
+                "stock"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bankStaffToken}}"
+              }
+            ],
+            "description": "This bank's usable stock as of today, in Admin > Reports > Stock Summary's shape: units per group with its status, expiring soon (28 days) and expired units awaiting write-off. Active BLOOD_BANK_STAFF of this bank only (Business Rule 37): another bank's id, ADMIN, hospital staff and donors 403, no token 401."
+          }
+        },
+        {
+          "name": "Bank Report: Requests",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/blood-banks/{{makeniBloodBankId}}/reports/summary/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "blood-banks",
+                "{{makeniBloodBankId}}",
+                "reports",
+                "summary",
+                "requests"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-07-01",
+                  "description": "ISO date, inclusive",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-07",
+                  "description": "ISO date, inclusive",
+                  "disabled": true
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bankStaffToken}}"
+              }
+            ],
+            "description": "Requests this bank contributed to or declined, raised in the range: by status and urgency, fulfilment rate (null = \"No data\"), filled by more than one bank, and this bank's own units contributed per blood group (by contribution date). Range as Admin Reports: default the last six months, a bad value a 400 naming the field. Active BLOOD_BANK_STAFF of this bank only (Business Rule 37): another bank's id, ADMIN, hospital staff and donors 403, no token 401."
+          }
+        },
+        {
+          "name": "Bank Report: Donations",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/blood-banks/{{makeniBloodBankId}}/reports/summary/donations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "blood-banks",
+                "{{makeniBloodBankId}}",
+                "reports",
+                "summary",
+                "donations"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-07-01",
+                  "description": "ISO date, inclusive",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-07",
+                  "description": "ISO date, inclusive",
+                  "disabled": true
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bankStaffToken}}"
+              }
+            ],
+            "description": "Donations recorded at this bank in the range, per month and per tested blood group. Active BLOOD_BANK_STAFF of this bank only (Business Rule 37): another bank's id, ADMIN, hospital staff and donors 403, no token 401."
+          }
+        },
+        {
+          "name": "Bank Report: Donors",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/blood-banks/{{makeniBloodBankId}}/reports/summary/donors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "blood-banks",
+                "{{makeniBloodBankId}}",
+                "reports",
+                "summary",
+                "donors"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bankStaffToken}}"
+              }
+            ],
+            "description": "This bank's donor roster (donors with a donation here, Business Rule 21) as counts only: total, eligible now, in recovery, per blood group plus Unknown. Active BLOOD_BANK_STAFF of this bank only (Business Rule 37): another bank's id, ADMIN, hospital staff and donors 403, no token 401."
+          }
+        },
+        {
+          "name": "Bank Report: Stock CSV",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/blood-banks/{{makeniBloodBankId}}/reports/summary/stock/export",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "blood-banks",
+                "{{makeniBloodBankId}}",
+                "reports",
+                "summary",
+                "stock",
+                "export"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bankStaffToken}}"
+              }
+            ],
+            "description": "The bank's Stock report as a CSV file, named bloodlink-report-bank-<bankId>-stock-<date>.csv. Active BLOOD_BANK_STAFF of this bank only (Business Rule 37): another bank's id, ADMIN, hospital staff and donors 403, no token 401."
+          }
+        },
+        {
+          "name": "Bank Report: Requests CSV",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/blood-banks/{{makeniBloodBankId}}/reports/summary/requests/export",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "blood-banks",
+                "{{makeniBloodBankId}}",
+                "reports",
+                "summary",
+                "requests",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-07-01",
+                  "description": "ISO date, inclusive",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-07",
+                  "description": "ISO date, inclusive",
+                  "disabled": true
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bankStaffToken}}"
+              }
+            ],
+            "description": "The bank's Requests report as a CSV file. Same range rules. Active BLOOD_BANK_STAFF of this bank only (Business Rule 37): another bank's id, ADMIN, hospital staff and donors 403, no token 401."
+          }
+        },
+        {
+          "name": "Bank Report: Donations CSV",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/blood-banks/{{makeniBloodBankId}}/reports/summary/donations/export",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "blood-banks",
+                "{{makeniBloodBankId}}",
+                "reports",
+                "summary",
+                "donations",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-07-01",
+                  "description": "ISO date, inclusive",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-07",
+                  "description": "ISO date, inclusive",
+                  "disabled": true
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bankStaffToken}}"
+              }
+            ],
+            "description": "The bank's Donations report as a CSV file. Same range rules. Active BLOOD_BANK_STAFF of this bank only (Business Rule 37): another bank's id, ADMIN, hospital staff and donors 403, no token 401."
+          }
+        },
+        {
+          "name": "Bank Report: Donors CSV",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/blood-banks/{{makeniBloodBankId}}/reports/summary/donors/export",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "blood-banks",
+                "{{makeniBloodBankId}}",
+                "reports",
+                "summary",
+                "donors",
+                "export"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{bankStaffToken}}"
+              }
+            ],
+            "description": "The bank's Donors report as a CSV file. Active BLOOD_BANK_STAFF of this bank only (Business Rule 37): another bank's id, ADMIN, hospital staff and donors 403, no token 401."
+          }
         }
       ]
     },
     {
       "name": "Hospitals",
-      "description": "Hospitals are created by an administrator (Admin > Facilities).",
+      "description": "Hospitals are created by an administrator (Admin > Facilities). The Hospital Request Report is for that hospital's own staff (Business Rule 38).",
       "item": [
         {
           "name": "List Hospitals",
@@ -769,6 +1045,45 @@
               }
             ],
             "description": "Any signed-in role."
+          }
+        },
+        {
+          "name": "Hospital Request Report",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/hospital/reports/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "hospital",
+                "reports",
+                "requests"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-07-01",
+                  "description": "ISO date, inclusive",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-07",
+                  "description": "ISO date, inclusive",
+                  "disabled": true
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{hospitalStaffToken}}"
+              }
+            ],
+            "description": "Business Rule 38. The caller's own hospital, for requests RAISED in the range (default the last six months; a bad value a 400 naming the field): `{ from, to, totalRequests, unitsRequested, unitsReceived, openRequests, openEmergencies, byMonth, byBloodType, byStatus }`. Units received include contributions to those requests even if they arrived after the range. Active HOSPITAL_STAFF assigned to a hospital only; other roles 403, no token 401."
           }
         }
       ]
@@ -1495,6 +1810,54 @@
           }
         },
         {
+          "name": "List My Donation Appeals",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/appeals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "appeals"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{donorToken}}"
+              }
+            ],
+            "description": "Business Rule 40. Every DONATION_APPEAL sent to the caller, newest first, each with `bloodType` and `bloodBankName` (null if the appeal could not be attributed to a bank) and `accepted`. DONOR only; other roles 403."
+          }
+        },
+        {
+          "name": "Get Unread Appeal Count",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/unread-appeal-count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "unread-appeal-count"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{donorToken}}"
+              }
+            ],
+            "description": "The Donor Portal's Donation Appeals badge: `{ unreadCount }`, unread appeals only. DONOR only; other roles 403."
+          }
+        },
+        {
           "name": "Mark All Read",
           "request": {
             "method": "PATCH",
@@ -2120,7 +2483,58 @@
                     "value": "Bearer {{adminToken}}"
                   }
                 ],
-                "description": "Donations per month for the last six months, oldest first, empty months included (the Dashboard chart)."
+                "description": "Donations per month for January to December 2026, oldest first, empty months included (the Dashboard's Donation Trend chart)."
+              }
+            },
+            {
+              "name": "Total Donations",
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/reports/donations/total",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "reports",
+                    "donations",
+                    "total"
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "description": "The Dashboard's Total Donations card: the all-time number of recorded donations, as a bare number."
+              }
+            },
+            {
+              "name": "Donor Registrations",
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/api/admin/reports/donor-registrations",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "admin",
+                    "reports",
+                    "donor-registrations"
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{adminToken}}"
+                  }
+                ],
+                "description": "The Dashboard's Donors Trend chart: twelve `{ month, totalDonors }` rows, DONOR accounts registered per UTC month, January to December 2026, empty months included."
               }
             },
             {
