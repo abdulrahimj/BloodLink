@@ -510,6 +510,9 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-axis-status { font-size: 12px; font-family: inherit; font-weight: 700; }
         .ad-stock-axis-status--critical { fill: #A50E26; }
         .ad-stock-axis-status--low { fill: #8A4B08; }
+        /* Phone chart only: the group name carries the status colour in place of the status word. */
+        .ad-stock-group-label--critical { fill: #A50E26; }
+        .ad-stock-group-label--low { fill: #8A4B08; }
         .ad-stock-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
         .ad-stock-legend-item { display: inline-flex; align-items: center; gap: 6px; color: #475467; font-size: 11px; font-weight: 600; }
         .ad-stock-message, .ad-stock-empty { min-height: 150px; display: flex; align-items: center; justify-content: center; gap: 12px; color: #475467; font-size: 13px; text-align: center; }
@@ -591,8 +594,13 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-stock-head { grid-template-columns: minmax(0, 1fr) auto; align-items: flex-start; gap: 10px; }
           .ad-stock-total { min-width: 90px; align-items: flex-end; text-align: right; }
           .ad-stock-total strong { font-size: 24px; }
-          .ad-stock-chart-skeleton { min-width: 760px; }
-          .ad-stock-chart { min-width: 760px; }
+          /* Phones: the pills sit in a row above the chart, and the chart (drawn on its compact geometry,
+             ADMIN_STOCK_COMPACT_QUERY) fits the width, so nothing scrolls sideways. */
+          .ad-stock-chart-area { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); min-height: 290px; }
+          .ad-stock-pills { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+          .ad-stock-chart-content { grid-column: 1; }
+          .ad-stock-chart-skeleton { min-width: 0; }
+          .ad-stock-chart { min-width: 0; }
           .ad-stock-message { flex-direction: column; }
         }
 

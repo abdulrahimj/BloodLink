@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { getAdminDashboardStock } from '../api/admin.js';
-import { getAdminStockChartMaximum, getAdminStockPanelView } from '../lib/adminStockPanel.js';
+import {
+  ADMIN_STOCK_COMPACT_QUERY,
+  getAdminStockChartGeometry,
+  getAdminStockChartMaximum,
+  getAdminStockPanelView,
+} from '../lib/adminStockPanel.js';
 import { createRefresher } from '../lib/requestRefresh.js';
 
-const CHART_WIDTH = 1040;
-const CHART_HEIGHT = 250;
-const PLOT_LEFT = 64;
-const PLOT_RIGHT = 1004;
-const PLOT_TOP = 20;
-const PLOT_BOTTOM = 190;
 
 export default function AdminStockPanel({ refreshRef, children }) {
   const [stock, setStock] = useState(null);
@@ -64,20 +63,41 @@ export default function AdminStockPanel({ refreshRef, children }) {
   return <AdminStockPanelView stock={stock} loading={loading} error={error} onRetry={retry}>{children}</AdminStockPanelView>;
 }
 
-export function AdminStockPanelView({ stock, loading = false, error = null, onRetry, children }) {
+/** Whether a CSS media query matches, following changes; false where there is no window (server rendering, tests). */
+function useMatchesMedia(query) {
+  const [matches, setMatches] = useState(() => typeof window !== 'undefined' && (window.matchMedia?.(query)?.matches ?? false));
+  useEffect(() => {
+    const list = window.matchMedia?.(query);
+    if (!list) return undefined;
+    const update = () => setMatches(list.matches);
+    update();
+    list.addEventListener?.('change', update);
+    return () => list.removeEventListener?.('change', update);
+  }, [query]);
+  return matches;
+}
+
+/**
+ * The panel itself. On a phone (ADMIN_STOCK_COMPACT_QUERY) the chart is drawn on the compact geometry, so all eight
+ * groups fit the screen without sideways scrolling; `compact` overrides the screen check (tests).
+ */
+export function AdminStockPanelView({ stock, loading = false, error = null, onRetry, children, compact }) {
+  const onPhone = useMatchesMedia(ADMIN_STOCK_COMPACT_QUERY);
+  const geometry = getAdminStockChartGeometry(compact ?? onPhone);
+  const { plotLeft, plotRight, plotTop, plotBottom } = geometry;
   const view = getAdminStockPanelView({ stock, loading, error });
   const maxUnits = view.groups?.reduce((max, group) => Math.max(max, group.units), 0) ?? 0;
   const chartMax = getAdminStockChartMaximum(maxUnits);
-  const yFor = (units) => PLOT_BOTTOM - (units / chartMax) * (PLOT_BOTTOM - PLOT_TOP);
-  const slot = (PLOT_RIGHT - PLOT_LEFT) / Math.max(view.groups?.length ?? 0, 1);
+  const yFor = (units) => plotBottom - (units / chartMax) * (plotBottom - plotTop);
+  const slot = (plotRight - plotLeft) / Math.max(view.groups?.length ?? 0, 1);
   const chartPoints = view.groups?.map((group, index) => ({
     group,
-    x: PLOT_LEFT + slot * (index + 0.5),
+    x: plotLeft + slot * (index + 0.5),
     y: yFor(group.units),
   })) ?? [];
   const linePath = createSmoothLinePath(chartPoints);
   const areaPath = chartPoints.length > 1
-    ? `${linePath} L ${chartPoints[chartPoints.length - 1].x} ${PLOT_BOTTOM} L ${chartPoints[0].x} ${PLOT_BOTTOM} Z`
+    ? `${linePath} L ${chartPoints[chartPoints.length - 1].x} ${plotBottom} L ${chartPoints[0].x} ${plotBottom} Z`
     : '';
   const axisTicks = [...new Set([0, view.criticalBelow, view.lowBelow, chartMax])]
     .filter(Number.isFinite)
@@ -123,7 +143,7 @@ export function AdminStockPanelView({ stock, loading = false, error = null, onRe
             {view.state === 'empty' && <div className="ad-stock-empty" role="status">{view.message}</div>}
             {view.state === 'chart' && (
               <div className="ad-stock-chart-scroll" role="region" aria-label="Scrollable blood stock chart">
-                <svg className="ad-stock-chart" viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} preserveAspectRatio="none" role="img"
+                <svg className="ad-stock-chart" viewBox={`0 0 ${geometry.width} ${geometry.height}`} preserveAspectRatio="none" role="img"
                      aria-label={`Usable units by blood group, with Critical below ${view.criticalBelow}, Low below ${view.lowBelow}, and Healthy at ${view.lowBelow} or more`}>
                   <defs>
                     <linearGradient id="ad-stock-area-gradient" x1="0" y1="0" x2="0" y2="1">
@@ -131,12 +151,14 @@ export function AdminStockPanelView({ stock, loading = false, error = null, onRe
                       <stop offset="100%" stopColor="#1C3A5E" stopOpacity="0.015" />
                     </linearGradient>
                   </defs>
-                  <text x="18" y="110" transform="rotate(-90 18 110)" className="ad-stock-axis-title">Units</text>
+                  {!geometry.compact && (
+                    <text x="18" y="110" transform="rotate(-90 18 110)" className="ad-stock-axis-title">Units</text>
+                  )}
                   {axisTicks.map((tick) => (
                     <g key={tick}>
-                      <line x1={PLOT_LEFT} y1={yFor(tick)} x2={PLOT_RIGHT} y2={yFor(tick)}
+                      <line x1={plotLeft} y1={yFor(tick)} x2={plotRight} y2={yFor(tick)}
                             className={tick === 0 ? 'ad-stock-baseline' : 'ad-stock-grid'} />
-                      <text x={PLOT_LEFT - 10} y={yFor(tick) + 4} textAnchor="end" className="ad-stock-axis-label">
+                      <text x={plotLeft - 10} y={yFor(tick) + 4} textAnchor="end" className="ad-stock-axis-label">
                         {tick.toLocaleString()}
                       </text>
                     </g>
@@ -147,10 +169,10 @@ export function AdminStockPanelView({ stock, loading = false, error = null, onRe
                     { units: view.criticalBelow, label: `Critical < ${view.criticalBelow}`, tone: 'critical' },
                     { units: view.lowBelow, label: `Low < ${view.lowBelow}`, tone: 'low' },
                   ].map((guide) => {
-                    const position = guideLabelPosition(guide, view.groups, slot, yFor);
+                    const position = guideLabelPosition(guide, view.groups, slot, yFor, geometry);
                     return (
                       <g key={guide.units}>
-                        <line x1={PLOT_LEFT} y1={yFor(guide.units)} x2={PLOT_RIGHT} y2={yFor(guide.units)}
+                        <line x1={plotLeft} y1={yFor(guide.units)} x2={plotRight} y2={yFor(guide.units)}
                               className={`ad-stock-guide ad-stock-guide--${guide.tone}`} />
                         <text x={position.x} y={position.y} textAnchor={position.anchor}
                               className={`ad-stock-guide-label ad-stock-guide-label--${guide.tone}`}>
@@ -165,11 +187,16 @@ export function AdminStockPanelView({ stock, loading = false, error = null, onRe
                         <title>{group.accessibleLabel}</title>
                         <circle cx={x} cy={y} r="6.5" className="ad-stock-point-halo" />
                         <circle cx={x} cy={y} r="4" className={`ad-stock-point ad-stock-point--${group.status.toLowerCase()}`} />
-                        <text x={x} y={Math.max(PLOT_TOP + 10, y - 17)} textAnchor="middle" className="ad-stock-value">
+                        <text x={x} y={Math.max(plotTop + 10, y - 17)} textAnchor="middle" className="ad-stock-value">
                           {group.units.toLocaleString()}
                         </text>
-                        <text x={x} y="214" textAnchor="middle" className="ad-stock-group-label">{group.label}</text>
-                        {group.axisStatus && (
+                        {/* On a phone there is no room for the status word under each group, so the group's
+                            name takes the status colour instead (the point, the pills and the label say it too). */}
+                        <text x={x} y="214" textAnchor="middle"
+                              className={`ad-stock-group-label${geometry.compact && group.axisStatus ? ` ad-stock-group-label--${group.status.toLowerCase()}` : ''}`}>
+                          {group.label}
+                        </text>
+                        {!geometry.compact && group.axisStatus && (
                           <text x={x} y="230" textAnchor="middle" className={`ad-stock-axis-status ad-stock-axis-status--${group.status.toLowerCase()}`}>
                             {group.axisStatus}
                           </text>
@@ -237,27 +264,27 @@ function createSmoothLinePath(points) {
   return path;
 }
 
-function guideLabelPosition(guide, groups, slot, yFor) {
+function guideLabelPosition(guide, groups, slot, yFor, { plotLeft, plotRight, plotTop }) {
   const options = [
-    { x: PLOT_RIGHT - 26, anchor: 'end' },
-    { x: PLOT_LEFT + 8, anchor: 'start' },
+    { x: plotRight - 26, anchor: 'end' },
+    { x: plotLeft + 8, anchor: 'start' },
   ];
   const width = guide.label.length * 5.4;
   const offsets = [8, 20, 32, 44, 56];
 
   for (const offset of offsets) {
-    const y = Math.max(PLOT_TOP + 11, yFor(guide.units) - offset);
+    const y = Math.max(plotTop + 11, yFor(guide.units) - offset);
     for (const option of options) {
       const labelLeft = option.anchor === 'end' ? option.x - width : option.x;
       const labelRight = option.anchor === 'end' ? option.x : option.x + width;
       const overlapsValue = groups.some((group, index) => {
-        const center = PLOT_LEFT + slot * (index + 0.5);
-        const valueY = Math.max(PLOT_TOP + 10, yFor(group.units) - 17);
+        const center = plotLeft + slot * (index + 0.5);
+        const valueY = Math.max(plotTop + 10, yFor(group.units) - 17);
         return center + 15 > labelLeft && center - 15 < labelRight && Math.abs(valueY - y) < 12;
       });
       if (!overlapsValue) return { ...option, y };
     }
   }
 
-  return { ...options[0], y: Math.max(PLOT_TOP + 11, yFor(guide.units) - 20) };
+  return { ...options[0], y: Math.max(plotTop + 11, yFor(guide.units) - 20) };
 }

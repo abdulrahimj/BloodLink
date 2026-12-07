@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { getAdminStockChartMaximum, getAdminStockPanelView, refreshesAdminStock } from './adminStockPanel.js';
+import {
+  ADMIN_STOCK_COMPACT_QUERY,
+  getAdminStockChartGeometry,
+  getAdminStockChartMaximum,
+  getAdminStockPanelView,
+  refreshesAdminStock,
+} from './adminStockPanel.js';
 
 const sampleStock = {
   totalUsableUnits: 244,
@@ -77,4 +83,19 @@ test('stock and expiry notices refresh the admin stock panel', () => {
   assert.equal(refreshesAdminStock('BATCH_EXPIRED'), true);
   assert.equal(refreshesAdminStock('BATCH_EXPIRY_REMINDER'), true);
   assert.equal(refreshesAdminStock('PASSWORD_RESET_REQUESTED'), false);
+});
+
+test('the compact stock chart fits all eight groups on a phone, the wide one is unchanged', () => {
+  const wide = getAdminStockChartGeometry();
+  assert.deepEqual([wide.width, wide.plotLeft, wide.plotRight], [1040, 64, 1004]);
+  assert.equal(wide.compact, false);
+
+  const compact = getAdminStockChartGeometry(true);
+  assert.equal(compact.compact, true);
+  // Close to a phone's width (360-430px screens leave about 300-380px for the chart), so text keeps its size.
+  assert.ok(compact.width >= 300 && compact.width <= 380);
+  // Each of the eight groups gets room for its label ("AB+") and its value.
+  assert.ok((compact.plotRight - compact.plotLeft) / 8 >= 32);
+  assert.ok(compact.plotLeft >= 30 && compact.plotRight <= compact.width);
+  assert.equal(ADMIN_STOCK_COMPACT_QUERY, '(max-width: 560px)');
 });

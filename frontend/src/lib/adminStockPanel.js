@@ -6,6 +6,20 @@ const STATUS_META = {
 
 const STOCK_NOTICES = new Set(['LOW_STOCK_ALERT', 'BATCH_EXPIRED', 'BATCH_EXPIRY_REMINDER']);
 
+/** Phones: the stock chart switches to its compact drawing. Matches the 560px phone rule in AdminConsole's styles. */
+export const ADMIN_STOCK_COMPACT_QUERY = '(max-width: 560px)';
+
+/**
+ * The stock chart's drawing area, in SVG units. The wide one (1040 across) suits desktops and tablets. The compact
+ * one (330 across) is close to a phone's real width, so all eight groups fit with no sideways scrolling and the text
+ * is drawn at about its real size; it has no room for the rotated "Units" title or the status words under the axis.
+ */
+export function getAdminStockChartGeometry(compact = false) {
+  return compact
+    ? { compact: true, width: 330, height: 230, plotLeft: 34, plotRight: 322, plotTop: 20, plotBottom: 190 }
+    : { compact: false, width: 1040, height: 250, plotLeft: 64, plotRight: 1004, plotTop: 20, plotBottom: 190 };
+}
+
 export function getAdminStockChartMaximum(highestUnits) {
   return Math.max(50, Math.ceil((Math.max(0, highestUnits) * 1.15) / 10) * 10);
 }
