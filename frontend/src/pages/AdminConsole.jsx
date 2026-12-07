@@ -426,7 +426,11 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
           display: flex; flex-direction: column; min-height: 0;
         }
-        .ad-stock-layout { min-width: 0; min-height: clamp(196px, 22vh, 220px); display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 21vw, 260px); gap: clamp(12px, 1.3vw, 20px); align-items: stretch; }
+        /* Heading over the chart (left column); the alert cards take the right column, top to bottom. */
+        .ad-stock-layout { min-width: 0; min-height: clamp(196px, 22vh, 220px); display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 21vw, 260px); grid-template-rows: auto minmax(0, 1fr); gap: clamp(8px, 1vh, 10px) clamp(12px, 1.3vw, 20px); align-items: stretch; }
+        .ad-stock-layout > .ad-stock-head { grid-column: 1; grid-row: 1; }
+        .ad-stock-layout > .ad-stock-chart-area { grid-column: 1; grid-row: 2; }
+        .ad-stock-layout > .ad-stock-alerts { grid-column: 2; grid-row: 1 / span 2; }
         .ad-stock-chart-area { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; min-width: 0; min-height: clamp(196px, 22vh, 220px); gap: 10px; }
         .ad-stock-chart-content { grid-column: 2; display: flex; min-width: 0; min-height: 0; }
         .ad-stock-chart-content--full { grid-column: 1 / -1; }
@@ -467,9 +471,10 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-alert-chevron { position: absolute; right: 9px; bottom: 3px; color: var(--alert-ink); font-size: 17px; font-weight: 800; line-height: 1; }
         .ad-stock-alert-error { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: #A50E26; font-size: 11px; }
         .ad-stock-panel { flex: 0 0 auto; gap: clamp(8px, 1vh, 10px); padding: clamp(8px, 1.1vh, 12px) clamp(12px, 1.2vw, 20px); border: 1px solid rgba(28,58,94,.08); }
-        .ad-stock-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+        /* Three columns, the middle one the total's, so the total sits centred above the chart. */
+        .ad-stock-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 18px; }
         .ad-stock-subtitle { margin-top: 4px; color: var(--ink-muted); font-size: 13px; }
-        .ad-stock-total { display: flex; flex-direction: column; align-items: flex-end; min-width: 110px; }
+        .ad-stock-total { display: flex; flex-direction: column; align-items: center; min-width: 110px; text-align: center; }
         .ad-stock-total strong { color: var(--navy); font-size: clamp(24px, 2.4vw, 32px); font-weight: 800; line-height: 1; }
         .ad-stock-total > span:last-child { margin-top: 5px; color: var(--ink-muted); font-size: 11px; font-weight: 600; }
         .ad-stock-pills { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: center; gap: 8px; min-height: 0; }
@@ -546,7 +551,8 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         @media (max-width: 900px) {
           .ad-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           .ad-charts { flex: 0 0 auto; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(4, minmax(210px, auto)); overflow: visible; }
-          .ad-stock-layout { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+          .ad-stock-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; min-height: 0; }
+          .ad-stock-layout > .ad-stock-alerts { grid-column: 1; grid-row: 3; }
           .ad-stock-chart-area { min-height: 260px; }
           .ad-stock-chart { min-width: 700px; }
           .ad-stock-chart-skeleton { min-width: 700px; }
@@ -582,8 +588,8 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-stock-alerts { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(80px, auto)); }
         }
         @media (max-width: 560px) {
-          .ad-stock-head { align-items: flex-start; gap: 10px; }
-          .ad-stock-total { min-width: 90px; }
+          .ad-stock-head { grid-template-columns: minmax(0, 1fr) auto; align-items: flex-start; gap: 10px; }
+          .ad-stock-total { min-width: 90px; align-items: flex-end; text-align: right; }
           .ad-stock-total strong { font-size: 24px; }
           .ad-stock-chart-skeleton { min-width: 760px; }
           .ad-stock-chart { min-width: 760px; }

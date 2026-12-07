@@ -85,20 +85,21 @@ export function AdminStockPanelView({ stock, loading = false, error = null, onRe
 
   return (
     <section className="ad-panel ad-stock-panel" aria-labelledby="ad-stock-title">
-      <div className="ad-stock-head">
-        <div>
-          <div className="ad-panel-title" id="ad-stock-title">Current Blood Stock</div>
-          <div className="ad-stock-subtitle">Usable units across all blood banks</div>
-        </div>
-        <div className="ad-stock-total">
-          {view.state === 'loading' ? <span className="ad-stock-skeleton ad-stock-total-skeleton" /> : (
-            <strong>{view.state === 'error' ? '—' : Number(view.totalUsableUnits).toLocaleString()}</strong>
-          )}
-          <span>Total usable units</span>
-        </div>
-      </div>
-
+      {/* The heading sits inside the layout, above the chart only, with the total centred in it, so the
+          alert cards beside it (children) run the full height of the panel. */}
       <div className="ad-stock-layout">
+        <div className="ad-stock-head">
+          <div>
+            <div className="ad-panel-title" id="ad-stock-title">Current Blood Stock</div>
+            <div className="ad-stock-subtitle">Usable units across all blood banks</div>
+          </div>
+          <div className="ad-stock-total">
+            {view.state === 'loading' ? <span className="ad-stock-skeleton ad-stock-total-skeleton" /> : (
+              <strong>{view.state === 'error' ? '—' : Number(view.totalUsableUnits).toLocaleString()}</strong>
+            )}
+            <span>Total usable units</span>
+          </div>
+        </div>
         <div className="ad-stock-chart-area">
           {view.state === 'loading' ? (
             <div className="ad-stock-pills" aria-label="Loading stock statuses">
