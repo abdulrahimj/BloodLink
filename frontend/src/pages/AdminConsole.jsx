@@ -579,7 +579,9 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-stock-chart-area { min-height: 0; gap: 6px; }
           .ad-stock-alerts { min-height: 0; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 6px; }
           .ad-stock-alert-card { min-height: 0; padding: 6px 9px; }
-          .ad-stock-chart { height: 100%; }
+          /* Width follows the height at the chart's own proportions (its inline aspect-ratio), at most the space
+             available, centred: on a wide screen the chart is narrower rather than stretched sideways. */
+          .ad-stock-chart { height: 100%; width: auto; max-width: 100%; margin: 0 auto; }
           .ad-stock-chart-skeleton { height: 100%; }
           .ad-stock-message, .ad-stock-empty { min-height: 0; }
           .ad-charts { flex: 1 1 0; min-height: 0; gap: clamp(6px, .7vw, 10px); }
