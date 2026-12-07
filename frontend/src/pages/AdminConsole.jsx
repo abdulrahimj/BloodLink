@@ -443,8 +443,8 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-alert-card--clickable { cursor: pointer; transition: transform .18s ease, box-shadow .18s ease; }
         .ad-stock-alert-card--clickable:hover { transform: translateY(-1px); box-shadow: 0 4px 8px rgba(17,24,39,.045), 0 12px 24px rgba(28,58,94,.1); }
         .ad-stock-alert-copy { order: 1; display: flex; flex: 1 1 auto; flex-direction: column; justify-content: center; min-width: 0; overflow: hidden; gap: 3px; }
-        .ad-stock-alert-top { min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
-        .ad-stock-alert-top h2 { overflow: hidden; min-width: 0; margin: 0; color: var(--alert-ink); font-size: 11px; font-weight: 750; letter-spacing: .045em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+        .ad-stock-alert-top { min-width: 0; display: flex; flex-direction: row; align-items: baseline; gap: 7px; }
+        .ad-stock-alert-top h2 { flex: 1 1 auto; overflow: hidden; min-width: 0; margin: 0; color: var(--alert-ink); font-size: 11px; font-weight: 750; letter-spacing: .045em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
         .ad-stock-alert-icon { order: 2; flex: 0 0 36px; width: 36px; height: 36px; display: grid; place-items: center; margin-left: auto; border-radius: 50%; color: #FFF; background: var(--alert-accent); }
         .ad-stock-alert-icon svg { width: 19px; height: 19px; }
         .ad-stock-alert-icon--critical { background: var(--red); }
@@ -456,7 +456,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-alert-groups { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; }
         .ad-stock-alert-groups span { flex: 0 0 auto; overflow: hidden; max-width: 100%; padding: 1px 3px; border: 1px solid rgba(200,16,46,.18); border-radius: 999px; background: rgba(255,255,255,.75); color: #A50E26; font-size: 11px; font-weight: 750; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
         .ad-stock-alert-note { overflow: hidden; color: var(--alert-ink); font-size: 11px; font-weight: 650; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
-        .ad-stock-alert-number-skeleton { width: 28px; height: 19px; border-radius: 4px; }
+        .ad-stock-alert-number-skeleton { flex: 0 0 auto; width: 28px; height: 19px; border-radius: 4px; }
         .ad-stock-alert-line-skeleton { width: 82%; height: 8px; border-radius: 4px; }
         .ad-stock-alert-line-skeleton.short { width: 52%; }
         .ad-stock-alert-loading { display: flex; flex-direction: column; gap: 4px; }

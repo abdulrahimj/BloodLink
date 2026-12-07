@@ -75,13 +75,14 @@ export function AdminStockAlertsView({ alerts, loading = false, error = null, on
           >
             <AlertIcon kind={card.displayIcon ?? card.icon} tone={card.tone} state={card.state} />
             <div className="ad-stock-alert-copy">
+              {/* The number and the title sit on one line, number first ("1 CRITICAL GROUPS"). */}
               <div className="ad-stock-alert-top">
-                <h2 id={`ad-stock-alert-${card.key}`}>{card.title}</h2>
                 {card.state === 'loading' ? (
                   <span className="ad-stock-skeleton ad-stock-alert-number-skeleton" />
                 ) : card.state !== 'error' && (
                   <span className="ad-stock-alert-value">{Number(card.value).toLocaleString()}</span>
                 )}
+                <h2 id={`ad-stock-alert-${card.key}`}>{card.title}</h2>
               </div>
               {card.state === 'loading' ? (
                 <div className="ad-stock-alert-loading" aria-label={`Loading ${card.title}`}>
