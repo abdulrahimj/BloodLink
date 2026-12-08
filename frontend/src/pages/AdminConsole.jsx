@@ -379,7 +379,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         }
 
         /* ===== STAT CARDS ===== */
-        .ad-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(8px, .8vw, 14px); }
+        .ad-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--ad-stats-gap); }
         .ad-stat {
           background: var(--stat-background, var(--card-bg)); border: 1px solid rgba(28,58,94,.1); border-radius: var(--radius);
           box-shadow: 0 2px 7px rgba(28,58,94,.055), inset 0 1px 0 rgba(255,255,255,.72);
@@ -404,7 +404,9 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-i-green { background: var(--green); }
         .ad-i-amber { background: var(--amber); }
 
+        /* Shared by the stat-card row and the stock panel, so the alert cards can line up under the last stat card. */
         .ad-dashboard-view {
+          --ad-stats-gap: clamp(8px, .8vw, 14px); --ad-stock-pad-x: clamp(12px, 1.2vw, 20px);
           flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column;
           gap: clamp(6px, .8vh, 9px); overflow-y: auto; overflow-x: hidden; padding: 0 2px 2px 0;
         }
@@ -461,7 +463,17 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-alert-card--clickable .ad-stock-alert-icon { margin-right: 12px; }
         .ad-stock-alert-chevron { position: absolute; right: 9px; bottom: 3px; color: var(--alert-ink); font-size: 17px; font-weight: 800; line-height: 1; }
         .ad-stock-alert-error { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: #A50E26; font-size: 11px; }
-        .ad-stock-panel { flex: 0 0 auto; gap: clamp(8px, 1vh, 10px); padding: clamp(8px, 1.1vh, 12px) clamp(12px, 1.2vw, 20px); border: 1px solid rgba(28,58,94,.08); }
+        .ad-stock-panel { flex: 0 0 auto; gap: clamp(8px, 1vh, 10px); padding: clamp(8px, 1.1vh, 12px) var(--ad-stock-pad-x); border: 1px solid rgba(28,58,94,.08); }
+        /* From 1025px, where all five stat cards share one row, the alert cards (a column on the right) line up with the
+           Pending Requests card above:
+           the same width as one of the five stat cards, and running to the panel's outer right edge, where that card
+           ends. Percentages here are of the layout, which is the panel minus its side padding and 1px border on each
+           side, so the panel's width is 100% + 2 × edge; a stat card is (that − 4 gaps) / 5; the track is a stat card
+           minus the edge the cards reach into with their negative margin. */
+        @media (min-width: 1025px) {
+          .ad-stock-layout { --ad-alerts-edge: calc(var(--ad-stock-pad-x) + 1px); grid-template-columns: minmax(0, 1fr) calc((100% + 2 * var(--ad-alerts-edge) - 4 * var(--ad-stats-gap)) / 5 - var(--ad-alerts-edge)); }
+          .ad-stock-layout > .ad-stock-alerts { margin-right: calc(-1 * var(--ad-alerts-edge)); }
+        }
         /* Three columns, the middle one the total's, so the total sits centred above the chart. */
         .ad-stock-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 18px; }
         .ad-stock-subtitle { margin-top: 4px; color: var(--ink-muted); font-size: 13px; }
@@ -565,7 +577,8 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
             display: grid; grid-template-rows: auto minmax(0, 2fr) minmax(0, 3fr);
             gap: clamp(6px, .7vh, 8px); overflow: hidden;
           }
-          .ad-stock-panel { min-height: 0; gap: clamp(5px, .6vh, 8px); padding: clamp(6px, .8vh, 8px) clamp(10px, 1vw, 16px); }
+          .ad-dashboard-view { --ad-stock-pad-x: clamp(10px, 1vw, 16px); }
+          .ad-stock-panel { min-height: 0; gap: clamp(5px, .6vh, 8px); padding: clamp(6px, .8vh, 8px) var(--ad-stock-pad-x); }
           .ad-stock-layout { flex: 1 1 0; min-height: 0; }
           .ad-stock-chart-area { min-height: 0; gap: 6px; }
           .ad-stock-alerts { min-height: 0; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 6px; }
