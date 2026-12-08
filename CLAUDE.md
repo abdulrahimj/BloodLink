@@ -1831,7 +1831,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       `refreshesAdminStock` also reacts to LOW_STOCK_ALERT and the two batch notices, though those are addressed to bank staff,
       so in practice the poll does it. Card and chart logic in `lib/adminStockPanel.js` and `lib/adminStockAlerts.js` (tested,
       with `adminStockDashboard.test.js`). **The dashboard fits the window at 1100px wide and 720px high or more**
-      (`ADMIN_DASHBOARD_MIN_WIDTH` / `_HEIGHT`) and scrolls below either, text never under 11px.
+      (`ADMIN_DASHBOARD_MIN_WIDTH` / `_HEIGHT`) and scrolls below either, text never under 11px. The stock chart never scrolls sideways: `AdminStockPanel` measures its box and draws it at the box’s proportions (`getAdminStockChartGeometry(compact, box)`, at least 600 units across, 300 on a phone), scaled evenly. From 1025px the three alert cards are exactly as wide as the Pending Requests card above them and line up with it; a card under 230px wide hides its icon.
     - **Sample data for the trends.** Demo seed `V908` adds older donations by existing demo donors (each at least 120 days
       before their first), and `V909` adds 20–200 fictional donor registrations per month, January–November 2026 (phones from
       `+23276000220`). **`V34` and `V35` are in the main migration folder but act only on a database named `bloodlink_dev`**

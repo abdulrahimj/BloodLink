@@ -78,12 +78,36 @@ function useMatchesMedia(query) {
 }
 
 /**
+ * The size in pixels of an element, following changes, and a ref callback to attach it with; null before the first
+ * measurement and where there is no ResizeObserver (server rendering, tests).
+ */
+function useElementSize() {
+  const [element, setElement] = useState(null);
+  const [size, setSize] = useState(null);
+  useEffect(() => {
+    if (!element || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      // Whole pixels, so a sub-pixel wobble does not redraw the chart.
+      setSize((previous) => (previous && previous.width === Math.round(width) && previous.height === Math.round(height)
+        ? previous : { width: Math.round(width), height: Math.round(height) }));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return [setElement, size];
+}
+
+/**
  * The panel itself. On a phone (ADMIN_STOCK_COMPACT_QUERY) the chart is drawn on the compact geometry, so all eight
- * groups fit the screen without sideways scrolling; `compact` overrides the screen check (tests).
+ * groups fit the screen; `compact` overrides the screen check (tests). The chart's box is measured and the drawing
+ * takes its proportions (getAdminStockChartGeometry), so the chart always fits its space: no sideways scrolling and
+ * nothing squashed.
  */
 export function AdminStockPanelView({ stock, loading = false, error = null, onRetry, children, compact }) {
   const onPhone = useMatchesMedia(ADMIN_STOCK_COMPACT_QUERY);
-  const geometry = getAdminStockChartGeometry(compact ?? onPhone);
+  const [chartBoxRef, chartBox] = useElementSize();
+  const geometry = getAdminStockChartGeometry(compact ?? onPhone, chartBox);
   const { plotLeft, plotRight, plotTop, plotBottom } = geometry;
   const view = getAdminStockPanelView({ stock, loading, error });
   const maxUnits = view.groups?.reduce((max, group) => Math.max(max, group.units), 0) ?? 0;
@@ -133,7 +157,7 @@ export function AdminStockPanelView({ stock, loading = false, error = null, onRe
             </div>
           )}
           <div className={`ad-stock-chart-content${view.state === 'chart' ? '' : ' ad-stock-chart-content--full'}`}>
-            {view.state === 'loading' && <div className="ad-stock-chart-scroll"><StockSkeleton /></div>}
+            {view.state === 'loading' && <div className="ad-stock-chart-box"><StockSkeleton /></div>}
             {view.state === 'error' && (
               <div className="ad-stock-message" role="alert">
                 <span>{view.message}</span>
@@ -142,11 +166,10 @@ export function AdminStockPanelView({ stock, loading = false, error = null, onRe
             )}
             {view.state === 'empty' && <div className="ad-stock-empty" role="status">{view.message}</div>}
             {view.state === 'chart' && (
-              <div className="ad-stock-chart-scroll" role="region" aria-label="Scrollable blood stock chart">
-                {/* The aspect ratio lets the desktop dashboard cap the chart's width at its own proportions
-                    (AdminConsole's fit-to-window rule), so a wide screen does not stretch it sideways. */}
-                <svg className="ad-stock-chart" viewBox={`0 0 ${geometry.width} ${geometry.height}`} preserveAspectRatio="none" role="img"
-                     style={{ aspectRatio: `${geometry.width} / ${geometry.height}` }}
+              <div className="ad-stock-chart-box" ref={chartBoxRef}>
+                {/* The drawing has the box's proportions, so scaling it evenly ("meet") fills the box exactly; only a
+                    box narrower than the smallest readable drawing leaves space above and below. */}
+                <svg className="ad-stock-chart" viewBox={`0 0 ${geometry.width} ${geometry.height}`} preserveAspectRatio="xMidYMid meet" role="img"
                      aria-label={`Usable units by blood group, with Critical below ${view.criticalBelow}, Low below ${view.lowBelow}, and Healthy at ${view.lowBelow} or more`}>
                   <defs>
                     <linearGradient id="ad-stock-area-gradient" x1="0" y1="0" x2="0" y2="1">

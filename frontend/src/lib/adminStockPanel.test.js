@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  ADMIN_STOCK_CHART_MIN_WIDTH,
   ADMIN_STOCK_COMPACT_QUERY,
   getAdminStockChartGeometry,
   getAdminStockChartMaximum,
@@ -98,4 +99,26 @@ test('the compact stock chart fits all eight groups on a phone, the wide one is 
   assert.ok((compact.plotRight - compact.plotLeft) / 8 >= 32);
   assert.ok(compact.plotLeft >= 30 && compact.plotRight <= compact.width);
   assert.equal(ADMIN_STOCK_COMPACT_QUERY, '(max-width: 560px)');
+});
+
+test('the stock chart takes the proportions of the space it is drawn in, so it fits without scrolling', () => {
+  // 793 × 208 px (a 1440 × 900 screen): 250 tall, so 250 × 793 / 208 ≈ 953 across, the plot keeping its 36-unit right margin.
+  const desktop = getAdminStockChartGeometry(false, { width: 793, height: 208 });
+  assert.deepEqual([desktop.width, desktop.height, desktop.plotLeft, desktop.plotRight], [953, 250, 64, 917]);
+  assert.ok(Math.abs(desktop.width / desktop.height - 793 / 208) < 0.01);
+
+  // A wide, short box spreads the groups out instead of stretching them.
+  const wideShort = getAdminStockChartGeometry(false, { width: 1300, height: 200 });
+  assert.equal(wideShort.width, 1625);
+
+  // A box too narrow for its height keeps the smallest drawing that leaves the groups readable.
+  const narrow = getAdminStockChartGeometry(false, { width: 300, height: 260 });
+  assert.equal(narrow.width, ADMIN_STOCK_CHART_MIN_WIDTH.wide);
+  assert.ok((narrow.plotRight - narrow.plotLeft) / 8 >= 60);
+  const phone = getAdminStockChartGeometry(true, { width: 200, height: 230 });
+  assert.equal(phone.width, ADMIN_STOCK_CHART_MIN_WIDTH.compact);
+  assert.ok((phone.plotRight - phone.plotLeft) / 8 >= 32);
+
+  // No size yet (before the first measurement): the fixed drawing.
+  assert.equal(getAdminStockChartGeometry(false, { width: 0, height: 0 }).width, 1040);
 });

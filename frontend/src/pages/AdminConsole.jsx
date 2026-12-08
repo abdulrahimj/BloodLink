@@ -461,6 +461,13 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-alert-link:focus-visible { outline: 3px solid var(--navy); outline-offset: -4px; }
         .ad-stock-alert-card--clickable .ad-stock-alert-copy, .ad-stock-alert-card--clickable .ad-stock-alert-icon, .ad-stock-alert-card--clickable .ad-stock-alert-chevron { pointer-events: none; }
         .ad-stock-alert-card--clickable .ad-stock-alert-icon { margin-right: 12px; }
+        /* Each card measures itself: one narrower than 230px (lined up under the Pending Requests card on a laptop) drops
+           its icon, which only repeats what the card's colour says, so the number, title and lines under it keep their
+           words instead of ending in "…". */
+        .ad-stock-alert-card { container: ad-stock-alert-card / inline-size; }
+        @container ad-stock-alert-card (max-width: 229px) {
+          .ad-stock-alert-icon { display: none; }
+        }
         .ad-stock-alert-chevron { position: absolute; right: 9px; bottom: 3px; color: var(--alert-ink); font-size: 17px; font-weight: 800; line-height: 1; }
         .ad-stock-alert-error { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: #A50E26; font-size: 11px; }
         .ad-stock-panel { flex: 0 0 auto; gap: clamp(8px, 1vh, 10px); padding: clamp(8px, 1.1vh, 12px) var(--ad-stock-pad-x); border: 1px solid rgba(28,58,94,.08); }
@@ -489,8 +496,11 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-pill--low i, .ad-stock-legend-item--low i { background: var(--amber); }
         .ad-stock-pill--healthy { color: #17643A; background: rgba(30,127,69,.09); border-color: rgba(30,127,69,.18); }
         .ad-stock-pill--healthy i, .ad-stock-legend-item--healthy i { background: var(--green); }
-        .ad-stock-chart-scroll { flex: 1 1 auto; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow-x: auto; overflow-y: hidden; }
-        .ad-stock-chart { display: block; width: 100%; min-width: 820px; height: 100%; }
+        /* The chart's box takes the space the layout gives it; the chart (and its loading skeleton) is laid over it, so
+           it never sizes the box. AdminStockPanel measures the box and draws the chart at its proportions, so the chart
+           fits it exactly: no minimum width, no sideways scrolling. */
+        .ad-stock-chart-box { position: relative; flex: 1 1 auto; width: 100%; min-width: 0; min-height: 0; overflow: hidden; }
+        .ad-stock-chart { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
         .ad-stock-axis-title { fill: var(--ink-muted); font-size: 12px; font-weight: 600; }
         .ad-stock-axis-label { fill: var(--ink-muted); font-size: 12px; font-family: inherit; }
         .ad-stock-baseline { stroke: #C9CED6; stroke-width: 1; }
@@ -524,7 +534,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-retry { border: 0; border-radius: 6px; padding: 7px 12px; background: var(--navy); color: #FFF; font: inherit; font-weight: 700; cursor: pointer; }
         .ad-stock-retry:hover { background: var(--navy-soft); }
         .ad-stock-retry:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
-        .ad-stock-chart-skeleton { width: 100%; min-width: 820px; height: 190px; }
+        .ad-stock-chart-skeleton { position: absolute; inset: 0; }
         .ad-stock-chart-skeleton svg { display: block; width: 100%; height: 100%; }
         .ad-stock-skeleton-grid { stroke: #E8ECF1; stroke-width: 1; }
         .ad-stock-skeleton-line { fill: none; stroke: #D7DEE7; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -560,8 +570,6 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-stock-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; min-height: 0; }
           .ad-stock-layout > .ad-stock-alerts { grid-column: 1; grid-row: 3; }
           .ad-stock-chart-area { min-height: 260px; }
-          .ad-stock-chart { min-width: 700px; }
-          .ad-stock-chart-skeleton { min-width: 700px; }
           .ad-stock-alerts { min-height: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; }
           .ad-stock-alert-card { min-height: 88px; }
         }
@@ -583,10 +591,6 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-stock-chart-area { min-height: 0; gap: 6px; }
           .ad-stock-alerts { min-height: 0; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 6px; }
           .ad-stock-alert-card { min-height: 0; padding: 6px 9px; }
-          /* Width follows the height at the chart's own proportions (its inline aspect-ratio), at most the space
-             available, centred: on a wide screen the chart is narrower rather than stretched sideways. */
-          .ad-stock-chart { height: 100%; width: auto; max-width: 100%; margin: 0 auto; }
-          .ad-stock-chart-skeleton { height: 100%; }
           .ad-stock-message, .ad-stock-empty { min-height: 0; }
           .ad-charts { flex: 1 1 0; min-height: 0; gap: clamp(6px, .7vw, 10px); }
           .ad-charts > .ad-panel { overflow: hidden; }
@@ -605,8 +609,6 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-stock-chart-area { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); min-height: 290px; }
           .ad-stock-pills { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
           .ad-stock-chart-content { grid-column: 1; }
-          .ad-stock-chart-skeleton { min-width: 0; }
-          .ad-stock-chart { min-width: 0; }
           .ad-stock-message { flex-direction: column; }
         }
 

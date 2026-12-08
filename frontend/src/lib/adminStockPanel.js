@@ -9,15 +9,28 @@ const STOCK_NOTICES = new Set(['LOW_STOCK_ALERT', 'BATCH_EXPIRED', 'BATCH_EXPIRY
 /** Phones: the stock chart switches to its compact drawing. Matches the 560px phone rule in AdminConsole's styles. */
 export const ADMIN_STOCK_COMPACT_QUERY = '(max-width: 560px)';
 
+/** The narrowest drawing, in SVG units, that still gives each of the eight groups room for its labels. */
+export const ADMIN_STOCK_CHART_MIN_WIDTH = { wide: 600, compact: 300 };
+
 /**
  * The stock chart's drawing area, in SVG units. The wide one (1040 across) suits desktops and tablets. The compact
  * one (330 across) is close to a phone's real width, so all eight groups fit with no sideways scrolling and the text
  * is drawn at about its real size; it has no room for the rotated "Units" title or the status words under the axis.
+ *
+ * Given `box`, the size in pixels of the space the chart is drawn in, the drawing takes that space's proportions: the
+ * height stays, the width becomes height × box width ÷ box height, and the plot spreads across it. Scaled to the box
+ * evenly, the chart then fills it exactly, never wider than the screen and never squashed sideways. A box narrower
+ * than those proportions allow gets ADMIN_STOCK_CHART_MIN_WIDTH, and the chart is drawn smaller, centred, to fit.
  */
-export function getAdminStockChartGeometry(compact = false) {
-  return compact
+export function getAdminStockChartGeometry(compact = false, box = null) {
+  const base = compact
     ? { compact: true, width: 330, height: 230, plotLeft: 34, plotRight: 322, plotTop: 20, plotBottom: 190 }
     : { compact: false, width: 1040, height: 250, plotLeft: 64, plotRight: 1004, plotTop: 20, plotBottom: 190 };
+  if (!(box?.width > 0 && box?.height > 0)) return base;
+
+  const minimum = compact ? ADMIN_STOCK_CHART_MIN_WIDTH.compact : ADMIN_STOCK_CHART_MIN_WIDTH.wide;
+  const width = Math.max(minimum, Math.round((base.height * box.width) / box.height));
+  return { ...base, width, plotRight: width - (base.width - base.plotRight) };
 }
 
 export function getAdminStockChartMaximum(highestUnits) {
