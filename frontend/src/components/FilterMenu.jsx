@@ -14,18 +14,23 @@ import {
  *
  * Props:
  * - ariaLabel: what the menu filters ("Filter by role"), read before its value.
- * - allLabel: the first option, value "" ("All roles").
+ * - allLabel: the first option, value "" ("All roles"); leave it out for a menu with no "All" (a page size).
  * - groups: [{ heading?, options: [{ value, label, tone?, icon? }] }] — a heading is shown above its group; a
  *   tone draws a coloured dot before the label (fm-dot--<tone>), an icon a small picture.
  * - value / onChange(value): the chosen value, "" for All. onChange is called only when it changes.
- * - className: on the outer element, so the page can size it as a flex item; isSet tints the button.
+ * - className: on the outer element, so the page can size it as a flex item; buttonClassName: on the button, for the
+ *   page's own look. A filter menu with "All" gets is-set on its button while something else is chosen (to tint it).
+ * - compact: a narrow list, for short values such as page sizes.
  * Logic (placement, keys, typing) is in lib/filterMenu.js, tested.
  */
-export default function FilterMenu({ ariaLabel, allLabel, groups, value, onChange, className = "" }) {
+export default function FilterMenu({
+  ariaLabel, allLabel = null, groups, value, onChange, className = "", buttonClassName = "", compact = false,
+}) {
   const baseId = useId();
   const options = flattenMenuOptions(allLabel, groups);
   const selected = selectedMenuIndex(options, value);
   const hasMarkers = options.some((option) => option.tone || option.icon);
+  const isSet = allLabel != null && value !== "";
 
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(selected);
@@ -146,7 +151,7 @@ export default function FilterMenu({ ariaLabel, allLabel, groups, value, onChang
     const isSelected = index === selected;
     return (
       <div
-        key={option.value || "all"} id={optionId(index)} role="option" aria-selected={isSelected}
+        key={option.value === "" ? "all" : option.value} id={optionId(index)} role="option" aria-selected={isSelected}
         className={`fm-option${index === active ? " is-active" : ""}${isSelected ? " is-selected" : ""}`}
         onMouseMove={() => { if (active !== index) setActive(index); }}
         onMouseDown={(event) => event.preventDefault()}
@@ -164,14 +169,15 @@ export default function FilterMenu({ ariaLabel, allLabel, groups, value, onChang
   }
 
   const label = menuTriggerLabel(options, value);
-  let index = 1;
+  const hasAll = allLabel != null;
+  let index = hasAll ? 1 : 0;
 
   return (
     <div className={`fm ${className}`} ref={rootRef}>
       <style>{STYLES}</style>
       <button
         type="button" ref={buttonRef}
-        className={`ad-users-select fm-trigger${value ? " is-set" : ""}`}
+        className={`${buttonClassName} fm-trigger${isSet ? " is-set" : ""}`}
         aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
         aria-label={`${ariaLabel}: ${label}`}
         onClick={() => (open ? closeMenu(true) : openMenu())}
@@ -184,7 +190,7 @@ export default function FilterMenu({ ariaLabel, allLabel, groups, value, onChang
         <div
           id={listId} ref={listRef} role="listbox" tabIndex={-1} aria-label={ariaLabel}
           aria-activedescendant={optionId(active)}
-          className={`fm-list${placement?.openUp ? " is-up" : ""}`}
+          className={`fm-list${compact ? " fm-list--compact" : ""}${placement?.openUp ? " is-up" : ""}`}
           style={placement
             ? {
               left: placement.left, width: placement.width, maxWidth: "none", maxHeight: placement.maxHeight,
@@ -193,13 +199,13 @@ export default function FilterMenu({ ariaLabel, allLabel, groups, value, onChang
             : { left: 0, top: 0, visibility: "hidden" }}
           onKeyDown={onListKeyDown}
         >
-          {renderOption(options[0], 0)}
+          {hasAll && renderOption(options[0], 0)}
           {groups.map((group, groupIndex) => {
             const headingId = `${baseId}-group-${groupIndex}`;
             const rows = group.options.map((option) => renderOption(option, index++));
             return (
               <div key={group.heading ?? groupIndex} role="group" aria-labelledby={group.heading ? headingId : undefined}>
-                <div className="fm-divider" role="presentation" />
+                {(hasAll || groupIndex > 0) && <div className="fm-divider" role="presentation" />}
                 {group.heading && <div id={headingId} className="fm-heading" role="presentation">{group.heading}</div>}
                 {rows.length ? rows : <div className="fm-none" role="presentation">None yet</div>}
               </div>
@@ -257,6 +263,8 @@ const STYLES = `
     display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 7px 10px; border-radius: 8px;
     color: #344054; font-weight: 500; line-height: 1.3; cursor: pointer; user-select: none;
   }
+  .fm-list--compact { min-width: 84px; }
+  .fm-list--compact .fm-option { min-height: 32px; padding: 6px 9px; font-variant-numeric: tabular-nums; }
   .fm-option.is-active { background: #F2F4F7; }
   .fm-option.is-selected { color: #1C3A5E; font-weight: 650; background: #EEF2F7; }
   .fm-option.is-selected.is-active { background: #E4EAF2; }

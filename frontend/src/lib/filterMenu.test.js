@@ -23,6 +23,16 @@ test("the All option comes first, then every group's options in order", () => {
   assert.deepEqual(flattenMenuOptions("All roles", []), [{ value: "", label: "All roles" }]);
 });
 
+test("a menu with no All option is just its options, and its chosen value is matched exactly (numbers too)", () => {
+  const sizes = flattenMenuOptions(null, [{ options: [10, 13].map((n) => ({ value: n, label: String(n) })) }]);
+  assert.deepEqual(sizes.map((o) => o.value), [10, 13]);
+  assert.equal(menuTriggerLabel(sizes, 13), "13");
+  assert.equal(selectedMenuIndex(sizes, 13), 1);
+  assert.equal(selectedMenuIndex(sizes, "13"), 0);
+  assert.equal(menuTriggerLabel(sizes, 99), "10");
+  assert.equal(menuTriggerLabel([], ""), "");
+});
+
 test("the closed menu shows the chosen option, or All when nothing or an unknown value is chosen", () => {
   assert.equal(menuTriggerLabel(OPTIONS, "hospital:1"), "Holy Spirit Hospital");
   assert.equal(menuTriggerLabel(OPTIONS, ""), "All facilities");

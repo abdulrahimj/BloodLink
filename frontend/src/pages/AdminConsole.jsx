@@ -731,12 +731,6 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           border-top: 1px solid var(--line);
         }
         .ad-log-size { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--ink-muted); }
-        .ad-log-size select {
-          font-family: inherit; font-size: 13px; font-weight: 700; color: var(--ink);
-          border: 1.5px solid var(--line); border-radius: 6px; background: #FFF;
-          padding: 3px clamp(5px, .5vw, 8px); cursor: pointer;
-        }
-        .ad-log-size select:focus { outline: none; border-color: var(--navy); }
         .ad-log-nav { display: flex; align-items: center; gap: clamp(7px, .9vw, 12px); }
         .ad-log-page-label { font-size: 13px; font-weight: 700; color: #3A3A3A; white-space: nowrap; }
 
@@ -986,7 +980,16 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         /* The table's own frame separates it from the pager, so no rule or padding above. */
         .ad-dt-pager { border-top: 0; padding-top: 0; }
         .ad-dt-pager .ad-log-page-label { margin-right: auto; color: #475467; font-weight: 600; font-variant-numeric: tabular-nums; }
-        .ad-dt-pager .ad-log-size select { border-width: 1px; border-color: #D0D5DD; border-radius: 7px; }
+        /* Rows per page (PageSizeMenu): a small button in the pager's own style, the same height as Previous / Next. */
+        .ad-size-menu .ad-size-btn {
+          gap: 6px; padding: 5px 8px 5px 10px; border: 1px solid #D0D5DD; border-radius: 7px; background: #FFF;
+          box-shadow: 0 1px 2px rgba(16,24,40,.05); color: #344054; font-size: 13px; font-weight: 700; line-height: 16px;
+          font-variant-numeric: tabular-nums; transition: border-color .15s ease, box-shadow .15s ease;
+        }
+        .ad-size-menu .ad-size-btn .fm-chevron { width: 14px; height: 14px; }
+        .ad-size-menu .ad-size-btn:hover { border-color: #98A2B3; }
+        .ad-size-menu .ad-size-btn[aria-expanded="true"],
+        .ad-size-menu .ad-size-btn:focus-visible { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
         .ad-dt-page-of { font-size: 13px; font-weight: 700; color: #344054; white-space: nowrap; font-variant-numeric: tabular-nums; }
         .ad-dt-page {
           display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px 5px 9px;
@@ -1612,13 +1615,14 @@ function UserAccountsView({ user, onAccountsChanged, banks, hospitals, waitingRe
             />
           </div>
           <FilterMenu
-            className="ad-users-filter" ariaLabel="Filter by role" allLabel="All roles"
+            className="ad-users-filter" buttonClassName="ad-users-select" ariaLabel="Filter by role" allLabel="All roles"
             groups={[{ options: USER_ACCOUNT_ROLE_FILTERS.map((role) => ({ value: role, label: ROLE_LABEL[role], tone: ROLE_TONE[role] })) }]}
             value={query.role} onChange={(role) => changeQuery({ role })}
           />
           {/* A blood bank or a hospital by name; donors and administrators belong to neither, so they never match one. */}
           <FilterMenu
-            className="ad-users-filter ad-users-filter--facility" ariaLabel="Filter by facility" allLabel="All facilities"
+            className="ad-users-filter ad-users-filter--facility" buttonClassName="ad-users-select"
+            ariaLabel="Filter by facility" allLabel="All facilities"
             groups={[
               { heading: "Blood Banks", options: banks.map((bank) => ({ value: facilityFilterValue("bank", bank.id), label: bank.name, icon: <BankIcon /> })) },
               { heading: "Hospitals", options: hospitals.map((hospital) => ({ value: facilityFilterValue("hospital", hospital.id), label: hospital.name, icon: <HospitalIcon /> })) },
@@ -1626,7 +1630,7 @@ function UserAccountsView({ user, onAccountsChanged, banks, hospitals, waitingRe
             value={query.facility} onChange={(facility) => changeQuery({ facility })}
           />
           <FilterMenu
-            className="ad-users-filter" ariaLabel="Filter by status" allLabel="All statuses"
+            className="ad-users-filter" buttonClassName="ad-users-select" ariaLabel="Filter by status" allLabel="All statuses"
             groups={[{ options: USER_ACCOUNT_STATUSES.map((status) => ({ ...status, tone: STATUS_TONE[status.value] })) }]}
             value={query.status} onChange={(status) => changeQuery({ status })}
           />
@@ -1727,12 +1731,10 @@ function UserAccountsView({ user, onAccountsChanged, banks, hospitals, waitingRe
         {/* "Showing 1-13 of N", Previous / Next (disabled at either end) around "Page 1 of N", and a page
             size limited to what fits on screen without scrolling. */}
         <div className="ad-log-pager ad-dt-pager">
-          <label className="ad-log-size">
-            Rows per page
-            <select value={query.size} onChange={(e) => changeQuery({ size: Number(e.target.value) })}>
-              {USER_ACCOUNT_PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </label>
+          <div className="ad-log-size">
+            <span aria-hidden="true">Rows per page</span>
+            <PageSizeMenu sizes={USER_ACCOUNT_PAGE_SIZES} value={query.size} onChange={(size) => changeQuery({ size })} />
+          </div>
           <span className="ad-log-page-label">{describeShowingRange(query.page, query.size, totalElements)}</span>
           <div className="ad-log-nav">
             <button
@@ -2773,12 +2775,10 @@ function AuditLogView() {
       </div>
       {pageData && (
         <div className="ad-log-pager ad-dt-pager">
-          <label className="ad-log-size">
-            Rows per page
-            <select value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0); }}>
-              {AUDIT_LOG_PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </label>
+          <div className="ad-log-size">
+            <span aria-hidden="true">Rows per page</span>
+            <PageSizeMenu sizes={AUDIT_LOG_PAGE_SIZES} value={size} onChange={(next) => { setSize(next); setPage(0); }} />
+          </div>
           <span className="ad-log-page-label">{describeShowingRange(page, size, totalElements)}</span>
           <div className="ad-log-nav">
             <button
@@ -3096,6 +3096,20 @@ function roleTone(role) {
  * A column header that sorts the table by its column: a button inside the header cell, with aria-sort on the cell
  * so a screen reader announces the column and direction. The arrow shows only on the sorted column (and on hover).
  */
+/**
+ * "Rows per page" beside a table's pager: the same designed menu as the User Accounts filters, small and with no
+ * "All" option. Near the bottom of the window it opens upwards. A screen reader hears "Rows per page: 13".
+ */
+function PageSizeMenu({ sizes, value, onChange }) {
+  return (
+    <FilterMenu
+      className="ad-size-menu" buttonClassName="ad-size-btn" ariaLabel="Rows per page" compact
+      groups={[{ options: sizes.map((n) => ({ value: n, label: String(n) })) }]}
+      value={value} onChange={onChange}
+    />
+  );
+}
+
 function SortableHeader({ column, label, className, query, onSort }) {
   const ariaSort = ariaSortForColumn(query, column);
   return (

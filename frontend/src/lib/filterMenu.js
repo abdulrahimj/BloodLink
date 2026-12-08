@@ -10,22 +10,24 @@ export const MENU_GAP = 6;
 export const MENU_EDGE_MARGIN = 8;
 
 /**
- * Every option in the order it is shown: the "All" option (value "") first, then each group's options.
+ * Every option in the order it is shown: the "All" option (value "") first, then each group's options. A menu with
+ * no "All" (allLabel null or undefined — a page size, say) is just its groups' options.
  * The arrow keys, typed letters and the list's ids all count positions in this one list.
  */
 export function flattenMenuOptions(allLabel, groups) {
-  return [{ value: "", label: allLabel }, ...groups.flatMap((group) => group.options)];
+  const options = groups.flatMap((group) => group.options);
+  return allLabel == null ? options : [{ value: "", label: allLabel }, ...options];
 }
 
-/** Where the chosen value sits in the list; the "All" option (0) when nothing, or a value no longer offered, is chosen. */
+/** Where the chosen value sits in the list; the first option (0) when nothing, or a value no longer offered, is chosen. */
 export function selectedMenuIndex(options, value) {
   const index = options.findIndex((option) => option.value === value);
   return index === -1 ? 0 : index;
 }
 
-/** The text on the closed menu: the chosen option's name, or the "All" option's when nothing is chosen. */
+/** The text on the closed menu: the chosen option's name, or the first option's ("All …") when nothing is chosen. */
 export function menuTriggerLabel(options, value) {
-  return options[selectedMenuIndex(options, value)].label;
+  return options.length ? options[selectedMenuIndex(options, value)].label : "";
 }
 
 /**
