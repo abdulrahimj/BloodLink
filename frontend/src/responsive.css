@@ -35,6 +35,63 @@
   margin-right: calc(-1 * clamp(10px, 1vw, 16px));
 }
 
+/* Desktop only: the active item is a tab joined to the page. It takes the page's own background, so it
+   runs into the content with no seam, and two inward curves join it to the page edge above and below
+   (each a square of the page colour with a quarter circle cut out of it). The phone menu is drawn over
+   the page, with no page edge beside it, so it keeps the plain white pill above. */
+@media (min-width: 1025px) {
+  .dn-root .dn-nav button.is-active,
+  .bb-root .bb-nav button.is-active,
+  .bi-root .bi-nav button.is-active,
+  .bd-root .bd-nav button.is-active,
+  .hp-root .hp-nav button.is-active,
+  .ad-root .ad-nav button.is-active {
+    --nav-tab-curve: 16px;
+    position: relative;
+    background: var(--page-bg, #F1F2F4);
+  }
+
+  .dn-root .dn-nav button.is-active::before,
+  .bb-root .bb-nav button.is-active::before,
+  .bi-root .bi-nav button.is-active::before,
+  .bd-root .bd-nav button.is-active::before,
+  .hp-root .hp-nav button.is-active::before,
+  .ad-root .ad-nav button.is-active::before,
+  .dn-root .dn-nav button.is-active::after,
+  .bb-root .bb-nav button.is-active::after,
+  .bi-root .bi-nav button.is-active::after,
+  .bd-root .bd-nav button.is-active::after,
+  .hp-root .hp-nav button.is-active::after,
+  .ad-root .ad-nav button.is-active::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    width: var(--nav-tab-curve);
+    height: var(--nav-tab-curve);
+    pointer-events: none;
+  }
+
+  .dn-root .dn-nav button.is-active::before,
+  .bb-root .bb-nav button.is-active::before,
+  .bi-root .bi-nav button.is-active::before,
+  .bd-root .bd-nav button.is-active::before,
+  .hp-root .hp-nav button.is-active::before,
+  .ad-root .ad-nav button.is-active::before {
+    top: calc(-1 * var(--nav-tab-curve));
+    background: radial-gradient(circle at 0 0, transparent calc(var(--nav-tab-curve) - .5px), var(--page-bg, #F1F2F4) var(--nav-tab-curve));
+  }
+
+  .dn-root .dn-nav button.is-active::after,
+  .bb-root .bb-nav button.is-active::after,
+  .bi-root .bi-nav button.is-active::after,
+  .bd-root .bd-nav button.is-active::after,
+  .hp-root .hp-nav button.is-active::after,
+  .ad-root .ad-nav button.is-active::after {
+    bottom: calc(-1 * var(--nav-tab-curve));
+    background: radial-gradient(circle at 0 100%, transparent calc(var(--nav-tab-curve) - .5px), var(--page-bg, #F1F2F4) var(--nav-tab-curve));
+  }
+}
+
 .dn-root .dn-nav button:not(.is-active):hover,
 .bb-root .bb-nav button:not(.is-active):hover,
 .bi-root .bi-nav button:not(.is-active):hover,

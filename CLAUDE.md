@@ -85,7 +85,7 @@ calculation so the count shown before confirming is the set actually notified.
 ## Design System (frontend)
 
 Navy `#1C3A5E`, red `#C8102E`, green `#1E7F45` (sufficient/success), amber `#D98A1F` (low/pending),
-typeface Inter. Consistent sidebar navigation with role label under the logo, card-based dashboard
+typeface Inter. Consistent sidebar navigation with role label under the logo (on desktop, 1025px and wider, the active item is a tab in the page colour joined to the page by an inward curve above and below it, `responsive.css`; the phone menu keeps a white pill), card-based dashboard
 layout, status badges colour-coded by state. The summary cards at the top of every portal (Admin, Blood Bank dashboard and inventory, Hospital, Donor) are gradients in their own palette colour with white text, from `frontend/src/summaryCards.css` (`bl-summary bl-summary--<tone>`), and so are the Admin Dashboard's three stock alert cards (red, amber, wine; green when there is nothing to report, `getAlertCardSummaryColour`); the text sits on the darker left side so it stays readable (4.5:1, amber included). **Existing components in `/frontend-mockups` already
 implement this system — reuse and wire them, don't rebuild from scratch.**
 
