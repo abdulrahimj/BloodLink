@@ -1023,12 +1023,23 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         /* Phone and Role sized to their longest value, so a number is never cut; the name takes what is left. Where
            the table is narrower than 900px Role steps aside: the number to call matters more here. */
         .ad-rq-col-user { width: auto; }
-        .ad-rq-col-phone { width: 160px; font-variant-numeric: tabular-nums; }
+        /* As on User Accounts: wide enough for a whole number, with room for Windows' wider digits. */
+        .ad-rq-col-phone { width: 164px; font-variant-numeric: tabular-nums; }
         .ad-rq-col-role { width: 150px; }
         .ad-rq-col-when { width: 112px; }
         .ad-rq-col-action { width: 340px; }
         .ad-requests .ad-dt-scroll { container: ad-requests / inline-size; }
         @container ad-requests (max-width: 899px) { .ad-req-table .ad-rq-col-role { display: none; } }
+        /* As on User Accounts: every column but User centred, heading and contents alike — the buttons, and a done
+           request's outcome, centred under their heading. The Mark done note form stays left-aligned, as forms read.
+           Tables only: on a phone each request is a card (below). */
+        @media (min-width: 721px) {
+          .ad-requests .ad-req-table :is(th, td):not(.ad-rq-col-user) { text-align: center; }
+          .ad-requests .ad-req-table td.ad-rq-col-action .ad-req-actions,
+          .ad-requests .ad-req-table td.ad-rq-col-action .ad-req-done { justify-content: center; }
+          .ad-requests .ad-req-table td.ad-rq-col-action .ad-req-confirm { text-align: left; }
+          .ad-requests .ad-dt-skeleton td:not(.ad-rq-col-user) span { margin-left: auto; margin-right: auto; }
+        }
         .ad-callout {
           flex: 0 0 auto; display: flex; align-items: flex-start; gap: 10px; margin-bottom: clamp(8px, 1.2vh, 12px);
           padding: clamp(8px, 1.1vh, 11px) 13px; border: 1px solid #D6DEE8; border-radius: 10px; background: #F3F6FA;

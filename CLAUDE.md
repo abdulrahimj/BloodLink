@@ -1598,7 +1598,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       administrator must reset your password." Done rows read "Password reset" or "Closed" by whom and when, and the note.
       The table shares User Accounts' look (`ad-dt` styles; no header sorting, the server's order is fixed): the "call the
       registered number" instruction is a callout box, Call is green, Reset password the filled main action, Mark done plain;
-      under a 900px-wide table Role steps aside, and on a phone each request is a small card.
+      under a 900px-wide table Role steps aside, and on a phone each request is a small card. As on User Accounts, every column but User
+      is centred, heading and contents alike (the buttons and a done row's outcome too; the Mark done note form stays left), and Phone is 164px.
       The console now has the shared notification bell (it had a static icon, no type being addressed to administrators
       before); this notice has an amber dot and opens the page. Logic and wording in `lib/passwordRequests.js` (tested).
     - **Known limits:** someone with many internet addresses can still send requests for many different numbers (each real
