@@ -38,11 +38,12 @@ export function describePage(page, totalPages) {
 
 /**
  * "Showing 14-26 of 58" from the reported page and size, the last page clamped to the total;
- * empty or past the end reads "Showing 0 of N".
+ * empty or past the end reads "Showing 0 of N". Thousands are grouped ("of 1,944"), as the role buttons count them.
  */
 export function describeShowingRange(page, size, totalElements) {
   const first = page * size + 1;
-  if (totalElements === 0 || first > totalElements) return `Showing 0 of ${totalElements}`;
+  const n = (value) => value.toLocaleString("en-GB");
+  if (totalElements === 0 || first > totalElements) return `Showing 0 of ${n(totalElements)}`;
   const last = Math.min((page + 1) * size, totalElements);
-  return `Showing ${first}-${last} of ${totalElements}`;
+  return `Showing ${n(first)}-${n(last)} of ${n(totalElements)}`;
 }

@@ -16,6 +16,8 @@ test("a middle page shows the next block", () => {
 
 test("the last page is clamped to the total, never past it", () => {
   assert.equal(describeShowingRange(4, 13, 58), "Showing 53-58 of 58");
+  assert.equal(describeShowingRange(0, 13, 1944), "Showing 1-13 of 1,944");
+  assert.equal(describeShowingRange(99, 13, 1944), "Showing 1,288-1,300 of 1,944");
 });
 
 test("a result that fits on one page shows all of it", () => {

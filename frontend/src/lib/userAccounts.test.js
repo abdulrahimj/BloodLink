@@ -10,6 +10,10 @@ import {
   buildUserAccountsParams,
   hasActiveUserAccountFilters,
   clearUserAccountFilters,
+  sortUserAccountsByColumn,
+  ariaSortForColumn,
+  formatAccountPhone,
+  formatJoinedDate,
   describeUserAccountsEmptyState,
   stateAfterAccountCreated,
   roleCount,
@@ -123,4 +127,46 @@ test("role button counts come from the count endpoint, All being the total", () 
   assert.equal(roleCount(counts, "BLOOD_BANK_STAFF"), 4);
   assert.equal(roleCount(counts, "ADMIN"), 1);
   assert.equal(roleCount(null, "DONOR"), 0);
+});
+
+
+test("a column header sorts by that column, starting A-Z (newest first for Joined), and a second click flips it", () => {
+  const start = { ...initialUserAccountsState(), page: 3, q: "kamara", role: "DONOR" };
+  assert.deepEqual(
+    sortUserAccountsByColumn(start, "createdAt"),
+    { ...start, page: 0, sort: "createdAt", direction: "desc" },
+  );
+  const byRole = sortUserAccountsByColumn(start, "role");
+  assert.equal(byRole.sort, "role");
+  assert.equal(byRole.direction, "asc");
+  assert.equal(byRole.q, "kamara");
+  assert.equal(byRole.role, "DONOR");
+  const flipped = sortUserAccountsByColumn({ ...start, sort: "name", direction: "asc" }, "name");
+  assert.equal(flipped.direction, "desc");
+  assert.equal(flipped.page, 0);
+  assert.equal(sortUserAccountsByColumn(flipped, "name").direction, "asc");
+  // Only the server's four sorts: anything else changes nothing.
+  assert.equal(sortUserAccountsByColumn(start, "phone"), start);
+});
+
+test("aria-sort names the sorted column and its direction, and none for the others", () => {
+  const state = { ...initialUserAccountsState(), sort: "createdAt", direction: "desc" };
+  assert.equal(ariaSortForColumn(state, "createdAt"), "descending");
+  assert.equal(ariaSortForColumn({ ...state, direction: "asc" }, "createdAt"), "ascending");
+  assert.equal(ariaSortForColumn(state, "name"), "none");
+});
+
+test("phone numbers are grouped for reading, and anything not in the stored format is shown as it is", () => {
+  assert.equal(formatAccountPhone("+23276900001"), "+232 76 900 001");
+  assert.equal(formatAccountPhone("+23230123456"), "+232 30 123 456");
+  assert.equal(formatAccountPhone("076900001"), "076900001");
+  assert.equal(formatAccountPhone(null), "");
+});
+
+test("the joined date is short and read in UTC", () => {
+  assert.equal(formatJoinedDate("2026-01-10T09:30:00Z"), "10 Jan 2026");
+  assert.equal(formatJoinedDate("2026-12-31T23:59:59Z"), "31 Dec 2026");
+  assert.equal(formatJoinedDate("2026-09-25T00:00:00.123456Z"), "25 Sep 2026");
+  assert.equal(formatJoinedDate(null), "");
+  assert.equal(formatJoinedDate("not a date"), "");
 });

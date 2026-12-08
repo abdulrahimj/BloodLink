@@ -99,3 +99,41 @@ export function roleCount(counts, role) {
     default: return 0;
   }
 }
+
+
+/** Columns sorted from their header, and the direction each starts in when first clicked: A-Z for words,
+ *  newest first for Joined, because a newly created account is the one most often looked for. */
+export const USER_ACCOUNT_SORT_START = { name: "asc", role: "asc", status: "asc", createdAt: "desc" };
+
+/**
+ * A click on a sortable column header: the column already sorted flips its direction, another one is sorted
+ * in its starting direction. Back on page 0 either way, like every other change.
+ */
+export function sortUserAccountsByColumn(state, sort) {
+  if (!(sort in USER_ACCOUNT_SORT_START)) return state;
+  if (state.sort === sort) return toggleUserAccountsDirection(state);
+  return applyUserAccountsChange(state, { sort, direction: USER_ACCOUNT_SORT_START[sort] });
+}
+
+/** The header's aria-sort value, so a screen reader announces which column is sorted and which way. */
+export function ariaSortForColumn(state, sort) {
+  if (state.sort !== sort) return "none";
+  return state.direction === "asc" ? "ascending" : "descending";
+}
+
+/** "+232 76 900 001" from the stored "+23276900001" (Business Rule 13's one format), grouped the way the number
+ *  is read aloud; anything else is shown exactly as stored rather than guessed at. Display only. */
+export function formatAccountPhone(phone) {
+  const match = /^\+232(\d{2})(\d{3})(\d{3})$/.exec(phone ?? "");
+  return match ? `+232 ${match[1]} ${match[2]} ${match[3]}` : (phone ?? "");
+}
+
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "8 Dec 2026" from an instant, by its UTC date (all timestamps are UTC, and so is Sierra Leone). Short enough
+ *  that the Joined column never cuts a date off; "" for a missing or unreadable value. */
+export function formatJoinedDate(instantIso) {
+  const date = new Date(instantIso ?? "");
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getUTCDate()} ${SHORT_MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+}

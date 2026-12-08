@@ -1020,6 +1020,12 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       scrolling (checked in headless Chrome at 1366×768, 720 and 680). After Create / Edit /
       Suspend / Activate the current page is fetched again and pulled back if it is now past the
       end. All of this logic is in `frontend/src/lib/userAccounts.js` and `lib/pagination.js`.
+      **Sorting is on the column headers** (User, Role, Status, Joined; `aria-sort` on the sorted one): a new column
+      starts A-Z, Joined newest first, and a second click flips it (`sortUserAccountsByColumn`). Columns: User (the
+      administrator's own row marked "You", the email as the name's tooltip), Phone (`+232 76 900 001`,
+      `formatAccountPhone`, display only), Role, Facility, Status (a suspended row is greyed), Joined (`8 Dec 2026`, UTC,
+      `formatJoinedDate`) and Manage. Fixed widths; where the table is narrower than 980px Joined steps aside, and under
+      800px Phone too, so names are not cut. Rows stay one line, so 13 still fit 1366×768 and 1280×720 (checked).
     - **Unchanged:** ADMIN only (`/api/admin/**`); no password hash in any response
       (`AdminUserResponse` has no such field); create / edit / suspend / reactivate and their audit
       entries (Business Rules 14 and 17) behave exactly as before. No migration and no index were

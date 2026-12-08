@@ -5,12 +5,12 @@ import {
   getPasswordResetRequests, getWaitingPasswordResetCount, closePasswordResetRequest,
 } from "../api/admin.js";
 import {
-  USER_ACCOUNT_PAGE_SIZES, USER_ACCOUNT_SORTS, USER_ACCOUNT_STATUSES,
-  initialUserAccountsState, applyUserAccountsChange, goToUserAccountsPage, toggleUserAccountsDirection,
-  buildUserAccountsParams, hasActiveUserAccountFilters, clearUserAccountFilters,
-  describeUserAccountsEmptyState, stateAfterAccountCreated, roleCount,
+  USER_ACCOUNT_PAGE_SIZES, USER_ACCOUNT_STATUSES,
+  initialUserAccountsState, applyUserAccountsChange, goToUserAccountsPage, sortUserAccountsByColumn,
+  ariaSortForColumn, buildUserAccountsParams, hasActiveUserAccountFilters, clearUserAccountFilters,
+  describeUserAccountsEmptyState, stateAfterAccountCreated, roleCount, formatAccountPhone, formatJoinedDate,
 } from "../lib/userAccounts.js";
-import { describeShowingRange } from "../lib/pagination.js";
+import { describePage, describeShowingRange } from "../lib/pagination.js";
 import {
   OWN_ACCOUNT_NOTE, RESET_PASSWORD_HINT, TEMPORARY_PASSWORD_NOTE, manageAccountOptions,
   resetConfirmationText, suspendConfirmationText,
@@ -663,7 +663,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
            already this screen's fourth accent (used generically, not only for
            "pending" — see the System Alerts stat card in the original mockup),
            so it is reused here rather than introducing a fifth palette colour. */
-        .ad-p-admin  { background: #FBF1E3; color: var(--amber); }
+        .ad-p-admin  { background: #FBF1E3; color: #8A5410; }
         .ad-badge { font-size: 12px; font-weight: 700; padding: 3px clamp(7px, .7vw, 11px); border-radius: 20px; color: #FFF; }
         .ad-b-active    { background: var(--green); }
         .ad-b-suspended { background: var(--red); }
@@ -830,6 +830,145 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           font-size: 10px;
         }
         .ad-table--compact .ad-act { padding: clamp(3px, .5vh, 5px) clamp(7px, .7vw, 11px); }
+
+        /* ===== USER ACCOUNTS — the table's own look ===== */
+        /* Quiet controls (thin grey borders, a soft focus ring), a framed table with a tinted header, tinted avatars and
+           badges with a dot instead of solid blocks of colour, so the eye goes to names and to what stands out — a
+           suspended account. Rows stay one line, so 13 still fit a 768px-tall screen (Business Rule 22). */
+        .ad-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        .ad-accounts .ad-filter { border-width: 1px; border-color: #D0D5DD; color: #344054; font-weight: 650; }
+        .ad-accounts .ad-filter.is-on { border-color: var(--navy); color: #FFF; }
+        .ad-accounts .ad-filter-count {
+          min-width: 22px; padding: 1px 7px; border-radius: 10px; background: #F2F4F7; color: #475467;
+          font-size: 12px; font-weight: 700; text-align: center; opacity: 1; font-variant-numeric: tabular-nums;
+        }
+        .ad-accounts .ad-filter.is-on .ad-filter-count { background: rgba(255,255,255,.18); color: #FFF; }
+
+        .ad-users-searchbox { position: relative; display: flex; flex: 1 1 240px; min-width: 160px; }
+        .ad-users-searchbox svg {
+          position: absolute; left: 11px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%);
+          color: #98A2B3; pointer-events: none;
+        }
+        .ad-accounts .ad-users-search,
+        .ad-accounts .ad-users-select {
+          border: 1px solid #D0D5DD; border-radius: 8px; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+          transition: border-color .15s ease, box-shadow .15s ease;
+        }
+        .ad-accounts .ad-users-search { flex: 1 1 auto; width: 100%; min-width: 0; padding-left: 34px; }
+        .ad-accounts .ad-users-search::placeholder { color: #98A2B3; }
+        .ad-accounts .ad-users-search:focus,
+        .ad-accounts .ad-users-select:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
+        .ad-accounts .ad-users-clear:hover { background: #FDF3F5; border-color: transparent; }
+
+        .ad-accounts-scroll { container: ad-accounts / inline-size; border: 1px solid var(--line); border-radius: 10px; }
+        .ad-accounts-table { table-layout: fixed; }
+        .ad-accounts-table th {
+          padding: clamp(6px, .9vh, 9px) 10px; background: #F8F9FB; border-bottom: 1px solid var(--line);
+          color: #667085; font-size: 11.5px; letter-spacing: .06em; vertical-align: middle; white-space: nowrap; z-index: 1;
+        }
+        .ad-accounts-table td { padding-left: 10px; padding-right: 10px; color: #344054; }
+        /* Account rows only: a loading, error or empty-message row is not something to point at. */
+        .ad-accounts-row { transition: background-color .12s ease; }
+        .ad-accounts-row:hover { background: #F9FAFB; }
+        .ad-accounts-table tbody.is-updating { opacity: .55; transition: opacity .15s ease; }
+        .ad-col-user { width: auto; }
+        .ad-col-phone { width: 140px; font-variant-numeric: tabular-nums; }
+        .ad-col-role { width: 150px; }
+        .ad-col-facility { width: 20%; }
+        .ad-col-status { width: 124px; }
+        .ad-col-joined { width: 112px; font-variant-numeric: tabular-nums; }
+        .ad-col-action { width: 96px; text-align: right; }
+        /* Narrow tables drop the least-needed columns rather than squeezing every one: Joined first, then Phone. */
+        @container ad-accounts (max-width: 979px) { .ad-col-joined { display: none; } }
+        @container ad-accounts (max-width: 799px) { .ad-col-phone { display: none; } }
+
+        .ad-sort {
+          display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; background: none;
+          color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer;
+        }
+        .ad-sort svg { width: 13px; height: 13px; flex: 0 0 auto; opacity: 0; transition: opacity .12s ease; }
+        .ad-sort:hover { color: var(--navy); }
+        .ad-sort:hover svg { opacity: .5; }
+        .ad-sort.is-sorted { color: var(--navy); }
+        .ad-sort.is-sorted svg { opacity: 1; }
+        .ad-sort:focus-visible { outline: 2px solid var(--navy); outline-offset: 3px; border-radius: 3px; }
+        .ad-sort:focus-visible svg { opacity: .5; }
+
+        .ad-accounts .ad-user { min-width: 0; }
+        .ad-accounts .ad-user-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #101828; }
+        .ad-accounts .ad-user-av { font-weight: 750; letter-spacing: .02em; }
+        .ad-av-donor { background: #FBE9EC; color: #A50E26; }
+        .ad-av-hosp  { background: #E8EDF3; color: var(--navy); }
+        .ad-av-bank  { background: #E7F2EB; color: #17663A; }
+        .ad-av-admin { background: #FBF1E3; color: #8A5410; }
+        .ad-you {
+          flex: 0 0 auto; padding: 1px 6px; border-radius: 6px; background: #E8EDF3; color: var(--navy);
+          font-size: 11px; font-weight: 750;
+        }
+
+        .ad-accounts .ad-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+        .ad-accounts .ad-pill::before,
+        .ad-status::before { content: ""; flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+        .ad-status {
+          display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 20px;
+          font-size: 12px; font-weight: 700;
+        }
+        .ad-status--active { background: #E9F6EE; color: #17663A; }
+        .ad-status--suspended { background: #FDECEE; color: #A50E26; }
+        /* A suspended account reads as switched off: its name greyed, its avatar without colour. */
+        .ad-accounts-row.is-suspended .ad-user-link { color: #667085; }
+        .ad-accounts-row.is-suspended .ad-user-av { background: #F2F4F7; color: #667085; }
+
+        .ad-accounts-manage {
+          display: inline-flex; align-items: center; padding: clamp(3px, .5vh, 5px) 11px;
+          border: 1px solid #D0D5DD; border-radius: 8px; background: #FFF; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+          color: var(--navy); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+          transition: background-color .12s ease, border-color .12s ease;
+        }
+        .ad-accounts-manage:hover { background: #F5F7FA; border-color: var(--navy); }
+        .ad-accounts-manage:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+
+        .ad-accounts-skeleton td span {
+          display: block; height: 10px; width: 70%; border-radius: 5px;
+          background: linear-gradient(90deg, #EEF0F3 25%, #F6F7F9 50%, #EEF0F3 75%) 0 0 / 200% 100%;
+          animation: ad-accounts-shimmer 1.2s ease-in-out infinite;
+        }
+        .ad-accounts-skeleton td.ad-col-action span { width: 64px; margin-left: auto; }
+        @keyframes ad-accounts-shimmer { to { background-position: -200% 0; } }
+        @media (prefers-reduced-motion: reduce) { .ad-accounts-skeleton td span { animation: none; } }
+
+        .ad-accounts-empty { white-space: normal; text-align: center; padding: clamp(18px, 4vh, 40px) 12px; }
+        .ad-accounts-empty > * { vertical-align: middle; }
+        .ad-accounts-empty-icon {
+          display: grid; place-items: center; width: 40px; height: 40px; margin: 0 auto 8px; border-radius: 50%;
+          background: #F2F4F7; color: #667085;
+        }
+        .ad-accounts-empty-icon svg { width: 20px; height: 20px; }
+        .ad-accounts-empty .ad-users-clear { display: block; margin: 6px auto 0; }
+
+        /* The table's own frame separates it from the pager, so no rule or padding above. */
+        .ad-accounts-pager { border-top: 0; padding-top: 0; }
+        .ad-accounts-pager .ad-log-page-label { margin-right: auto; color: #475467; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .ad-accounts-pager .ad-log-size select { border-width: 1px; border-color: #D0D5DD; border-radius: 7px; }
+        .ad-accounts-page-of { font-size: 13px; font-weight: 700; color: #344054; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .ad-accounts-page {
+          display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px 5px 9px;
+          border: 1px solid #D0D5DD; border-radius: 8px; background: #FFF; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+          color: #344054; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
+        }
+        .ad-accounts-page:last-child { padding: 5px 9px 5px 11px; }
+        .ad-accounts-page svg { width: 15px; height: 15px; }
+        .ad-accounts-page:hover:not(:disabled) { background: #F5F7FA; border-color: var(--navy); color: var(--navy); }
+        .ad-accounts-page:disabled { color: #98A2B3; background: #F9FAFB; box-shadow: none; cursor: not-allowed; }
+        .ad-accounts-page:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+        /* Phones and tablets: the table scrolls sideways in its frame, wide enough for a name beside the rest. */
+        @media (max-width: 1024px) {
+          .ad-root.ad-root .ad-table.ad-accounts-table { min-width: 680px; }
+        }
+        @media (max-width: 600px) {
+          .ad-root.ad-root .ad-users-searchbox { flex: 1 1 100%; min-width: 0; }
+          .ad-accounts-pager .ad-log-page-label { order: -1; flex: 1 1 100%; }
+        }
 
         /* A wider dialog than the suspend confirmation: this one holds a form,
            not a sentence. Scrolls internally rather than growing past the viewport
@@ -1200,6 +1339,11 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
     setQuery((current) => applyUserAccountsChange(current, changes));
   }
 
+  // A click on a sortable column header (Business Rule 22's four sorts).
+  function sortBy(column) {
+    setQuery((current) => sortUserAccountsByColumn(current, column));
+  }
+
   function clearFilters() {
     setSearchText("");
     setQuery((current) => clearUserAccountFilters(current));
@@ -1253,7 +1397,7 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
           <button type="button" onClick={onViewRequests}>View requests →</button>
         </div>
       )}
-      <div className="ad-panel ad-table-panel">
+      <div className="ad-panel ad-table-panel ad-accounts">
         <div className="ad-panel-head">
           <div className="ad-panel-title">All Accounts</div>
           <div className="ad-panel-head-right">
@@ -1280,19 +1424,23 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
                 onClick={() => changeQuery({ role: value })}
               >
                 {role === "ALL" ? "All" : ROLE_LABEL[role]}
-                <span className="ad-filter-count">{roleCount(counts, value)}</span>
+                <span className="ad-filter-count">{roleCount(counts, value).toLocaleString("en-GB")}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Search, status filter and sort: one request with the role filter above. */}
+        {/* Search and the status filter: one request with the role filter above. Sorting is on the column
+            headers, where people look for it. */}
         <div className="ad-users-controls">
-          <input
-            className="ad-users-search" type="search" placeholder="Search name, phone or email…"
-            aria-label="Search accounts by name, phone or email"
-            value={searchText} onChange={(e) => setSearchText(e.target.value)}
-          />
+          <div className="ad-users-searchbox">
+            <SearchIcon />
+            <input
+              className="ad-users-search" type="search" placeholder="Search name, phone or email…"
+              aria-label="Search accounts by name, phone or email"
+              value={searchText} onChange={(e) => setSearchText(e.target.value)}
+            />
+          </div>
           <select
             className="ad-users-select" aria-label="Filter by status"
             value={query.status} onChange={(e) => changeQuery({ status: e.target.value })}
@@ -1300,78 +1448,88 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
             <option value="">All statuses</option>
             {USER_ACCOUNT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
-          <select
-            className="ad-users-select" aria-label="Sort by"
-            value={query.sort} onChange={(e) => changeQuery({ sort: e.target.value })}
-          >
-            {USER_ACCOUNT_SORTS.map((s) => <option key={s.value} value={s.value}>Sort: {s.label}</option>)}
-          </select>
-          <button
-            type="button" className="ad-users-dir"
-            aria-label={query.direction === "asc" ? "Sorted ascending — switch to descending" : "Sorted descending — switch to ascending"}
-            onClick={() => setQuery((current) => toggleUserAccountsDirection(current))}
-          >
-            {query.direction === "asc" ? "↑ Asc" : "↓ Desc"}
-          </button>
           {filtersActive && (
             <button type="button" className="ad-users-clear" onClick={clearFilters}>Clear filters</button>
           )}
         </div>
 
-        <div className="ad-table-scroll">
-          <table className="ad-table ad-table--compact">
+        {/* Fixed column widths, so the columns stay put from one page to the next. Where the table is narrow
+            the Joined column, then Phone, step aside (container queries below) rather than cutting names short. */}
+        <div className="ad-table-scroll ad-accounts-scroll">
+          <table className="ad-table ad-table--compact ad-accounts-table">
             <thead>
               <tr>
-                <th style={{ width: "22%" }}>User</th>
-                <th style={{ width: "15%" }}>Role</th>
-                <th style={{ width: "19%" }}>Facility</th>
-                <th style={{ width: "10%" }}>Status</th>
-                <th style={{ width: "12%" }}>Joined</th>
-                <th style={{ width: "22%" }}>Action</th>
+                <SortableHeader column="name" label="User" className="ad-col-user" query={query} onSort={sortBy} />
+                <th className="ad-col-phone">Phone</th>
+                <SortableHeader column="role" label="Role" className="ad-col-role" query={query} onSort={sortBy} />
+                <th className="ad-col-facility">Facility</th>
+                <SortableHeader column="status" label="Status" className="ad-col-status" query={query} onSort={sortBy} />
+                <SortableHeader column="createdAt" label="Joined" className="ad-col-joined" query={query} onSort={sortBy} />
+                <th className="ad-col-action"><span className="ad-sr-only">Actions</span></th>
               </tr>
             </thead>
-            <tbody>
-              {!pageData && loadingPage && !loadError && (
-                <tr><td colSpan={6} className="ad-empty">Loading accounts…</td></tr>
-              )}
+            <tbody className={loadingPage && pageData ? "is-updating" : undefined} aria-busy={loadingPage}>
+              {/* The first load: grey bars where the rows will be, so the page does not jump when they arrive. */}
+              {!pageData && loadingPage && !loadError && Array.from({ length: query.size }, (_, index) => (
+                <tr key={index} className="ad-accounts-skeleton" aria-hidden="true">
+                  {ACCOUNT_COLUMNS.map((column) => <td key={column} className={`ad-col-${column}`}><span /></td>)}
+                </tr>
+              ))}
               {loadError && (
                 // Not a sign-out: apiRequest only clears the session on a session-level 401.
                 <tr>
-                  <td colSpan={6} className="ad-empty">
+                  <td colSpan={ACCOUNT_COLUMNS.length} className="ad-empty">
                     <span className="ad-users-error">Could not load accounts: {loadError}</span>{" "}
                     <button type="button" className="ad-act ad-act--edit" onClick={reloadPage}>Try again</button>
                   </td>
                 </tr>
               )}
               {emptyMessage && (
-                <tr><td colSpan={6} className="ad-empty">{emptyMessage}</td></tr>
+                <tr>
+                  <td colSpan={ACCOUNT_COLUMNS.length} className="ad-empty ad-accounts-empty">
+                    <span className="ad-accounts-empty-icon" aria-hidden="true"><UsersIcon /></span>
+                    <span>{emptyMessage}</span>
+                    {filtersActive && (
+                      <button type="button" className="ad-users-clear" onClick={clearFilters}>Clear filters</button>
+                    )}
+                  </td>
+                </tr>
               )}
               {!loadError && rows.map((u) => {
                 const facility = u.bloodBankName ?? u.hospitalName;
+                const isSelf = u.id === user.id;
 
                 return (
-                  <tr key={u.id}>
-                    <td>
+                  <tr key={u.id} className={`ad-accounts-row${u.status === "SUSPENDED" ? " is-suspended" : ""}`}>
+                    <td className="ad-col-user">
                       <div className="ad-user">
-                        <div className="ad-user-av" style={{ background: roleColor(u.role) }}>
+                        <span className={`ad-user-av ad-av-${roleTone(u.role)}`} aria-hidden="true">
                           {initials(u.fullName)}
-                        </div>
+                        </span>
                         <button
-                          type="button" className="ad-user-name ad-user-link"
+                          type="button" className="ad-user-name ad-user-link" title={u.email ?? undefined}
                           aria-label={`Manage ${u.fullName}`} onClick={(event) => openManage(u, event)}
                         >
                           {u.fullName}
                         </button>
+                        {isSelf && <span className="ad-you">You</span>}
                       </div>
                     </td>
-                    <td><span className={`ad-pill ${rolePill(u.role)}`}>{ROLE_LABEL[u.role] ?? u.role}</span></td>
-                    <td className={facility ? "" : "ad-muted"}>{facility ?? "—"}</td>
-                    <td><span className={`ad-badge ad-b-${u.status.toLowerCase()}`}>{statusLabel(u.status)}</span></td>
-                    <td className="ad-muted">{formatRelativeTime(u.createdAt)}</td>
-                    <td>
+                    <td className="ad-col-phone">{formatAccountPhone(u.phone)}</td>
+                    <td className="ad-col-role">
+                      <span className={`ad-pill ${rolePill(u.role)}`}>{ROLE_LABEL[u.role] ?? u.role}</span>
+                    </td>
+                    <td className={`ad-col-facility${facility ? "" : " ad-muted"}`} title={facility ?? undefined}>
+                      {facility ?? "—"}
+                    </td>
+                    <td className="ad-col-status">
+                      <span className={`ad-status ad-status--${u.status.toLowerCase()}`}>{statusLabel(u.status)}</span>
+                    </td>
+                    <td className="ad-col-joined" title={formatDateTime(u.createdAt)}>{formatJoinedDate(u.createdAt)}</td>
+                    <td className="ad-col-action">
                       {/* One button for everything about the account: details, password and status. */}
                       <button
-                        type="button" className="ad-act ad-act--edit"
+                        type="button" className="ad-accounts-manage"
                         aria-label={`Manage ${u.fullName}`} onClick={(event) => openManage(u, event)}
                       >
                         Manage
@@ -1384,30 +1542,31 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
           </table>
         </div>
 
-        {/* "Showing 1-13 of N", Previous / Next (disabled at either end) and a page
+        {/* "Showing 1-13 of N", Previous / Next (disabled at either end) around "Page 1 of N", and a page
             size limited to what fits on screen without scrolling. */}
-        <div className="ad-log-pager">
+        <div className="ad-log-pager ad-accounts-pager">
           <label className="ad-log-size">
             Rows per page
             <select value={query.size} onChange={(e) => changeQuery({ size: Number(e.target.value) })}>
               {USER_ACCOUNT_PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
+          <span className="ad-log-page-label">{describeShowingRange(query.page, query.size, totalElements)}</span>
           <div className="ad-log-nav">
-            <span className="ad-log-page-label">{describeShowingRange(query.page, query.size, totalElements)}</span>
             <button
-              type="button" className="ad-act ad-act--edit"
+              type="button" className="ad-accounts-page"
               disabled={!canGoToPreviousPage(query.page) || loadingPage}
               onClick={() => setQuery((current) => goToUserAccountsPage(current, current.page - 1))}
             >
-              Previous
+              <ChevronIcon direction="left" /> Previous
             </button>
+            <span className="ad-accounts-page-of">{describePage(query.page, totalPages)}</span>
             <button
-              type="button" className="ad-act ad-act--edit"
+              type="button" className="ad-accounts-page"
               disabled={!canGoToNextPage(query.page, totalPages) || loadingPage}
               onClick={() => setQuery((current) => goToUserAccountsPage(current, current.page + 1))}
             >
-              Next
+              Next <ChevronIcon direction="right" />
             </button>
           </div>
         </div>
@@ -2649,12 +2808,36 @@ function NavButton({ view, current, onSelect, children }) {
   );
 }
 
-function roleColor(role) {
-  if (role === "DONOR") return "#C8102E";
-  if (role === "HOSPITAL_STAFF") return "#1C3A5E";
-  if (role === "BLOOD_BANK_STAFF") return "#1E7F45";
-  return "#D98A1F"; // ADMIN
+/** The User Accounts table's columns, in order, each also a class (ad-col-<name>) that sets its width. */
+const ACCOUNT_COLUMNS = ["user", "phone", "role", "facility", "status", "joined", "action"];
+
+/** The tint an account's avatar takes, the same tone as its role pill. */
+function roleTone(role) {
+  if (role === "DONOR") return "donor";
+  if (role === "HOSPITAL_STAFF") return "hosp";
+  if (role === "BLOOD_BANK_STAFF") return "bank";
+  return "admin";
 }
+
+/**
+ * A column header that sorts the table by its column: a button inside the header cell, with aria-sort on the cell
+ * so a screen reader announces the column and direction. The arrow shows only on the sorted column (and on hover).
+ */
+function SortableHeader({ column, label, className, query, onSort }) {
+  const ariaSort = ariaSortForColumn(query, column);
+  return (
+    <th className={className} aria-sort={ariaSort}>
+      <button
+        type="button" className={`ad-sort${ariaSort === "none" ? "" : " is-sorted"}`}
+        title={`Sort by ${label}`} onClick={() => onSort(column)}
+      >
+        {label}
+        <SortIcon state={ariaSort} />
+      </button>
+    </th>
+  );
+}
+
 function rolePill(role) {
   if (role === "DONOR") return "ad-p-donor";
   if (role === "HOSPITAL_STAFF") return "ad-p-hosp";
@@ -2938,6 +3121,15 @@ function CalendarIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><rect x="3"
 /* Drawn white, not currentColor: it only ever sits inside the filled navy
    "Create Account" button, where the surrounding text is white too. */
 function PlusIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><path d="M12 5v14M5 12h14"/></svg>); }
+function SearchIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>); }
+function ChevronIcon({ direction }) {
+  return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d={direction === "left" ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"}/></svg>);
+}
+/* Up for ascending, down for descending, both for a column that is not sorted (shown on hover only). */
+function SortIcon({ state }) {
+  const d = state === "ascending" ? "M12 19V5M6 11l6-6 6 6" : state === "descending" ? "M12 5v14M6 13l6 6 6-6" : "M8 9l4-4 4 4M8 15l4 4 4-4";
+  return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d={d}/></svg>);
+}
 function KeyIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>); }
 function UsersFillIcon() { return (<svg viewBox="0 0 24 24" fill="#FFF"><circle cx="9" cy="8" r="3.4"/><circle cx="17" cy="9" r="2.7"/><path d="M2 20c0-3.6 3.1-5.8 7-5.8s7 2.2 7 5.8z"/><path d="M16.5 14.4c3 .3 5.5 2.3 5.5 5.6h-5.2c0-2-.4-3.9-.3-5.6z"/></svg>); }
 function DropletIcon() { return (<svg viewBox="0 0 24 24" fill="#FFF"><path d="M12 2S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>); }
