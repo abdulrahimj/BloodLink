@@ -891,21 +891,31 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-dt-row:hover { background: #F9FAFB; }
         .ad-dt-table tbody.is-updating { opacity: .55; transition: opacity .15s ease; }
         .ad-col-user { width: auto; }
-        .ad-col-phone { width: 140px; font-variant-numeric: tabular-nums; }
+        /* Wide enough for a whole number ("+232 76 000 900") with room to spare, since Windows draws the digits a little
+           wider than other systems; a phone number is never cut short. */
+        .ad-col-phone { width: 164px; font-variant-numeric: tabular-nums; }
         .ad-col-role { width: 150px; }
         .ad-col-facility { width: 20%; }
         .ad-col-status { width: 124px; }
         .ad-col-joined { width: 112px; font-variant-numeric: tabular-nums; }
-        .ad-col-action { width: 96px; text-align: right; }
+        .ad-col-action { width: 96px; }
+        /* Every column but User is centred, heading and contents alike, so each heading sits over what it labels.
+           User stays left: names of different lengths read best from one edge, beside their initials. */
+        .ad-accounts .ad-dt-table :is(th, td):not(.ad-col-user) { text-align: center; }
+        .ad-accounts .ad-dt-table td.ad-empty { text-align: center; }
         /* Narrow tables drop the least-needed columns rather than squeezing every one: Joined first, then Phone. */
         @container ad-accounts (max-width: 979px) { .ad-col-joined { display: none; } }
         @container ad-accounts (max-width: 799px) { .ad-col-phone { display: none; } }
 
         .ad-sort {
-          display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; background: none;
+          position: relative; display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; background: none;
           color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer;
         }
-        .ad-sort svg { width: 13px; height: 13px; flex: 0 0 auto; opacity: 0; transition: opacity .12s ease; }
+        /* The arrow hangs just outside the word, so a centred heading is centred on its word alone. */
+        .ad-sort svg {
+          position: absolute; left: calc(100% + 4px); top: 50%; transform: translateY(-50%);
+          width: 13px; height: 13px; opacity: 0; transition: opacity .12s ease;
+        }
         .ad-sort:hover { color: var(--navy); }
         .ad-sort:hover svg { opacity: .5; }
         .ad-sort.is-sorted { color: var(--navy); }
@@ -952,7 +962,8 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           background: linear-gradient(90deg, #EEF0F3 25%, #F6F7F9 50%, #EEF0F3 75%) 0 0 / 200% 100%;
           animation: ad-dt-shimmer 1.2s ease-in-out infinite;
         }
-        .ad-dt-skeleton td.ad-col-action span { width: 64px; margin-left: auto; }
+        .ad-dt-skeleton td.ad-col-action span { width: 64px; margin: 0 auto; }
+        .ad-accounts .ad-dt-skeleton td:not(.ad-col-user) span { margin-left: auto; margin-right: auto; }
         @keyframes ad-dt-shimmer { to { background-position: -200% 0; } }
         @media (prefers-reduced-motion: reduce) { .ad-dt-skeleton td span { animation: none; } }
 

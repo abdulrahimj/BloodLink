@@ -1039,7 +1039,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       starts A-Z, Joined newest first, and a second click flips it (`sortUserAccountsByColumn`). Columns: User (the
       administrator's own row marked "You", the email as the name's tooltip), Phone (`+232 76 900 001`,
       `lib/phoneDisplay.js` `formatPhoneForDisplay`, display only), Role, Facility, Status (a suspended row is greyed), Joined (`8 Dec 2026`, UTC,
-      `formatJoinedDate`) and Manage. Fixed widths; where the table is narrower than 980px Joined steps aside, and under
+      `formatJoinedDate`) and Manage. Every column but User is centred, heading and contents alike (User stays left, beside the
+      initials); Phone is 164px so a whole number shows even where Windows draws digits wider. Fixed widths; where the table is narrower than 980px Joined steps aside, and under
       800px Phone too, so names are not cut. Rows stay one line, so 13 still fit 1366×768 and 1280×720 (checked).
     - **Unchanged:** ADMIN only (`/api/admin/**`); no password hash in any response
       (`AdminUserResponse` has no such field); create / edit / suspend / reactivate and their audit
