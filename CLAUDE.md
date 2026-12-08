@@ -1109,7 +1109,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       empty ("No data for this period") and error-with-Try-again state. The range is applied with an
       Apply button and refetches only Requests and Donations; it is checked in the browser with the
       server's own three rules first, which saves a request but is not the control. Plain CSS bars and
-      tables — no chart library or other dependency. The CSV is fetched with the token
+      tables — no chart library or other dependency. Since December 2026 it shares the Admin Console tables' look, self-contained in its own
+      `ar-*` styles (the bank portal shows the same page): each section a card with an icon, a header band and Download
+      CSV; figures with a coloured dot; framed blocks; soft status badges; grey placeholders while a section first loads,
+      and a new period keeps the last figures on screen, dimmed, until the new ones arrive. The CSV is fetched with the token
       (`api/client.js` `apiDownload`) and saved as a file.
 24. **Stock is held batch by batch, each batch with its own expiry date, and only USABLE stock is ever
     counted, shown as available, judged or issued.** Replaces Business Rule 7's one row per (bank,

@@ -78,148 +78,64 @@ export default function AdminReports({ bankId = null }) {
     setRange(fresh);
   }
 
+
   return (
     <div className="ar-scroll">
-      <style>{`
-        .ar-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: clamp(10px, 1.6vh, 18px); padding: 2px 4px 12px 2px; }
-        /* Each section keeps its natural height and the page scrolls. .ad-panel is
-           built to shrink into a fixed-height dashboard (min-height: 0), which here
-           would squash every section into the window instead. */
-        .ar-scroll .ad-panel { background: #FFF; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: clamp(12px, 1.5vh, 18px) clamp(13px, 1.2vw, 20px); display: flex; flex-direction: column; }
-        .ar-scroll .ad-panel-head { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: clamp(6px, 1vh, 12px); }
-        .ar-scroll .ad-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; }
-        .ar-scroll .ad-panel-head-right { display: flex; align-items: center; gap: 10px; }
-        .ar-scroll .ad-table { width: 100%; border-collapse: collapse; }
-        .ar-scroll .ad-table th { text-align: left; font-size: 12px; color: var(--ink-muted); font-weight: 700; border-bottom: 1px solid var(--line); padding: 7px 8px; }
-        .ar-scroll .ad-table td { font-size: 13px; padding: 8px; border-bottom: 1px solid var(--line); }
-        .ar-scroll .ad-table-scroll { overflow-x: auto; }
-        .ar-scroll .ad-act { background: #FFF; border: 1.5px solid var(--line); border-radius: 6px; cursor: pointer; color: var(--ink); font-family: inherit; font-size: 12px; font-weight: 700; padding: 7px 10px; }
-        .ar-scroll .ad-act--edit { border-color: rgba(28,58,94,.35); color: var(--navy); }
-        .ar-scroll .ad-new { background: var(--navy); color: #FFF; border: none; border-radius: 7px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 700; padding: 8px 14px; }
-        .ar-scroll .ad-error-msg { color: var(--red); font-weight: 600; font-size: 14px; }
-        .ar-scroll .ad-retry { border: 1px solid var(--line); border-radius: 6px; background: #FFF; padding: 7px 12px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-        .ar-scroll .ad-empty { font-size: 14px; color: var(--ink-muted); padding: 12px 2px; }
-        .ar-scroll > * { flex: 0 0 auto; }
+      <style>{STYLES}</style>
 
-        /* range bar */
-        .ar-range { flex-direction: row !important; flex-wrap: wrap; align-items: flex-end; gap: clamp(10px, 1.2vw, 18px); }
-        .ar-field { display: flex; flex-direction: column; gap: 4px; }
-        .ar-field span { font-size: 12px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .05em; }
-        .ar-field input {
-          font-family: inherit; font-size: 16px; font-weight: 600; color: var(--ink);
-          border: 1.5px solid var(--line); border-radius: 7px; padding: clamp(5px, .8vh, 8px) 10px; background: #FFF;
-        }
-        .ar-field input:focus { outline: none; border-color: var(--navy); }
-        .ar-field input.is-invalid { border-color: var(--red); }
-        .ar-range-note { font-size: 13px; color: var(--ink-muted); flex: 1 1 220px; line-height: 1.45; }
-        .ar-range-error { flex-basis: 100%; font-size: 13px; color: var(--red); font-weight: 600; }
-
-        /* section shell */
-        .ar-section { gap: clamp(8px, 1.2vh, 14px); }
-        .ar-section .ad-panel-head { margin-bottom: 0; align-items: center; flex-wrap: wrap; }
-        .ar-heading { display: flex; flex-direction: column; gap: 2px; }
-        .ar-sub { font-size: 13px; color: var(--ink-muted); }
-        .ar-csv { display: inline-flex; align-items: center; gap: 6px; }
-        .ar-csv svg { width: 13px; height: 13px; }
-        .ar-csv-error { font-size: 12px; color: var(--red); font-weight: 600; }
-        .ar-state { padding: clamp(14px, 2.4vh, 26px) 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-
-        /* headline figures */
-        .ar-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: clamp(8px, .9vw, 14px); }
-        .ar-figure { border: 1px solid var(--line); border-radius: 8px; padding: clamp(8px, 1.2vh, 12px) clamp(10px, 1vw, 14px); border-left: 4px solid var(--navy); }
-        .ar-figure.is-red { border-left-color: var(--red); }
-        .ar-figure.is-green { border-left-color: var(--green); }
-        .ar-figure.is-amber { border-left-color: var(--amber); }
-        .ar-figure-value { font-size: clamp(22px, 2vw, 28px); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
-        .ar-figure-value.is-nodata { color: var(--ink-muted); font-size: 18px; }
-        .ar-figure-label { font-size: 13px; font-weight: 700; margin-top: 3px; }
-        .ar-figure-note { font-size: 12px; color: var(--ink-muted); margin-top: 2px; line-height: 1.35; }
-
-        /* blocks of bars / tables side by side */
-        .ar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: clamp(12px, 1.4vw, 24px); }
-        .ar-block-title { font-size: 14px; font-weight: 700; color: #3A3A3A; margin-bottom: clamp(5px, .8vh, 9px); }
-
-        /* horizontal bars */
-        .ar-bars { display: flex; flex-direction: column; gap: clamp(4px, .7vh, 7px); }
-        .ar-bar { display: grid; grid-template-columns: minmax(64px, 30%) 1fr auto; align-items: center; gap: 9px; font-size: 13px; }
-        /* Bank names are long ("Makeni Regional Blood Bank"): their bars give the
-           label more room, so the name is read whole rather than cut short. */
-        .ar-bars--names .ar-bar { grid-template-columns: minmax(120px, 52%) 1fr auto; }
-        .ar-bar-label { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .ar-bar-track { height: clamp(9px, 1.35vh, 12px); background: #F1F2F4; border-radius: 4px; overflow: hidden; }
-        .ar-bar-fill { height: 100%; background: var(--navy); border-radius: 4px; min-width: 0; }
-        .ar-bar-fill.is-critical { background: var(--red); }
-        .ar-bar-fill.is-low { background: var(--amber); }
-        .ar-bar-fill.is-sufficient { background: var(--green); }
-        .ar-bar-fill.is-red { background: var(--red); }
-        .ar-bar-fill.is-amber { background: var(--amber); }
-        .ar-bar-fill.is-green { background: var(--green); }
-        .ar-bar-fill.is-grey { background: #5F6570; }
-        .ar-bar-value { font-weight: 700; min-width: 2.5em; text-align: right; display: flex; align-items: center; gap: 7px; justify-content: flex-end; }
-
-        /* status badges, toned like the inventory pages */
-        .ar-badge { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 20px; color: #FFF; min-width: 64px; text-align: center; }
-        .ar-badge.is-critical { background: var(--red); }
-        .ar-badge.is-low { background: var(--amber); }
-        .ar-badge.is-sufficient { background: var(--green); }
-
-        /* month columns */
-        .ar-months { display: flex; align-items: flex-end; gap: clamp(4px, .6vw, 10px); height: clamp(120px, 20vh, 180px); padding-top: 16px; border-bottom: 1.5px solid var(--line); overflow-x: auto; }
-        .ar-month { flex: 1 1 0; min-width: 34px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
-        .ar-month-count { font-size: 12px; font-weight: 700; }
-        .ar-month-col { width: min(70%, 42px); background: var(--red); border-radius: 4px 4px 0 0; }
-        .ar-month-labels { display: flex; gap: clamp(4px, .6vw, 10px); margin-top: 5px; }
-        .ar-month-labels span { flex: 1 1 0; min-width: 34px; text-align: center; font-size: 12px; color: var(--ink-muted); font-weight: 600; white-space: nowrap; }
-
-        /* eligible / recovery split */
-        .ar-split { display: flex; height: clamp(14px, 2vh, 18px); border-radius: 6px; overflow: hidden; background: #F1F2F4; }
-        .ar-split > div { height: 100%; }
-        .ar-split-legend { display: flex; flex-wrap: wrap; gap: clamp(10px, 1.2vw, 18px); margin-top: 7px; font-size: 13px; font-weight: 600; }
-        .ar-split-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
-
-        .ar-table td.ar-num, .ar-table th.ar-num { text-align: right; }
-        .ar-table td { white-space: nowrap; }
-        .ar-zero { color: var(--ink-muted); }
-      `}</style>
-
-      {/* ---------- date range ---------- */}
-      <form className="ad-panel ar-range" onSubmit={applyRange} noValidate>
-        <label className="ar-field">
-          <span>From</span>
-          <input
-            type="date" value={draft.from} max={draft.to || undefined}
-            className={rangeError?.field === "from" ? "is-invalid" : ""}
-            onChange={(e) => setDraft({ ...draft, from: e.target.value })}
-            aria-invalid={rangeError?.field === "from"}
-          />
-        </label>
-        <label className="ar-field">
-          <span>To</span>
-          <input
-            type="date" value={draft.to} min={draft.from || undefined}
-            className={rangeError?.field === "to" ? "is-invalid" : ""}
-            onChange={(e) => setDraft({ ...draft, to: e.target.value })}
-            aria-invalid={rangeError?.field === "to"}
-          />
-        </label>
-        <button type="submit" className="ad-new">Apply</button>
-        <button type="button" className="ad-act ad-act--edit" onClick={resetRange}>Last 6 months</button>
-        <div className="ar-range-note">
-          The dates apply to request counts, contributed units, and <strong>Donations</strong>.
-          Stock and Donors always show today. Dates are in UTC (Sierra Leone time).
+      {/* ---------- reporting period ---------- */}
+      <form className="ar-card ar-toolbar" onSubmit={applyRange} noValidate>
+        <div className="ar-toolbar-main">
+          <div className="ar-card-heading">
+            <span className="ar-icon" aria-hidden="true"><CalendarIcon /></span>
+            <div>
+              <div className="ar-card-title">Reporting period</div>
+              <div className="ar-sub">{describeRange(range)}</div>
+            </div>
+          </div>
+          <div className="ar-toolbar-fields">
+            <label className="ar-field">
+              <span>From</span>
+              <input
+                type="date" value={draft.from} max={draft.to || undefined}
+                className={rangeError?.field === "from" ? "is-invalid" : ""}
+                onChange={(e) => setDraft({ ...draft, from: e.target.value })}
+                aria-invalid={rangeError?.field === "from"}
+              />
+            </label>
+            <label className="ar-field">
+              <span>To</span>
+              <input
+                type="date" value={draft.to} min={draft.from || undefined}
+                className={rangeError?.field === "to" ? "is-invalid" : ""}
+                onChange={(e) => setDraft({ ...draft, to: e.target.value })}
+                aria-invalid={rangeError?.field === "to"}
+              />
+            </label>
+            <button type="submit" className="ar-btn ar-btn--primary">Apply</button>
+            <button type="button" className="ar-btn" onClick={resetRange}>Last 6 months</button>
+          </div>
         </div>
         {rangeError && <div className="ar-range-error" role="alert">{rangeError.message}</div>}
+        <div className="ar-toolbar-note">
+          <InfoIcon />
+          <span>
+            The dates apply to request counts, contributed units and <strong>Donations</strong>. Stock and Donors
+            always show today. Dates are in UTC (Sierra Leone time).
+          </span>
+        </div>
       </form>
 
       <Section
-        section="stock" title="Stock overview" sub={bankScoped ? "This blood bank, as of today" : "All blood banks, as of today"}
+        section="stock" title="Stock overview" icon={<DropIcon />}
+        sub={bankScoped ? "This blood bank, as of today" : "All blood banks, as of today"}
         state={stock} onRetry={reloadStock} emptyText="No blood banks yet." bankId={bankId}
       >
         {(data) => <StockBody data={data} bankScoped={bankScoped} />}
       </Section>
 
       <Section
-        section="requests" title="Hospital requests" range={range} bankId={bankId}
+        section="requests" title="Hospital requests" icon={<ClipboardIcon />} range={range} bankId={bankId}
         sub={`${bankScoped ? "Involving this blood bank, requests raised / units contributed" : "Requests raised / units contributed"} between ${describeRange(range)}`}
         state={requests} onRetry={reloadRequests} emptyText="No data for this period."
       >
@@ -227,7 +143,7 @@ export default function AdminReports({ bankId = null }) {
       </Section>
 
       <Section
-        section="donations" title="Donations" range={range} bankId={bankId}
+        section="donations" title="Donations" icon={<HeartIcon />} range={range} bankId={bankId}
         sub={`${bankScoped ? "Recorded at this blood bank between" : "Recorded between"} ${describeRange(range)}`}
         state={donations} onRetry={reloadDonations} emptyText="No data for this period."
       >
@@ -235,7 +151,8 @@ export default function AdminReports({ bankId = null }) {
       </Section>
 
       <Section
-        section="donors" title="Donors" sub={bankScoped ? "Donors who have donated here and who can donate today — counts only" : "Registered donors and who can donate today — counts only, no personal details"}
+        section="donors" title="Donors" icon={<PeopleIcon />}
+        sub={bankScoped ? "Donors who have donated here and who can donate today — counts only" : "Registered donors and who can donate today — counts only, no personal details"}
         state={donors} onRetry={reloadDonors} emptyText="No donors registered yet." bankId={bankId}
       >
         {(data) => <DonorsBody data={data} />}
@@ -245,9 +162,11 @@ export default function AdminReports({ bankId = null }) {
 }
 
 /**
- * One report section: heading, Download CSV for the same range, and its loading/error/empty/content state.
+ * One report section: a header band (icon, title, what it covers, Download CSV for the same range), then its
+ * loading, error, empty or content state. A reload after the first (a new range) keeps the last figures on screen,
+ * dimmed, rather than collapsing the section to placeholders, so the page does not jump.
  */
-function Section({ section, title, sub, range, bankId, state, onRetry, emptyText, children }) {
+function Section({ section, title, sub, icon, range, bankId, state, onRetry, emptyText, children }) {
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState(null);
 
@@ -263,67 +182,102 @@ function Section({ section, title, sub, range, bankId, state, onRetry, emptyText
     }
   }
 
+  const loading = state.status === "loading";
+  // What to draw: this load's figures, or, while a new range loads, the previous ones.
+  const shown = state.status === "ready" || (loading && state.data) ? state.data : null;
+
   return (
-    <section className="ad-panel ar-section" aria-labelledby={`ar-${section}`}>
-      <div className="ad-panel-head">
-        <div className="ar-heading">
-          <div className="ad-panel-title" id={`ar-${section}`}>{title}</div>
-          <div className="ar-sub">{sub}</div>
+    <section className="ar-card ar-section" aria-labelledby={`ar-${section}`} aria-busy={loading}>
+      <div className="ar-card-head">
+        <div className="ar-card-heading">
+          <span className="ar-icon" aria-hidden="true">{icon}</span>
+          <div>
+            <h2 className="ar-card-title" id={`ar-${section}`}>{title}</h2>
+            <div className="ar-sub">{sub}</div>
+          </div>
         </div>
-        <div className="ad-panel-head-right">
+        <div className="ar-card-actions">
+          {loading && shown && <span className="ar-updating" role="status">Updating…</span>}
           {downloadError && <span className="ar-csv-error" role="alert">{downloadError}</span>}
-          <button
-            type="button" className="ad-act ad-act--edit ar-csv"
-            onClick={download} disabled={downloading || state.status === "loading"}
-          >
-            <svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
+          <button type="button" className="ar-btn" onClick={download} disabled={downloading || loading}>
+            <DownloadIcon />
             {downloading ? "Preparing…" : "Download CSV"}
           </button>
         </div>
       </div>
 
-      {state.status === "loading" && <div className="ar-state ad-sub">Loading…</div>}
-      {state.status === "error" && (
-        <div className="ar-state">
-          <div className="ad-error-msg">{state.error}</div>
-          <button type="button" className="ad-retry" onClick={onRetry}>Try again</button>
-        </div>
-      )}
-      {state.status === "ready" && isReportEmpty(section, state.data) && (
-        <div className="ar-state ad-empty">{emptyText}</div>
-      )}
-      {state.status === "ready" && !isReportEmpty(section, state.data) && children(state.data)}
+      <div className={`ar-card-body${loading && shown ? " is-updating" : ""}`}>
+        {loading && !shown && <Skeleton />}
+        {state.status === "error" && (
+          <div className="ar-callout ar-callout--error" role="alert">
+            <AlertIcon />
+            <span>Could not load this section: {state.error}</span>
+            <button type="button" className="ar-btn" onClick={onRetry}>Try again</button>
+          </div>
+        )}
+        {shown && isReportEmpty(section, shown) && (
+          <div className="ar-empty">
+            <span className="ar-empty-icon" aria-hidden="true">{icon}</span>
+            <span className="ar-empty-title">{emptyText}</span>
+            {range && <span className="ar-empty-sub">Try a longer reporting period above.</span>}
+          </div>
+        )}
+        {shown && !isReportEmpty(section, shown) && children(shown)}
+      </div>
     </section>
   );
 }
 
-/** A headline number with a label and an optional note; `tone` colours its edge. */
+/** Grey placeholders in the shape of a section, shown on its first load. */
+function Skeleton() {
+  return (
+    <div className="ar-skeleton">
+      <span className="ar-sr-only" role="status">Loading…</span>
+      <div className="ar-figures" aria-hidden="true">
+        <div className="ar-sk ar-sk-tile" /><div className="ar-sk ar-sk-tile" /><div className="ar-sk ar-sk-tile" />
+      </div>
+      <div className="ar-grid" aria-hidden="true">
+        <div className="ar-sk ar-sk-block" /><div className="ar-sk ar-sk-block" />
+      </div>
+    </div>
+  );
+}
+
+/** A headline number: its label (with a dot in the figure's colour) above, the value, then an optional note. */
 function Figure({ value, label, note, tone = "", noData = false }) {
   return (
-    <div className={`ar-figure ${tone ? `is-${tone}` : ""}`}>
-      <div className={`ar-figure-value ${noData ? "is-nodata" : ""}`}>{value}</div>
+    <div className={`ar-figure${tone ? ` is-${tone}` : ""}`}>
       <div className="ar-figure-label">{label}</div>
+      <div className={`ar-figure-value${noData ? " is-nodata" : ""}`}>{value}</div>
       {note && <div className="ar-figure-note">{note}</div>}
     </div>
   );
 }
 
-/** A ranked list of labelled horizontal bars, all scaled against the largest.
- *  `names` widens the label column for long labels such as bank names. */
+/** One titled block inside a section, a chart or a table, framed so the blocks of a section read as a set. */
+function Block({ title, children }) {
+  return (
+    <div className="ar-block">
+      <div className="ar-block-title">{title}</div>
+      {children}
+    </div>
+  );
+}
+
+/** A ranked list of labelled horizontal bars, all scaled against the largest. `extra` adds a column after the
+ *  value (the stock badge); `names` widens the label column for long labels such as bank names. */
 function Bars({ rows, label = (r) => r.label, value = (r) => r.count, tone = () => "", extra, names = false }) {
   const max = rows.reduce((m, r) => Math.max(m, value(r)), 0);
   return (
-    <div className={`ar-bars ${names ? "ar-bars--names" : ""}`}>
+    <div className={`ar-bars${names ? " ar-bars--names" : ""}${extra ? " ar-bars--extra" : ""}`}>
       {rows.map((row) => (
         <div className="ar-bar" key={label(row)}>
           <span className="ar-bar-label" title={label(row)}>{label(row)}</span>
           <div className="ar-bar-track">
-            <div className={`ar-bar-fill ${tone(row) ? `is-${tone(row)}` : ""}`} style={{ width: `${barPercent(value(row), max)}%` }} />
+            <div className={`ar-bar-fill${tone(row) ? ` is-${tone(row)}` : ""}`} style={{ width: `${barPercent(value(row), max)}%` }} />
           </div>
-          <span className={`ar-bar-value ${value(row) === 0 ? "ar-zero" : ""}`}>
-            {value(row).toLocaleString("en-GB")}
-            {extra?.(row)}
-          </span>
+          <span className={`ar-bar-value${value(row) === 0 ? " ar-zero" : ""}`}>{value(row).toLocaleString("en-GB")}</span>
+          {extra && <span className="ar-bar-extra">{extra(row)}</span>}
         </div>
       ))}
     </div>
@@ -353,8 +307,7 @@ function StockBody({ data, bankScoped = false }) {
       </div>
 
       <div className="ar-grid">
-        <div>
-          <div className="ar-block-title">{bankScoped ? "Units per blood group" : "Units per blood group, all banks"}</div>
+        <Block title={bankScoped ? "Units per blood group" : "Units per blood group, all banks"}>
           <Bars
             rows={data.groups} label={(g) => g.bloodType} value={(g) => g.units}
             tone={(g) => describeStockStatus(g.status).tone}
@@ -363,11 +316,10 @@ function StockBody({ data, bankScoped = false }) {
               return <span className={`ar-badge is-${status.tone}`}>{status.label}</span>;
             }}
           />
-        </div>
-        <div>
-          <div className="ar-block-title">{bankScoped ? "This blood bank" : "Per blood bank"}</div>
-          <div className="ad-table-scroll">
-            <table className="ad-table ar-table">
+        </Block>
+        <Block title={bankScoped ? "This blood bank" : "Per blood bank"}>
+          <div className="ar-table-scroll">
+            <table className="ar-table">
               <thead>
                 <tr>
                   <th>Blood bank</th>
@@ -379,22 +331,22 @@ function StockBody({ data, bankScoped = false }) {
               <tbody>
                 {data.banks.map((bank) => (
                   <tr key={bank.bankName}>
-                    <td title={bank.bankName}><strong>{bank.bankName}</strong></td>
+                    <td className="ar-table-name" title={bank.bankName}>{bank.bankName}</td>
                     <td className="ar-num">{bank.totalUnits.toLocaleString("en-GB")}</td>
-                    <td className={`ar-num ${bank.criticalGroups === 0 ? "ar-zero" : ""}`}>{bank.criticalGroups} of 8</td>
-                    <td className={`ar-num ${bank.lowGroups === 0 ? "ar-zero" : ""}`}>{bank.lowGroups} of 8</td>
+                    <td className={`ar-num${bank.criticalGroups === 0 ? " ar-zero" : " ar-num--red"}`}>{bank.criticalGroups} of 8</td>
+                    <td className={`ar-num${bank.lowGroups === 0 ? " ar-zero" : " ar-num--amber"}`}>{bank.lowGroups} of 8</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </Block>
       </div>
     </>
   );
 }
 
-function RequestsBody({ data, bankScoped = false }) {
+function RequestsBody({ data }) {
   const statusTone = { PENDING: "amber", PARTIALLY_FULFILLED: "", FULFILLED: "green", REJECTED: "red", CANCELLED: "grey" };
   const urgencyTone = { ROUTINE: "", URGENT: "amber", EMERGENCY: "red" };
   return (
@@ -414,18 +366,15 @@ function RequestsBody({ data, bankScoped = false }) {
         />
       </div>
       <div className="ar-grid">
-        <div>
-          <div className="ar-block-title">By status</div>
+        <Block title="By status">
           <Bars rows={data.byStatus} label={(r) => requestStatusLabel(r.label)} tone={(r) => statusTone[r.label]} />
-        </div>
-        <div>
-          <div className="ar-block-title">By urgency</div>
+        </Block>
+        <Block title="By urgency">
           <Bars rows={data.byUrgency} label={(r) => urgencyLabel(r.label)} tone={(r) => urgencyTone[r.label]} />
-        </div>
-        <div>
-          <div className="ar-block-title">Units contributed by blood group</div>
-          <Bars rows={data.byBloodType} tone={() => "red"} extra={() => <span> units</span>} />
-        </div>
+        </Block>
+        <Block title="Units contributed by blood group">
+          <Bars rows={data.byBloodType} tone={() => "red"} />
+        </Block>
       </div>
     </>
   );
@@ -438,29 +387,29 @@ function DonationsBody({ data, bankScoped = false }) {
       <div className="ar-figures">
         <Figure value={data.total.toLocaleString("en-GB")} label="Donations recorded" tone="red" />
       </div>
-      <div>
-        <div className="ar-block-title">Per month (UTC)</div>
-        <div className="ar-months">
-          {data.byMonth.map((m) => (
-            <div className="ar-month" key={m.month}>
-              <span className={`ar-month-count ${m.count === 0 ? "ar-zero" : ""}`}>{m.count}</span>
-              <div className="ar-month-col" style={{ height: `${barPercent(m.count, monthMax)}%` }} />
-            </div>
-          ))}
+      <Block title="Per month (UTC)">
+        {/* Scrolls sideways only if a long range gives more months than fit; the labels move with the columns. */}
+        <div className="ar-months-wrap">
+          <div className="ar-months">
+            {data.byMonth.map((m) => (
+              <div className="ar-month" key={m.month} title={`${m.label}: ${countNoun(m.count, "donation")}`}>
+                <span className={`ar-month-count${m.count === 0 ? " ar-zero" : ""}`}>{m.count.toLocaleString("en-GB")}</span>
+                <div className="ar-month-col" style={{ height: `${barPercent(m.count, monthMax)}%` }} />
+              </div>
+            ))}
+          </div>
+          <div className="ar-month-labels">
+            {data.byMonth.map((m) => <span key={m.month}>{m.label}</span>)}
+          </div>
         </div>
-        <div className="ar-month-labels">
-          {data.byMonth.map((m) => <span key={m.month}>{m.label}</span>)}
-        </div>
-      </div>
+      </Block>
       <div className="ar-grid">
-        <div>
-          <div className="ar-block-title">{bankScoped ? "This blood bank" : "Per blood bank"}</div>
+        <Block title={bankScoped ? "This blood bank" : "Per blood bank"}>
           <Bars rows={data.byBank} names />
-        </div>
-        <div>
-          <div className="ar-block-title">Per blood group (as tested)</div>
+        </Block>
+        <Block title="Per blood group (as tested)">
           <Bars rows={data.byBloodType} tone={() => "red"} />
-        </div>
+        </Block>
       </div>
     </>
   );
@@ -481,22 +430,230 @@ function DonorsBody({ data }) {
         />
       </div>
       <div className="ar-grid">
-        <div>
-          <div className="ar-block-title">Eligible now vs in recovery</div>
+        <Block title="Eligible now vs in recovery">
           <div className="ar-split" role="img" aria-label={`${data.eligible} eligible, ${data.inRecovery} in recovery`}>
-            <div style={{ width: `${barPercent(data.eligible, data.total)}%`, background: "var(--green)" }} />
-            <div style={{ width: `${barPercent(data.inRecovery, data.total)}%`, background: "var(--amber)" }} />
+            <div className="is-green" style={{ width: `${barPercent(data.eligible, data.total)}%` }} />
+            <div className="is-amber" style={{ width: `${barPercent(data.inRecovery, data.total)}%` }} />
           </div>
           <div className="ar-split-legend">
-            <span><i style={{ background: "var(--green)" }} />Eligible · {data.eligible}</span>
-            <span><i style={{ background: "var(--amber)" }} />In recovery · {data.inRecovery}</span>
+            <span><i className="is-green" />Eligible <b>{data.eligible.toLocaleString("en-GB")}</b> · {shareOf(data.eligible, data.total)}</span>
+            <span><i className="is-amber" />In recovery <b>{data.inRecovery.toLocaleString("en-GB")}</b> · {shareOf(data.inRecovery, data.total)}</span>
           </div>
-        </div>
-        <div>
-          <div className="ar-block-title">Donors by blood group</div>
+        </Block>
+        <Block title="Donors by blood group">
           <Bars rows={data.byBloodType.filter((r) => r.label !== "Unknown" || r.count > 0)} tone={() => "red"} />
-        </div>
+        </Block>
       </div>
     </>
   );
 }
+
+// ---------- icons ----------
+
+function CalendarIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>); }
+function InfoIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.5v.01" /></svg>); }
+function AlertIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.01" /></svg>); }
+function DownloadIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>); }
+function DropIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z" /></svg>); }
+function ClipboardIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3" /></svg>); }
+function HeartIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>); }
+function PeopleIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8" /></svg>); }
+
+// ---------- styles ----------
+
+/* Self-contained (ar-*): the same page sits inside the Admin Console and the blood bank portal, which share the
+   colour variables but not each other's styles. The look is the Admin Console tables' and Settings': quiet borders,
+   header bands, soft tinted badges with a dot, tabular figures. */
+const STYLES = `
+  .ar-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: clamp(10px, 1.6vh, 18px); padding: 2px 4px 12px 2px; }
+  .ar-scroll > * { flex: 0 0 auto; }
+  .ar-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* cards: a header band, then the body */
+  .ar-card {
+    background: var(--card-bg, #FFF); border: 1px solid #E4E7EC; border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(16,24,40,.06), 0 1px 2px rgba(16,24,40,.04);
+  }
+  .ar-card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap;
+    padding: clamp(11px, 1.6vh, 16px) clamp(14px, 1.4vw, 22px); border-bottom: 1px solid #EAECF0;
+  }
+  .ar-card-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .ar-icon {
+    flex: 0 0 auto; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center;
+    background: #E8EDF3; color: var(--navy);
+  }
+  .ar-icon svg { width: 18px; height: 18px; }
+  .ar-card-title { margin: 0; font-size: 16px; font-weight: 750; letter-spacing: -.01em; color: #101828; }
+  .ar-sub { font-size: 13px; color: #667085; margin-top: 2px; line-height: 1.4; }
+  .ar-card-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+  .ar-card-body {
+    display: flex; flex-direction: column; gap: clamp(10px, 1.5vh, 16px);
+    padding: clamp(12px, 1.8vh, 18px) clamp(14px, 1.4vw, 22px); transition: opacity .15s ease;
+  }
+  .ar-card-body.is-updating { opacity: .55; }
+  .ar-updating { font-size: 12.5px; color: #667085; font-weight: 600; }
+  .ar-csv-error { font-size: 12.5px; color: #A50E26; font-weight: 600; }
+
+  /* buttons */
+  .ar-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap;
+    background: #FFF; color: #344054; border: 1px solid #D0D5DD; border-radius: 8px; cursor: pointer;
+    font-family: inherit; font-size: 13.5px; font-weight: 650; padding: 8px 14px;
+    box-shadow: 0 1px 2px rgba(16,24,40,.05); transition: background .15s ease, border-color .15s ease;
+  }
+  .ar-btn svg { width: 15px; height: 15px; }
+  .ar-btn:hover:not(:disabled) { background: #F9FAFB; border-color: #98A2B3; }
+  .ar-btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+  .ar-btn:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+  .ar-btn--primary { background: var(--navy); border-color: var(--navy); color: #FFF; }
+  .ar-btn--primary:hover:not(:disabled) { background: var(--navy-soft); border-color: var(--navy-soft); }
+
+  /* reporting period */
+  .ar-toolbar-main {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap;
+    padding: clamp(11px, 1.6vh, 16px) clamp(14px, 1.4vw, 22px);
+  }
+  .ar-toolbar-main .ar-card-heading { align-self: center; }
+  .ar-toolbar-fields { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+  .ar-field { display: flex; flex-direction: column; gap: 5px; }
+  .ar-field span { font-size: 12.5px; font-weight: 650; color: #344054; }
+  .ar-field input {
+    font-family: inherit; font-size: 15px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums;
+    border: 1px solid #D0D5DD; border-radius: 8px; padding: 6px 10px; background: #FFF;
+    box-shadow: 0 1px 2px rgba(16,24,40,.05); transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .ar-field input:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
+  .ar-field input.is-invalid { border-color: var(--red); box-shadow: 0 0 0 3px rgba(200,16,46,.1); }
+  .ar-range-error { margin: 0 clamp(14px, 1.4vw, 22px) 10px; font-size: 13px; color: #A50E26; font-weight: 600; }
+  .ar-toolbar-note {
+    display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: #475467; line-height: 1.45;
+    padding: 9px clamp(14px, 1.4vw, 22px); border-top: 1px solid #EAECF0; background: #F9FAFB; border-radius: 0 0 12px 12px;
+  }
+  .ar-toolbar-note svg { flex: 0 0 auto; width: 15px; height: 15px; margin-top: 1px; color: #667085; }
+  .ar-toolbar-note strong { color: #344054; }
+
+  /* headline figures */
+  .ar-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: clamp(8px, .9vw, 14px); }
+  .ar-figure { border: 1px solid #EAECF0; border-radius: 10px; padding: clamp(10px, 1.4vh, 14px) clamp(12px, 1.1vw, 16px); background: #FFF; }
+  .ar-figure-label { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: #475467; }
+  .ar-figure-label::before { content: ""; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--navy); }
+  .ar-figure.is-red .ar-figure-label::before { background: var(--red); }
+  .ar-figure.is-green .ar-figure-label::before { background: var(--green); }
+  .ar-figure.is-amber .ar-figure-label::before { background: var(--amber); }
+  .ar-figure-value {
+    margin-top: 4px; font-size: clamp(24px, 2vw, 30px); font-weight: 750; letter-spacing: -.02em; line-height: 1.15;
+    color: #101828; font-variant-numeric: tabular-nums;
+  }
+  .ar-figure-value.is-nodata { color: #98A2B3; font-size: 20px; }
+  .ar-figure-note { font-size: 12.5px; color: #667085; margin-top: 3px; line-height: 1.4; }
+
+  /* framed blocks, side by side */
+  .ar-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: clamp(10px, 1.1vw, 16px); }
+  .ar-block { min-width: 0; border: 1px solid #EAECF0; border-radius: 10px; padding: clamp(11px, 1.5vh, 15px) clamp(12px, 1.1vw, 16px); }
+  .ar-block-title { font-size: 13.5px; font-weight: 700; color: #344054; margin-bottom: clamp(8px, 1.1vh, 12px); }
+
+  /* horizontal bars */
+  .ar-bars { display: flex; flex-direction: column; gap: clamp(6px, .9vh, 9px); }
+  .ar-bar { display: grid; grid-template-columns: minmax(64px, 28%) 1fr 3.2em; align-items: center; gap: 10px; font-size: 13.5px; }
+  .ar-bars--extra .ar-bar { grid-template-columns: minmax(44px, 18%) 1fr 3.2em 88px; }
+  /* Bank names are long ("Makeni Regional Blood Bank"): each sits on its own line above its bar, so it is read whole
+     at any width rather than cut short. */
+  .ar-bars--names { gap: clamp(9px, 1.3vh, 13px); }
+  .ar-bars--names .ar-bar { grid-template-columns: 1fr 3.2em; grid-template-areas: "label label" "track value"; row-gap: 5px; }
+  .ar-bars--names .ar-bar-label { grid-area: label; white-space: normal; }
+  .ar-bars--names .ar-bar-track { grid-area: track; }
+  .ar-bars--names .ar-bar-value { grid-area: value; }
+  .ar-bar-label { font-weight: 600; color: #344054; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ar-bar-track { height: 8px; background: #F2F4F7; border-radius: 999px; overflow: hidden; }
+  .ar-bar-fill { height: 100%; background: var(--navy); border-radius: 999px; min-width: 0; }
+  .ar-bar-fill.is-critical, .ar-bar-fill.is-red { background: var(--red); }
+  .ar-bar-fill.is-low, .ar-bar-fill.is-amber { background: var(--amber); }
+  .ar-bar-fill.is-sufficient, .ar-bar-fill.is-green { background: var(--green); }
+  .ar-bar-fill.is-grey { background: #98A2B3; }
+  .ar-bar-value { font-weight: 650; color: #101828; text-align: right; font-variant-numeric: tabular-nums; }
+  .ar-bar-extra { display: flex; justify-content: flex-start; }
+  .ar-zero { color: #98A2B3 !important; font-weight: 500 !important; }
+
+  /* stock status: soft badges with a dot, as everywhere else */
+  .ar-badge {
+    display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 20px;
+    font-size: 12px; font-weight: 650; white-space: nowrap; background: #F2F4F7; color: #475467;
+  }
+  .ar-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .ar-badge.is-critical { background: #FDECEE; color: #A50E26; }
+  .ar-badge.is-low { background: #FBF1E3; color: #8A5410; }
+  .ar-badge.is-sufficient { background: #E9F6EE; color: #17663A; }
+
+  /* per-bank table, framed like the Admin Console's */
+  .ar-table-scroll { overflow-x: auto; border: 1px solid #EAECF0; border-radius: 8px; }
+  .ar-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .ar-table th {
+    text-align: left; font-size: 11.5px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em;
+    color: #475467; background: #F8F9FB; padding: 8px 12px; border-bottom: 1px solid #EAECF0; vertical-align: bottom;
+  }
+  /* The bank's name takes what the figures leave; headings wrap onto two lines rather than push the table wider. */
+  .ar-table td.ar-table-name { white-space: normal; }
+  .ar-table td { font-size: 13.5px; color: #344054; padding: 10px 12px; border-bottom: 1px solid #EAECF0; white-space: nowrap; }
+  .ar-table tr:last-child td { border-bottom: 0; }
+  .ar-table td.ar-table-name { font-weight: 650; color: #101828; }
+  .ar-table .ar-num { text-align: right; }
+  .ar-num--red { color: #A50E26 !important; font-weight: 650; }
+  .ar-num--amber { color: #8A5410 !important; font-weight: 650; }
+
+  /* donations per month */
+  .ar-months-wrap { overflow-x: auto; }
+  .ar-months {
+    display: flex; align-items: flex-end; gap: clamp(6px, .8vw, 14px); height: clamp(130px, 21vh, 190px);
+    padding-top: 18px; border-bottom: 1px solid #D0D5DD;
+  }
+  .ar-month { flex: 1 1 0; min-width: 40px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; }
+  .ar-month-count { font-size: 12.5px; font-weight: 650; color: #344054; font-variant-numeric: tabular-nums; }
+  .ar-month-col { width: min(56%, 44px); background: var(--red); border-radius: 6px 6px 0 0; transition: filter .15s ease; }
+  .ar-month:hover .ar-month-col { filter: brightness(1.12); }
+  .ar-month-labels { display: flex; gap: clamp(6px, .8vw, 14px); margin-top: 6px; }
+  /* "Jul 2026" goes onto two lines ("Jul" over "2026") where a column is too narrow for it, never over its neighbour. */
+  .ar-month-labels span { flex: 1 1 0; min-width: 40px; text-align: center; font-size: 12px; line-height: 1.3; color: #667085; font-weight: 600; }
+
+  /* eligible / recovery split */
+  .ar-split { display: flex; gap: 2px; height: 10px; border-radius: 999px; overflow: hidden; background: #F2F4F7; }
+  .ar-split > div { height: 100%; }
+  .ar-split .is-green, .ar-split-legend i.is-green { background: var(--green); }
+  .ar-split .is-amber, .ar-split-legend i.is-amber { background: var(--amber); }
+  .ar-split-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: 13px; color: #475467; }
+  .ar-split-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .ar-split-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+  .ar-split-legend b { color: #101828; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+  /* loading, error, empty */
+  .ar-sk { border-radius: 10px; background: linear-gradient(90deg, #F2F4F7 25%, #E9ECF1 50%, #F2F4F7 75%); background-size: 200% 100%; animation: ar-shimmer 1.2s ease-in-out infinite; }
+  .ar-sk-tile { height: 86px; }
+  .ar-sk-block { height: 150px; }
+  .ar-skeleton { display: flex; flex-direction: column; gap: clamp(10px, 1.5vh, 16px); }
+  @keyframes ar-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  @media (prefers-reduced-motion: reduce) { .ar-sk { animation: none; } }
+  .ar-callout {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 8px;
+    font-size: 13.5px; font-weight: 600; line-height: 1.45;
+  }
+  .ar-callout svg { flex: 0 0 auto; width: 17px; height: 17px; }
+  .ar-callout span { flex: 1 1 200px; }
+  .ar-callout--error { background: #FDF3F5; border: 1px solid #F5C9D1; color: #A50E26; }
+  .ar-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: clamp(14px, 2.6vh, 28px) 8px; }
+  .ar-empty-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #F2F4F7; color: #667085; margin-bottom: 4px; }
+  .ar-empty-icon svg { width: 18px; height: 18px; }
+  .ar-empty-title { font-size: 14px; font-weight: 650; color: #344054; }
+  .ar-empty-sub { font-size: 13px; color: #667085; }
+
+  /* phones: the CSV button under the heading, the period fields full width */
+  @media (max-width: 600px) {
+    .ar-card-actions { margin-left: 0; width: 100%; }
+    .ar-card-actions .ar-btn { flex: 1 1 auto; }
+    .ar-toolbar-fields { width: 100%; }
+    .ar-field { flex: 1 1 130px; }
+    .ar-field input { width: 100%; }
+    .ar-toolbar-fields .ar-btn { flex: 1 1 auto; }
+    .ar-icon { width: 34px; height: 34px; }
+    .ar-bars--extra .ar-bar { grid-template-columns: 40px 1fr 3em 84px; gap: 8px; }
+  }
+`;
