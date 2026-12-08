@@ -12,7 +12,6 @@ import {
   clearUserAccountFilters,
   sortUserAccountsByColumn,
   ariaSortForColumn,
-  formatAccountPhone,
   formatJoinedDate,
   describeUserAccountsEmptyState,
   stateAfterAccountCreated,
@@ -154,13 +153,6 @@ test("aria-sort names the sorted column and its direction, and none for the othe
   assert.equal(ariaSortForColumn(state, "createdAt"), "descending");
   assert.equal(ariaSortForColumn({ ...state, direction: "asc" }, "createdAt"), "ascending");
   assert.equal(ariaSortForColumn(state, "name"), "none");
-});
-
-test("phone numbers are grouped for reading, and anything not in the stored format is shown as it is", () => {
-  assert.equal(formatAccountPhone("+23276900001"), "+232 76 900 001");
-  assert.equal(formatAccountPhone("+23230123456"), "+232 30 123 456");
-  assert.equal(formatAccountPhone("076900001"), "076900001");
-  assert.equal(formatAccountPhone(null), "");
 });
 
 test("the joined date is short and read in UTC", () => {

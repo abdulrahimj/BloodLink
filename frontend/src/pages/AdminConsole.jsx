@@ -8,9 +8,10 @@ import {
   USER_ACCOUNT_PAGE_SIZES, USER_ACCOUNT_STATUSES,
   initialUserAccountsState, applyUserAccountsChange, goToUserAccountsPage, sortUserAccountsByColumn,
   ariaSortForColumn, buildUserAccountsParams, hasActiveUserAccountFilters, clearUserAccountFilters,
-  describeUserAccountsEmptyState, stateAfterAccountCreated, roleCount, formatAccountPhone, formatJoinedDate,
+  describeUserAccountsEmptyState, stateAfterAccountCreated, roleCount, formatJoinedDate,
 } from "../lib/userAccounts.js";
 import { describePage, describeShowingRange } from "../lib/pagination.js";
+import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
 import {
   OWN_ACCOUNT_NOTE, RESET_PASSWORD_HINT, TEMPORARY_PASSWORD_NOTE, manageAccountOptions,
   resetConfirmationText, suspendConfirmationText,
@@ -117,11 +118,11 @@ function auditSubjectKind(entry) {
  *  two is the same page (FacilitiesView). */
 const FACILITY_KIND = {
   [VIEW.BANKS]: {
-    noun: "blood bank", plural: "Blood Banks", create: createBloodBank,
+    noun: "blood bank", plural: "Blood Banks", create: createBloodBank, Icon: BankIcon,
     namePlaceholder: "e.g. Kabala Road Blood Bank",
   },
   [VIEW.HOSPITALS]: {
-    noun: "hospital", plural: "Hospitals", create: createHospital,
+    noun: "hospital", plural: "Hospitals", create: createHospital, Icon: HospitalIcon,
     namePlaceholder: "e.g. Teko Barracks Hospital",
   },
 };
@@ -330,8 +331,8 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-title { font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; letter-spacing: -.025em; }
         .ad-sub { font-size: clamp(13px, 1vw, 14px); color: var(--ink-muted); margin-top: 2px; }
         .ad-top-right { display: flex; align-items: center; gap: clamp(10px, 1vw, 16px); }
-        .ad-date { display: flex; align-items: center; gap: 8px; font-size: clamp(13px, 1vw, 14px); font-weight: 600; color: #3A3A3A; }
-        .ad-date svg { width: clamp(14px, 2vh, 17px); height: clamp(14px, 2vh, 17px); }
+        .ad-date { flex: 0 0 auto; white-space: nowrap; display: flex; align-items: center; gap: 8px; font-size: clamp(13px, 1vw, 14px); font-weight: 600; color: #3A3A3A; }
+        .ad-date svg { flex: 0 0 auto; width: clamp(14px, 2vh, 17px); height: clamp(14px, 2vh, 17px); }
         /* Password requests (Business Rule 33): the sidebar's red count, the User Accounts banner and the page. */
         .ad-nav-badge {
           margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
@@ -709,12 +710,13 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-log-details { white-space: normal !important; line-height: 1.45; color: #3A3A3A; }
         .ad-log-when { font-weight: 600; }
         .ad-log-ago { font-size: 12px; margin-top: 2px; }
-        .ad-au-created     { background: var(--navy); }
-        .ad-au-edited      { background: var(--amber); }
-        .ad-au-suspended   { background: var(--red); }
-        .ad-au-reactivated { background: var(--green); }
-        .ad-au-written-off { background: var(--red); }
-        .ad-au-cancelled   { background: #5F6570; }
+        /* Audit actions as soft badges with a dot, in the same tones as before. */
+        .ad-au-created     { background: #E8EDF3; color: var(--navy); }
+        .ad-au-edited      { background: #FBF1E3; color: #8A5410; }
+        .ad-au-suspended   { background: #FDECEE; color: #A50E26; }
+        .ad-au-reactivated { background: #E9F6EE; color: #17663A; }
+        .ad-au-written-off { background: #FDECEE; color: #A50E26; }
+        .ad-au-cancelled   { background: #F2F4F7; color: #475467; }
 
         /* paging footer, below the table */
         .ad-log-pager {
@@ -992,6 +994,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-status--reset { background: #E9F6EE; color: #17663A; }
         .ad-status--closed { background: #F2F4F7; color: #475467; }
 
+        /* A boxed note: navy for something to know, green once something has been done. */
         /* ===== PASSWORD REQUESTS — its columns, callout and outcome ===== */
         /* Phone and Role sized to their longest value, so a number is never cut; the name takes what is left. Where
            the table is narrower than 900px Role steps aside: the number to call matters more here. */
@@ -1002,12 +1005,73 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-rq-col-action { width: 340px; }
         .ad-requests .ad-dt-scroll { container: ad-requests / inline-size; }
         @container ad-requests (max-width: 899px) { .ad-req-table .ad-rq-col-role { display: none; } }
-        .ad-rq-callout {
+        .ad-callout {
           flex: 0 0 auto; display: flex; align-items: flex-start; gap: 10px; margin-bottom: clamp(8px, 1.2vh, 12px);
           padding: clamp(8px, 1.1vh, 11px) 13px; border: 1px solid #D6DEE8; border-radius: 10px; background: #F3F6FA;
           color: var(--navy); font-size: 13px; line-height: 1.45;
         }
-        .ad-rq-callout svg { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 1px; }
+        .ad-callout svg { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 1px; }
+        .ad-callout--ok { border-color: #CBE5D5; background: #EEF7F1; color: #17663A; }
+        .ad-dt-total { font-size: 13px; font-weight: 600; color: #475467; font-variant-numeric: tabular-nums; }
+
+        /* ===== BLOOD BANKS / HOSPITALS ===== */
+        .ad-fac-top .ad-callout { margin-bottom: 0; }
+        .ad-fc-col-name { width: 40%; }
+        .ad-fc-col-location { width: 35%; }
+        .ad-fc-col-phone { width: 25%; font-variant-numeric: tabular-nums; }
+        .ad-fac-icon {
+          flex: 0 0 auto; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+          background: #E8EDF3; color: var(--navy);
+        }
+        .ad-fac-icon svg { width: 15px; height: 15px; }
+        .ad-fac .ad-dt-table td { padding-top: clamp(7px, 1.1vh, 11px); padding-bottom: clamp(7px, 1.1vh, 11px); }
+        .ad-new-tag { background: #E9F6EE; color: #17663A; }
+        .ad-fac .ad-dt-name { font-weight: 650; }
+        /* Three short columns: names and places wrap, so the list fits a phone with no sideways scrolling. */
+        .ad-fac .ad-dt-table th, .ad-fac .ad-dt-table td { white-space: normal; overflow-wrap: anywhere; }
+        .ad-fac .ad-dt-name { white-space: normal; }
+        @media (max-width: 1024px) { .ad-root.ad-root .ad-fac .ad-table { min-width: 0; } }
+        @media (max-width: 600px) { .ad-fac-icon { display: none; } }
+
+        /* ===== AUDIT LOG ===== */
+        .ad-lg-col-when { width: 172px; }
+        .ad-lg-col-action { width: 156px; }
+        .ad-lg-col-actor { width: 17%; }
+        .ad-lg-col-subject { width: 20%; }
+        .ad-lg-col-details { width: auto; }
+        .ad-log .ad-dt-table td { padding-top: clamp(7px, 1.1vh, 11px); padding-bottom: clamp(7px, 1.1vh, 11px); }
+        .ad-log .ad-log-when { font-weight: 650; color: #101828; font-variant-numeric: tabular-nums; }
+        .ad-log .ad-log-ago { margin-top: 2px; font-size: 12px; color: #667085; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ad-log .ad-log-details { color: #344054; }
+        .ad-log .ad-lg-subject { display: block; font-weight: 650; }
+        /* Rows here grow with their details anyway, so names wrap rather than being cut. */
+        .ad-log td.ad-lg-col-actor, .ad-log td.ad-lg-col-subject, .ad-log .ad-dt-name { white-space: normal; overflow-wrap: anywhere; }
+        .ad-log td.ad-lg-col-actor .ad-user { align-items: flex-start; }
+        .ad-av-actor { background: #EEF1F5; color: var(--navy); }
+        .ad-av-actor.is-system svg { width: 13px; height: 13px; }
+        /* Phones: each entry a small card — what and when, then the details, then who and about whom. */
+        @media (max-width: 720px) {
+          .ad-root.ad-root .ad-log .ad-table.ad-dt-table { min-width: 0; table-layout: auto; }
+          .ad-log .ad-dt-table thead { display: none; }
+          .ad-log .ad-dt-table, .ad-log .ad-dt-table tbody { display: block; width: 100%; }
+          .ad-log .ad-dt-table tr {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; padding: 11px 12px;
+            border-bottom: 1px solid var(--line);
+          }
+          .ad-log .ad-dt-table tr:last-child { border-bottom: 0; }
+          .ad-log .ad-dt-table td { display: block; width: auto; padding: 0; border: 0; white-space: normal; }
+          .ad-log td.ad-lg-col-action { order: 1; }
+          .ad-log td.ad-lg-col-when { order: 2; }
+          .ad-log td.ad-lg-col-when .ad-log-when { font-size: 12.5px; font-weight: 600; color: #475467; }
+          .ad-log td.ad-lg-col-when .ad-log-ago { display: none; }
+          .ad-log td.ad-lg-col-details { order: 3; flex: 1 1 100%; }
+          .ad-log td.ad-lg-col-actor { order: 4; }
+          .ad-log td.ad-lg-col-subject { order: 5; display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+          .ad-log td.ad-lg-col-subject::before { content: "→"; color: #98A2B3; }
+          .ad-log td.ad-lg-col-subject .ad-log-ago { margin-top: 0; }
+          .ad-log tr.ad-dt-skeleton td { flex: 1 1 100%; }
+          .ad-log td.ad-empty { flex: 1 1 100%; padding: 14px 4px; }
+        }
         .ad-rq-hint { margin-bottom: clamp(8px, 1.2vh, 12px); }
         .ad-requests .ad-req-done { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
         .ad-requests .ad-req-done .ad-req-note { flex-basis: 100%; }
@@ -1049,10 +1113,12 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-input, .ad-select {
           font-family: inherit; font-size: 16px;
           padding: clamp(7px, 1.1vh, 10px) 11px;
-          border: 1.5px solid var(--line); border-radius: 7px; background: #FFF; color: var(--ink);
+          border: 1px solid #D0D5DD; border-radius: 8px; background: #FFF; color: var(--ink);
+          box-shadow: 0 1px 2px rgba(16,24,40,.05); transition: border-color .15s ease, box-shadow .15s ease;
           width: 100%;
         }
-        .ad-input:focus, .ad-select:focus { outline: none; border-color: var(--navy); }
+        .ad-input::placeholder { color: #98A2B3; }
+        .ad-input:focus, .ad-select:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
         .ad-input--bad, .ad-select--bad { border-color: var(--red); }
         .ad-hint { font-size: 12px; color: var(--ink-muted); }
         .ad-err { font-size: 12px; color: var(--red); font-weight: 600; }
@@ -1586,7 +1652,7 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
                         {isSelf && <span className="ad-you">You</span>}
                       </div>
                     </td>
-                    <td className="ad-col-phone">{formatAccountPhone(u.phone)}</td>
+                    <td className="ad-col-phone">{formatPhoneForDisplay(u.phone)}</td>
                     <td className="ad-col-role">
                       <span className={`ad-pill ${rolePill(u.role)}`}>{ROLE_LABEL[u.role] ?? u.role}</span>
                     </td>
@@ -2144,7 +2210,7 @@ function PasswordRequestsView({ user, banks, hospitals, waitingRequests, onReque
 
         {/* The one rule that keeps this safe (Business Rule 33), in a box rather than small grey print. */}
         {waiting ? (
-          <div className="ad-rq-callout" role="note">
+          <div className="ad-callout" role="note">
             <ShieldIcon />
             <span>
               Call the registered number, make sure you are speaking to the account holder, then reset the password.{" "}
@@ -2292,7 +2358,7 @@ function PasswordRequestRow({ request, currentUserId, onReset, onClosed }) {
           {account.id === currentUserId && <span className="ad-you">You</span>}
         </div>
       </td>
-      <td className="ad-rq-col-phone">{formatAccountPhone(account.phone)}</td>
+      <td className="ad-rq-col-phone">{formatPhoneForDisplay(account.phone)}</td>
       <td className="ad-rq-col-role">
         <span className={`ad-pill ${rolePill(account.role)}`}>{ROLE_LABEL[account.role] ?? account.role}</span>
       </td>
@@ -2376,9 +2442,11 @@ function FacilitiesView({ kind, facilities, setFacilities }) {
     setJustAdded(created);
   }
 
+  const { Icon } = kind;
+
   return (
     <>
-      <div className="ad-panel ad-fac-top">
+      <div className="ad-panel ad-fac-top ad-dt">
         <div className="ad-panel-head ad-fac-head">
           <div className="ad-panel-title">Add a {kind.noun}</div>
           {!creating && (
@@ -2391,40 +2459,58 @@ function FacilitiesView({ kind, facilities, setFacilities }) {
         {creating ? (
           <CreateFacilityForm kind={kind} onCancel={() => setCreating(false)} onCreated={handleCreated} />
         ) : justAdded ? (
-          <div className="ad-fac-done" role="status">
-            <b>{justAdded.name}</b> has been added and recorded in the Audit Log.
+          <div className="ad-callout ad-callout--ok" role="status">
+            <CheckCircleIcon />
+            <span><b>{justAdded.name}</b> has been added and recorded in the Audit Log.</span>
           </div>
         ) : (
-          <div className="ad-hint">
-            New {kind.noun}s are available immediately — in staff pickers and across BloodLink. They cannot be
-            edited or removed here once created, so check the name before saving.
+          // The one thing to know before creating one: there is no undo (Business Rule 19, create only).
+          <div className="ad-callout" role="note">
+            <InfoIcon />
+            <span>
+              New {kind.noun}s are available immediately — in staff pickers and across BloodLink.{" "}
+              <b>They cannot be edited or removed here once created, so check the name before saving.</b>
+            </span>
           </div>
         )}
       </div>
 
-      <div className="ad-panel ad-table-panel">
+      <div className="ad-panel ad-table-panel ad-dt ad-fac">
         <div className="ad-panel-head">
           <div className="ad-panel-title">All {kind.plural}</div>
-          <div className="ad-panel-link">{facilities.length} total</div>
+          <div className="ad-dt-total">{facilities.length.toLocaleString("en-GB")} total</div>
         </div>
-        <div className="ad-table-scroll">
-          <table className="ad-table">
+        <div className="ad-table-scroll ad-dt-scroll">
+          <table className="ad-table ad-dt-table">
             <thead>
               <tr>
-                <th style={{ width: "40%" }}>Name</th>
-                <th style={{ width: "35%" }}>Location</th>
-                <th style={{ width: "25%" }}>Contact phone</th>
+                <th className="ad-fc-col-name">Name</th>
+                <th className="ad-fc-col-location">Location</th>
+                <th className="ad-fc-col-phone">Contact phone</th>
               </tr>
             </thead>
             <tbody>
               {facilities.length === 0 && (
-                <tr><td colSpan={3} className="ad-empty">No {kind.noun}s on record.</td></tr>
+                <tr>
+                  <td colSpan={3} className="ad-empty ad-dt-empty">
+                    <span className="ad-dt-empty-icon" aria-hidden="true"><Icon /></span>
+                    <span className="ad-dt-empty-title">No {kind.noun}s on record.</span>
+                    <span className="ad-dt-empty-sub">Use Create New above to add the first one.</span>
+                  </td>
+                </tr>
               )}
               {facilities.map((f) => (
-                <tr key={f.id} className={justAdded?.id === f.id ? "ad-row-new" : undefined}>
-                  <td><span className="ad-user-name">{f.name}</span></td>
-                  <td>{f.location}</td>
-                  <td className="ad-muted">{f.contactPhone}</td>
+                <tr key={f.id} className={`ad-dt-row${justAdded?.id === f.id ? " ad-row-new" : ""}`}>
+                  <td className="ad-fc-col-name">
+                    <div className="ad-user">
+                      <span className="ad-fac-icon" aria-hidden="true"><Icon /></span>
+                      <span className="ad-dt-name" title={f.name}>{f.name}</span>
+                      {justAdded?.id === f.id && <span className="ad-you ad-new-tag">New</span>}
+                    </div>
+                  </td>
+                  <td className="ad-fc-col-location" title={f.location}>{f.location}</td>
+                  {/* Shown as entered: a facility's number is display-only and never normalised (Business Rule 13). */}
+                  <td className="ad-fc-col-phone">{f.contactPhone}</td>
                 </tr>
               ))}
             </tbody>
@@ -2533,16 +2619,21 @@ function AuditLogView() {
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(AUDIT_LOG_PAGE_SIZES[0]);
   const [pageData, setPageData] = useState(null); // { content, page, size, totalElements, totalPages }
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // Bumped by Try again, to read the same page once more.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     setError(null);
+    setLoading(true);
     getAuditLog(page, size)
       .then((data) => { if (!cancelled) setPageData(data); })
-      .catch((err) => { if (!cancelled) setError(err.message); });
+      .catch((err) => { if (!cancelled) setError(err.message); })
+      .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [page, size]);
+  }, [page, size, reloadKey]);
 
   // Once the real page count is known, pull a stale page number back to the last page.
   useEffect(() => {
@@ -2551,93 +2642,122 @@ function AuditLogView() {
     if (clamped !== page) setPage(clamped);
   }, [pageData, page]);
 
-  if (error) {
-    // A failed load here never ends the session, so the administrator can simply try again.
-    return <div className="ad-error"><div className="ad-error-msg">{error}</div></div>;
-  }
-  if (!pageData) {
-    return <div className="ad-loading"><div className="ad-sub">Loading audit log…</div></div>;
-  }
-
-  const { content: entries, totalElements, totalPages } = pageData;
+  const entries = pageData?.content ?? [];
+  const totalElements = pageData?.totalElements ?? 0;
+  const totalPages = pageData?.totalPages ?? 0;
 
   return (
-    <div className="ad-panel ad-table-panel">
+    <div className="ad-panel ad-table-panel ad-dt ad-log">
       <div className="ad-panel-head">
         <div className="ad-panel-title">Recorded actions</div>
-        <div className="ad-panel-link">{totalElements} total</div>
+        <div className="ad-panel-head-right">
+          {loading && pageData && <div className="ad-muted ad-users-busy" role="status">Updating…</div>}
+          {pageData && <div className="ad-dt-total">{totalElements.toLocaleString("en-GB")} total</div>}
+        </div>
       </div>
-      <div className="ad-table-scroll">
-        <table className="ad-table ad-table--log">
+      <div className="ad-table-scroll ad-dt-scroll">
+        <table className="ad-table ad-table--log ad-dt-table">
           <thead>
             <tr>
-              <th style={{ width: "15%" }}>When</th>
-              <th style={{ width: "11%" }}>Action</th>
-              <th style={{ width: "16%" }}>Performed by</th>
+              <th className="ad-lg-col-when">When</th>
+              <th className="ad-lg-col-action">Action</th>
+              <th className="ad-lg-col-actor">Performed by</th>
               {/* "Subject" rather than "Account": since Business Rule 19 an entry can
                   be about a blood bank or hospital as well as an account. */}
-              <th style={{ width: "20%" }}>Subject</th>
-              <th style={{ width: "38%" }}>Details</th>
+              <th className="ad-lg-col-subject">Subject</th>
+              <th className="ad-lg-col-details">Details</th>
             </tr>
           </thead>
-          <tbody>
-            {isAuditLogEmpty(totalElements) && (
-              <tr><td colSpan={5} className="ad-empty">Nothing has been recorded yet.</td></tr>
+          <tbody className={loading && pageData ? "is-updating" : undefined} aria-busy={loading}>
+            {/* A failed or first load shows inside the table, so the page keeps its shape. A failure never ends the
+                session, so the administrator can simply try again. */}
+            {!pageData && !error && Array.from({ length: 8 }, (_, index) => (
+              <tr key={index} className="ad-dt-skeleton" aria-hidden="true">
+                {LOG_COLUMNS.map((column) => <td key={column} className={`ad-lg-col-${column}`}><span /></td>)}
+              </tr>
+            ))}
+            {error && (
+              <tr>
+                <td colSpan={LOG_COLUMNS.length} className="ad-empty">
+                  <span className="ad-users-error">Could not load the audit log: {error}</span>{" "}
+                  <button type="button" className="ad-dt-btn" onClick={() => setReloadKey((key) => key + 1)}>Try again</button>
+                </td>
+              </tr>
             )}
-            {entries.map((entry) => {
+            {pageData && !error && isAuditLogEmpty(totalElements) && (
+              <tr>
+                <td colSpan={LOG_COLUMNS.length} className="ad-empty ad-dt-empty">
+                  <span className="ad-dt-empty-icon" aria-hidden="true"><LogIcon /></span>
+                  <span className="ad-dt-empty-title">Nothing has been recorded yet.</span>
+                  <span className="ad-dt-empty-sub">
+                    Account changes, stock write-offs, blood group changes, sign-in locks and request cancellations
+                    appear here.
+                  </span>
+                </td>
+              </tr>
+            )}
+            {!error && entries.map((entry) => {
               const action = AUDIT_ACTION[entry.action] ?? { label: entry.action, tone: "" };
+              // No acting user: something the system did itself, such as a sign-in lock (Business Rule 34).
+              const bySystem = entry.actorId == null;
               return (
-                <tr key={entry.id}>
-                  <td>
+                <tr key={entry.id} className="ad-dt-row">
+                  <td className="ad-lg-col-when">
                     <div className="ad-log-when">{formatDateTime(entry.createdAt)}</div>
-                    <div className="ad-muted ad-log-ago">{formatRelativeTime(entry.createdAt)}</div>
+                    <div className="ad-log-ago">{formatRelativeTime(entry.createdAt)}</div>
                   </td>
-                  <td><span className={`ad-badge ${action.tone}`}>{action.label}</span></td>
-                  <td>{entry.actorName}</td>
-                  <td>
-                    <div className="ad-user-name">{entry.targetName}</div>
-                    <div className="ad-muted ad-log-ago">{auditSubjectKind(entry)}</div>
+                  <td className="ad-lg-col-action"><span className={`ad-status ${action.tone}`}>{action.label}</span></td>
+                  <td className="ad-lg-col-actor">
+                    <div className="ad-user">
+                      <span className={`ad-user-av ad-av-actor${bySystem ? " is-system" : ""}`} aria-hidden="true">
+                        {bySystem ? <GearIcon /> : initials(entry.actorName)}
+                      </span>
+                      <span className="ad-dt-name" title={entry.actorName}>{entry.actorName}</span>
+                    </div>
                   </td>
-                  <td className="ad-log-details">{entry.details}</td>
+                  <td className="ad-lg-col-subject">
+                    <div className="ad-dt-name ad-lg-subject" title={entry.targetName}>{entry.targetName}</div>
+                    <div className="ad-log-ago">{auditSubjectKind(entry)}</div>
+                  </td>
+                  <td className="ad-lg-col-details ad-log-details">{entry.details}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      <div className="ad-log-pager">
-        <label className="ad-log-size">
-          Rows per page
-          <select
-            value={size}
-            onChange={(e) => setSize(Number(e.target.value))}
-          >
-            {AUDIT_LOG_PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </label>
-        <div className="ad-log-nav">
-          <button
-            type="button"
-            className="ad-act ad-act--edit"
-            disabled={!canGoToPreviousPage(page)}
-            onClick={() => setPage((p) => p - 1)}
-          >
-            Previous
-          </button>
-          <span className="ad-log-page-label">{describeAuditLogPage(page, totalPages)}</span>
-          <button
-            type="button"
-            className="ad-act ad-act--edit"
-            disabled={!canGoToNextPage(page, totalPages)}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Next
-          </button>
+      {pageData && (
+        <div className="ad-log-pager ad-dt-pager">
+          <label className="ad-log-size">
+            Rows per page
+            <select value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0); }}>
+              {AUDIT_LOG_PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+          <span className="ad-log-page-label">{describeShowingRange(page, size, totalElements)}</span>
+          <div className="ad-log-nav">
+            <button
+              type="button" className="ad-dt-page"
+              disabled={!canGoToPreviousPage(page) || loading} onClick={() => setPage((p) => p - 1)}
+            >
+              <ChevronIcon direction="left" /> Previous
+            </button>
+            <span className="ad-dt-page-of">{describeAuditLogPage(page, totalPages)}</span>
+            <button
+              type="button" className="ad-dt-page"
+              disabled={!canGoToNextPage(page, totalPages) || loading} onClick={() => setPage((p) => p + 1)}
+            >
+              Next <ChevronIcon direction="right" />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
+
+/** The Audit Log table's columns, each also a class (ad-lg-col-<name>) that sets its width. */
+const LOG_COLUMNS = ["when", "action", "actor", "subject", "details"];
 
 /**
  * The Create Account form: role first, then only the facility picker that role needs (Business Rule 14).
@@ -3240,6 +3360,8 @@ function SortIcon({ state }) {
 }
 function PhoneIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>); }
 function ShieldIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4z"/><path d="m9 12 2 2 4-4"/></svg>); }
+function InfoIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg>); }
+function CheckCircleIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>); }
 function KeyIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>); }
 function UsersFillIcon() { return (<svg viewBox="0 0 24 24" fill="#FFF"><circle cx="9" cy="8" r="3.4"/><circle cx="17" cy="9" r="2.7"/><path d="M2 20c0-3.6 3.1-5.8 7-5.8s7 2.2 7 5.8z"/><path d="M16.5 14.4c3 .3 5.5 2.3 5.5 5.6h-5.2c0-2-.4-3.9-.3-5.6z"/></svg>); }
 function DropletIcon() { return (<svg viewBox="0 0 24 24" fill="#FFF"><path d="M12 2S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>); }

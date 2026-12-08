@@ -121,13 +121,6 @@ export function ariaSortForColumn(state, sort) {
   return state.direction === "asc" ? "ascending" : "descending";
 }
 
-/** "+232 76 900 001" from the stored "+23276900001" (Business Rule 13's one format), grouped the way the number
- *  is read aloud; anything else is shown exactly as stored rather than guessed at. Display only. */
-export function formatAccountPhone(phone) {
-  const match = /^\+232(\d{2})(\d{3})(\d{3})$/.exec(phone ?? "");
-  return match ? `+232 ${match[1]} ${match[2]} ${match[3]}` : (phone ?? "");
-}
-
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "8 Dec 2026" from an instant, by its UTC date (all timestamps are UTC, and so is Sierra Leone). Short enough

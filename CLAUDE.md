@@ -695,7 +695,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       (`PATCH /api/users/me/password`).
     - **Not editable by the account holder, for any role — ADMIN included:** `phone` (the login
       credential, Business Rule 13), `role`, `blood_bank_id` / `hospital_id` (Business Rules 8, 9) and
-      `status`. The screen shows them read-only. A request that carries any of them — or any property
+      `status`. The screen shows them read-only (the phone grouped for reading, `lib/phoneDisplay.js`, the role as a
+      tinted pill); each card has a header band and a footer band holding its button. A request that carries any of them — or any property
       the endpoint does not accept — is **refused whole with a 400 naming the field**, never partly
       applied and never silently ignored with a 200. The payload records capture unrecognised
       properties with `@JsonAnySetter` precisely so they can be refused, because the JSON mapper would
@@ -770,7 +771,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Append-only, at four levels** — see the AuditLog schema section. Read with
       `GET /api/admin/audit-log` (one page of entries, newest first); the Admin Console's Audit Log page
       shows it with no row actions. Any other method on that path is a 405 and a single entry has no
-      route (404).
+      route (404). The page shares User Accounts' table look (`ad-dt`): the action as a tinted badge with a dot,
+      the actor with an initials avatar (a gear for "System"), the subject with its kind under it, loading and errors
+      (with Try again) inside the table, and "Showing 1-20 of 1,234" beside the pager; on a phone each entry is a card.
     - **Paged, not returned whole.** The log only grows, so the original "return the whole thing" design
       was always going to need this eventually. `GET /api/admin/audit-log` takes two optional query
       parameters: `page` (0-based, default 0) and `size` (default 20, maximum 100). `page` cannot be
@@ -846,7 +849,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       shared page, `FacilitiesView`: a "Create New" button with an inline form at the top, and that type's full
       list below, read from the existing public listing endpoints. No search, filtering or paging — two of each
       today. A new facility joins the list the console already holds, so the Partner Facilities card and the
-      staff-account pickers pick it up without a reload.
+      staff-account pickers pick it up without a reload. Both pages share User Accounts' table look (`ad-dt`): an
+      icon beside each name, a green "New" tag on the one just added, the no-undo warning as a callout box, and on a
+      phone the three columns wrap rather than scroll sideways.
 20. **A blood request is filled cooperatively: any bank with stock contributes units towards it until
     it is covered.** This replaces the single-bank model, in which one bank approved a request —
     claiming it exclusively — and later fulfilled it in one all-or-nothing step. A request for 4 units
@@ -1023,7 +1028,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       **Sorting is on the column headers** (User, Role, Status, Joined; `aria-sort` on the sorted one): a new column
       starts A-Z, Joined newest first, and a second click flips it (`sortUserAccountsByColumn`). Columns: User (the
       administrator's own row marked "You", the email as the name's tooltip), Phone (`+232 76 900 001`,
-      `formatAccountPhone`, display only), Role, Facility, Status (a suspended row is greyed), Joined (`8 Dec 2026`, UTC,
+      `lib/phoneDisplay.js` `formatPhoneForDisplay`, display only), Role, Facility, Status (a suspended row is greyed), Joined (`8 Dec 2026`, UTC,
       `formatJoinedDate`) and Manage. Fixed widths; where the table is narrower than 980px Joined steps aside, and under
       800px Phone too, so names are not cut. Rows stay one line, so 13 still fit 1366×768 and 1280×720 (checked).
     - **Unchanged:** ADMIN only (`/api/admin/**`); no password hash in any response
