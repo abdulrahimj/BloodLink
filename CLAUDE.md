@@ -1572,11 +1572,14 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       number is registered, an administrator will contact you. Keep your phone nearby.", then "Or call BloodLink on <number>"
       (a tel: link) only when the support phone is set, and Back to sign in. The Admin Console gains a **Password requests**
       menu item with a red count badge, refreshed by `useNotifications`' 30-second poll (`onPoll`) and by any new request
-      notice; the User Accounts page shows "<n> password reset request(s) waiting. View requests →" while any wait; the page
+      notice; the User Accounts page shows "<n> password reset request(s) waiting. View requests →" while any wait (a red link in the table's header row, not a banner above it, so the 13 rows still fit); the page
       lists Waiting (default) or Done — User, Phone (registered), Role, Requested (relative time), then Call (tel:), Reset
       password (the Manage box opened at its Password section; after the reset the row leaves Waiting) and Mark done (inline,
       optional note with a 200 counter). On your own request Reset password is hidden, with "This is your own request. Another
       administrator must reset your password." Done rows read "Password reset" or "Closed" by whom and when, and the note.
+      The table shares User Accounts' look (`ad-dt` styles; no header sorting, the server's order is fixed): the "call the
+      registered number" instruction is a callout box, Call is green, Reset password the filled main action, Mark done plain;
+      under a 900px-wide table Role steps aside, and on a phone each request is a small card.
       The console now has the shared notification bell (it had a static icon, no type being addressed to administrators
       before); this notice has an amber dot and opens the page. Logic and wording in `lib/passwordRequests.js` (tested).
     - **Known limits:** someone with many internet addresses can still send requests for many different numbers (each real

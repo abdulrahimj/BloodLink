@@ -337,17 +337,21 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
           background: var(--red); color: #FFF; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center;
         }
-        .ad-req-banner {
-          display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-          background: rgba(200,16,46,.06); border: 1.5px solid rgba(200,16,46,.25); border-radius: var(--radius);
-          padding: clamp(8px, 1.2vh, 11px) 14px; margin-bottom: clamp(10px, 1.6vh, 14px);
-          font-size: clamp(13px, 1vw, 14px); font-weight: 600; color: #8E0B21;
+        /* "N password reset requests waiting." on User Accounts: a red-tinted link in the header row. */
+        .ad-req-notice-slot { display: contents; }
+        .ad-req-notice {
+          display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border: 1px solid rgba(200,16,46,.25);
+          border-radius: 20px; background: #FDF3F5; color: #8E0B21; font: inherit; font-size: 13px; font-weight: 650;
+          cursor: pointer; white-space: nowrap;
         }
-        .ad-req-banner button {
-          background: none; border: none; padding: 0; cursor: pointer; font: inherit; color: var(--red); font-weight: 700;
+        .ad-req-notice:hover { background: #FBE9EC; border-color: var(--red); }
+        .ad-req-notice:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+        .ad-req-notice-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); flex: 0 0 auto; }
+        .ad-req-notice-go { color: var(--red); font-weight: 750; }
+        @media (max-width: 600px) {
+          .ad-req-notice { flex: 1 1 100%; flex-wrap: wrap; white-space: normal; text-align: left; }
+          .ad-req-notice-go { margin-left: auto; white-space: nowrap; }
         }
-        .ad-req-banner button:hover { text-decoration: underline; }
-        .ad-req-banner button:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; border-radius: 3px; }
         .ad-req-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
         .ad-req-actions a.ad-act { text-decoration: none; display: inline-flex; align-items: center; }
         /* The action and outcome cell wraps (table cells elsewhere stay on one line), so notes are never cut off. */
@@ -831,46 +835,50 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         }
         .ad-table--compact .ad-act { padding: clamp(3px, .5vh, 5px) clamp(7px, .7vw, 11px); }
 
-        /* ===== USER ACCOUNTS — the table's own look ===== */
+        /* ===== DATA TABLES — User Accounts and Password requests share this look (ad-dt) ===== */
         /* Quiet controls (thin grey borders, a soft focus ring), a framed table with a tinted header, tinted avatars and
            badges with a dot instead of solid blocks of colour, so the eye goes to names and to what stands out — a
            suspended account. Rows stay one line, so 13 still fit a 768px-tall screen (Business Rule 22). */
         .ad-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-        .ad-accounts .ad-filter { border-width: 1px; border-color: #D0D5DD; color: #344054; font-weight: 650; }
-        .ad-accounts .ad-filter.is-on { border-color: var(--navy); color: #FFF; }
-        .ad-accounts .ad-filter-count {
+        .ad-dt .ad-filter { border-width: 1px; border-color: #D0D5DD; color: #344054; font-weight: 650; }
+        .ad-dt .ad-filter.is-on { border-color: var(--navy); color: #FFF; }
+        .ad-dt .ad-filter-count {
           min-width: 22px; padding: 1px 7px; border-radius: 10px; background: #F2F4F7; color: #475467;
           font-size: 12px; font-weight: 700; text-align: center; opacity: 1; font-variant-numeric: tabular-nums;
         }
-        .ad-accounts .ad-filter.is-on .ad-filter-count { background: rgba(255,255,255,.18); color: #FFF; }
+        .ad-dt .ad-filter.is-on .ad-filter-count { background: rgba(255,255,255,.18); color: #FFF; }
 
         .ad-users-searchbox { position: relative; display: flex; flex: 1 1 240px; min-width: 160px; }
         .ad-users-searchbox svg {
           position: absolute; left: 11px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%);
           color: #98A2B3; pointer-events: none;
         }
-        .ad-accounts .ad-users-search,
-        .ad-accounts .ad-users-select {
+        .ad-dt .ad-users-search,
+        .ad-dt .ad-users-select {
           border: 1px solid #D0D5DD; border-radius: 8px; box-shadow: 0 1px 2px rgba(16,24,40,.05);
           transition: border-color .15s ease, box-shadow .15s ease;
         }
-        .ad-accounts .ad-users-search { flex: 1 1 auto; width: 100%; min-width: 0; padding-left: 34px; }
-        .ad-accounts .ad-users-search::placeholder { color: #98A2B3; }
-        .ad-accounts .ad-users-search:focus,
-        .ad-accounts .ad-users-select:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
-        .ad-accounts .ad-users-clear:hover { background: #FDF3F5; border-color: transparent; }
+        .ad-dt .ad-users-search { flex: 1 1 auto; width: 100%; min-width: 0; padding-left: 34px; }
+        .ad-dt .ad-users-search::placeholder { color: #98A2B3; }
+        .ad-dt .ad-users-search:focus,
+        .ad-dt .ad-users-select:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
+        .ad-dt .ad-users-clear:hover { background: #FDF3F5; border-color: transparent; }
 
-        .ad-accounts-scroll { container: ad-accounts / inline-size; border: 1px solid var(--line); border-radius: 10px; }
-        .ad-accounts-table { table-layout: fixed; }
-        .ad-accounts-table th {
+        .ad-dt-scroll { border: 1px solid var(--line); border-radius: 10px; }
+        /* Only the accounts table steps columns aside; Password requests always shows the number to call. */
+        .ad-accounts .ad-dt-scroll { container: ad-accounts / inline-size; }
+        .ad-accounts .ad-panel-head { align-items: center; flex-wrap: wrap; }
+        .ad-accounts .ad-panel-head-right { flex-wrap: wrap; justify-content: flex-end; }
+        .ad-dt-table { table-layout: fixed; }
+        .ad-dt-table th {
           padding: clamp(6px, .9vh, 9px) 10px; background: #F8F9FB; border-bottom: 1px solid var(--line);
           color: #667085; font-size: 11.5px; letter-spacing: .06em; vertical-align: middle; white-space: nowrap; z-index: 1;
         }
-        .ad-accounts-table td { padding-left: 10px; padding-right: 10px; color: #344054; }
+        .ad-dt-table td { padding-left: 10px; padding-right: 10px; color: #344054; }
         /* Account rows only: a loading, error or empty-message row is not something to point at. */
-        .ad-accounts-row { transition: background-color .12s ease; }
-        .ad-accounts-row:hover { background: #F9FAFB; }
-        .ad-accounts-table tbody.is-updating { opacity: .55; transition: opacity .15s ease; }
+        .ad-dt-row { transition: background-color .12s ease; }
+        .ad-dt-row:hover { background: #F9FAFB; }
+        .ad-dt-table tbody.is-updating { opacity: .55; transition: opacity .15s ease; }
         .ad-col-user { width: auto; }
         .ad-col-phone { width: 140px; font-variant-numeric: tabular-nums; }
         .ad-col-role { width: 150px; }
@@ -894,9 +902,9 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-sort:focus-visible { outline: 2px solid var(--navy); outline-offset: 3px; border-radius: 3px; }
         .ad-sort:focus-visible svg { opacity: .5; }
 
-        .ad-accounts .ad-user { min-width: 0; }
-        .ad-accounts .ad-user-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #101828; }
-        .ad-accounts .ad-user-av { font-weight: 750; letter-spacing: .02em; }
+        .ad-dt .ad-user { min-width: 0; }
+        .ad-dt .ad-user-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #101828; }
+        .ad-dt .ad-user-av { font-weight: 750; letter-spacing: .02em; }
         .ad-av-donor { background: #FBE9EC; color: #A50E26; }
         .ad-av-hosp  { background: #E8EDF3; color: var(--navy); }
         .ad-av-bank  { background: #E7F2EB; color: #17663A; }
@@ -906,8 +914,8 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           font-size: 11px; font-weight: 750;
         }
 
-        .ad-accounts .ad-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
-        .ad-accounts .ad-pill::before,
+        .ad-dt .ad-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+        .ad-dt .ad-pill::before,
         .ad-status::before { content: ""; flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
         .ad-status {
           display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 20px;
@@ -916,58 +924,118 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-status--active { background: #E9F6EE; color: #17663A; }
         .ad-status--suspended { background: #FDECEE; color: #A50E26; }
         /* A suspended account reads as switched off: its name greyed, its avatar without colour. */
-        .ad-accounts-row.is-suspended .ad-user-link { color: #667085; }
-        .ad-accounts-row.is-suspended .ad-user-av { background: #F2F4F7; color: #667085; }
+        .ad-dt-row.is-suspended .ad-user-link { color: #667085; }
+        .ad-dt-row.is-suspended .ad-user-av { background: #F2F4F7; color: #667085; }
 
-        .ad-accounts-manage {
+        .ad-dt-btn {
           display: inline-flex; align-items: center; padding: clamp(3px, .5vh, 5px) 11px;
           border: 1px solid #D0D5DD; border-radius: 8px; background: #FFF; box-shadow: 0 1px 2px rgba(16,24,40,.05);
           color: var(--navy); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
           transition: background-color .12s ease, border-color .12s ease;
         }
-        .ad-accounts-manage:hover { background: #F5F7FA; border-color: var(--navy); }
-        .ad-accounts-manage:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+        .ad-dt-btn:hover { background: #F5F7FA; border-color: var(--navy); }
+        .ad-dt-btn:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 
-        .ad-accounts-skeleton td span {
+        .ad-dt-skeleton td span {
           display: block; height: 10px; width: 70%; border-radius: 5px;
           background: linear-gradient(90deg, #EEF0F3 25%, #F6F7F9 50%, #EEF0F3 75%) 0 0 / 200% 100%;
-          animation: ad-accounts-shimmer 1.2s ease-in-out infinite;
+          animation: ad-dt-shimmer 1.2s ease-in-out infinite;
         }
-        .ad-accounts-skeleton td.ad-col-action span { width: 64px; margin-left: auto; }
-        @keyframes ad-accounts-shimmer { to { background-position: -200% 0; } }
-        @media (prefers-reduced-motion: reduce) { .ad-accounts-skeleton td span { animation: none; } }
+        .ad-dt-skeleton td.ad-col-action span { width: 64px; margin-left: auto; }
+        @keyframes ad-dt-shimmer { to { background-position: -200% 0; } }
+        @media (prefers-reduced-motion: reduce) { .ad-dt-skeleton td span { animation: none; } }
 
-        .ad-accounts-empty { white-space: normal; text-align: center; padding: clamp(18px, 4vh, 40px) 12px; }
-        .ad-accounts-empty > * { vertical-align: middle; }
-        .ad-accounts-empty-icon {
+        .ad-dt-empty { white-space: normal; text-align: center; padding: clamp(18px, 4vh, 40px) 12px; }
+        .ad-dt-empty > * { vertical-align: middle; }
+        .ad-dt-empty-icon {
           display: grid; place-items: center; width: 40px; height: 40px; margin: 0 auto 8px; border-radius: 50%;
           background: #F2F4F7; color: #667085;
         }
-        .ad-accounts-empty-icon svg { width: 20px; height: 20px; }
-        .ad-accounts-empty .ad-users-clear { display: block; margin: 6px auto 0; }
+        .ad-dt-empty-icon svg { width: 20px; height: 20px; }
+        .ad-dt-empty .ad-users-clear { display: block; margin: 6px auto 0; }
 
         /* The table's own frame separates it from the pager, so no rule or padding above. */
-        .ad-accounts-pager { border-top: 0; padding-top: 0; }
-        .ad-accounts-pager .ad-log-page-label { margin-right: auto; color: #475467; font-weight: 600; font-variant-numeric: tabular-nums; }
-        .ad-accounts-pager .ad-log-size select { border-width: 1px; border-color: #D0D5DD; border-radius: 7px; }
-        .ad-accounts-page-of { font-size: 13px; font-weight: 700; color: #344054; white-space: nowrap; font-variant-numeric: tabular-nums; }
-        .ad-accounts-page {
+        .ad-dt-pager { border-top: 0; padding-top: 0; }
+        .ad-dt-pager .ad-log-page-label { margin-right: auto; color: #475467; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .ad-dt-pager .ad-log-size select { border-width: 1px; border-color: #D0D5DD; border-radius: 7px; }
+        .ad-dt-page-of { font-size: 13px; font-weight: 700; color: #344054; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .ad-dt-page {
           display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px 5px 9px;
           border: 1px solid #D0D5DD; border-radius: 8px; background: #FFF; box-shadow: 0 1px 2px rgba(16,24,40,.05);
           color: #344054; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
         }
-        .ad-accounts-page:last-child { padding: 5px 9px 5px 11px; }
-        .ad-accounts-page svg { width: 15px; height: 15px; }
-        .ad-accounts-page:hover:not(:disabled) { background: #F5F7FA; border-color: var(--navy); color: var(--navy); }
-        .ad-accounts-page:disabled { color: #98A2B3; background: #F9FAFB; box-shadow: none; cursor: not-allowed; }
-        .ad-accounts-page:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+        .ad-dt-page:last-child { padding: 5px 9px 5px 11px; }
+        .ad-dt-page svg { width: 15px; height: 15px; }
+        .ad-dt-page:hover:not(:disabled) { background: #F5F7FA; border-color: var(--navy); color: var(--navy); }
+        .ad-dt-page:disabled { color: #98A2B3; background: #F9FAFB; box-shadow: none; cursor: not-allowed; }
+        .ad-dt-page:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
         /* Phones and tablets: the table scrolls sideways in its frame, wide enough for a name beside the rest. */
         @media (max-width: 1024px) {
-          .ad-root.ad-root .ad-table.ad-accounts-table { min-width: 680px; }
+          .ad-root.ad-root .ad-accounts .ad-table.ad-dt-table { min-width: 680px; }
         }
         @media (max-width: 600px) {
           .ad-root.ad-root .ad-users-searchbox { flex: 1 1 100%; min-width: 0; }
-          .ad-accounts-pager .ad-log-page-label { order: -1; flex: 1 1 100%; }
+          .ad-dt-pager .ad-log-page-label { order: -1; flex: 1 1 100%; }
+        }
+
+        /* Buttons in a data table: plain by default, green to call, filled navy for the main action. */
+        .ad-dt-btn { gap: 5px; text-decoration: none; white-space: nowrap; }
+        .ad-dt-btn svg { width: 14px; height: 14px; flex: 0 0 auto; }
+        .ad-dt-btn:disabled { color: #98A2B3; background: #F9FAFB; border-color: #E4E7EC; box-shadow: none; cursor: not-allowed; }
+        .ad-dt-btn--call { color: #17663A; }
+        .ad-dt-btn--call:hover { background: #EEF7F1; border-color: var(--green); }
+        .ad-dt-btn--primary { background: var(--navy); border-color: var(--navy); color: #FFF; }
+        .ad-dt-btn--primary:hover:not(:disabled) { background: var(--navy-soft); border-color: var(--navy-soft); }
+        .ad-dt-empty-title { display: block; color: #344054; font-weight: 650; }
+        .ad-dt-empty-sub { display: block; margin-top: 3px; font-size: 12.5px; color: var(--ink-muted); }
+        .ad-dt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #101828; }
+        .ad-status--reset { background: #E9F6EE; color: #17663A; }
+        .ad-status--closed { background: #F2F4F7; color: #475467; }
+
+        /* ===== PASSWORD REQUESTS — its columns, callout and outcome ===== */
+        /* Phone and Role sized to their longest value, so a number is never cut; the name takes what is left. Where
+           the table is narrower than 900px Role steps aside: the number to call matters more here. */
+        .ad-rq-col-user { width: auto; }
+        .ad-rq-col-phone { width: 160px; font-variant-numeric: tabular-nums; }
+        .ad-rq-col-role { width: 150px; }
+        .ad-rq-col-when { width: 112px; }
+        .ad-rq-col-action { width: 340px; }
+        .ad-requests .ad-dt-scroll { container: ad-requests / inline-size; }
+        @container ad-requests (max-width: 899px) { .ad-req-table .ad-rq-col-role { display: none; } }
+        .ad-rq-callout {
+          flex: 0 0 auto; display: flex; align-items: flex-start; gap: 10px; margin-bottom: clamp(8px, 1.2vh, 12px);
+          padding: clamp(8px, 1.1vh, 11px) 13px; border: 1px solid #D6DEE8; border-radius: 10px; background: #F3F6FA;
+          color: var(--navy); font-size: 13px; line-height: 1.45;
+        }
+        .ad-rq-callout svg { width: 18px; height: 18px; flex: 0 0 auto; margin-top: 1px; }
+        .ad-rq-hint { margin-bottom: clamp(8px, 1.2vh, 12px); }
+        .ad-requests .ad-req-done { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+        .ad-requests .ad-req-done .ad-req-note { flex-basis: 100%; }
+        .ad-rq-by { flex-basis: 100%; font-size: 12.5px; color: #475467; }
+        /* Rows here may grow (no fit rule, unlike accounts), so a long name wraps rather than being cut. */
+        .ad-requests .ad-req-table td.ad-rq-col-user,
+        .ad-requests .ad-dt-name { white-space: normal; overflow-wrap: anywhere; }
+        .ad-requests .ad-req-confirm textarea {
+          border: 1px solid #D0D5DD; border-radius: 8px; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+        }
+        .ad-requests .ad-req-confirm textarea:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
+        /* Phones: each request a small card — the name, then number, role and when on one line, then the buttons. */
+        @media (max-width: 720px) {
+          .ad-requests .ad-req-table tr {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: 100%; padding: 11px 12px;
+            border-bottom: 1px solid var(--line);
+          }
+          .ad-requests .ad-req-table tr:last-child { border-bottom: 0; }
+          .ad-requests .ad-req-table td { width: auto; padding: 0; border: 0; }
+          .ad-requests .ad-req-table td.ad-rq-col-user,
+          .ad-requests .ad-req-table td.ad-rq-col-action,
+          .ad-requests .ad-req-table td.ad-empty { flex: 1 1 100%; }
+          .ad-requests .ad-req-table td.ad-empty { padding: 14px 4px; }
+          .ad-requests .ad-req-table .ad-rq-col-role { display: block; }
+          .ad-requests .ad-req-table td.ad-rq-col-when { color: var(--ink-muted); font-size: 12.5px; }
+          .ad-requests .ad-req-table td.ad-rq-col-when::before { content: "Requested · "; }
+          .ad-requests .ad-req-table td.ad-rq-col-action { margin-top: 5px; }
+          .ad-requests .ad-req-table tr.ad-dt-skeleton td { flex: 1 1 100%; }
         }
 
         /* A wider dialog than the suspend confirmation: this one holds a form,
@@ -1390,18 +1458,21 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
 
   return (
     <>
-      {/* Business Rule 33: someone is waiting for a call back about a forgotten password. */}
-      {waitingBannerText(waitingRequests) && (
-        <div className="ad-req-banner" role="status">
-          <span>{waitingBannerText(waitingRequests)}</span>
-          <button type="button" onClick={onViewRequests}>View requests →</button>
-        </div>
-      )}
-      <div className="ad-panel ad-table-panel ad-accounts">
+      <div className="ad-panel ad-table-panel ad-dt ad-accounts">
         <div className="ad-panel-head">
           <div className="ad-panel-title">All Accounts</div>
           <div className="ad-panel-head-right">
             {loadingPage && pageData && <div className="ad-muted ad-users-busy" role="status">Updating…</div>}
+            {/* Business Rule 33: someone is waiting for a call back about a forgotten password. In the header row
+                rather than a banner above the table, so it takes no height from the 13 rows that must fit. */}
+            <span role="status" className="ad-req-notice-slot">
+              {waitingBannerText(waitingRequests) && (
+                <button type="button" className="ad-req-notice" onClick={onViewRequests}>
+                  <span className="ad-req-notice-dot" aria-hidden="true" />
+                  {waitingBannerText(waitingRequests)} <span className="ad-req-notice-go">View requests →</span>
+                </button>
+              )}
+            </span>
             {/* The only way to create a staff or administrator account
                 without writing SQL — see Business Rule 14. */}
             <button type="button" className="ad-new" onClick={() => setCreatingAccount(true)}>
@@ -1455,8 +1526,8 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
 
         {/* Fixed column widths, so the columns stay put from one page to the next. Where the table is narrow
             the Joined column, then Phone, step aside (container queries below) rather than cutting names short. */}
-        <div className="ad-table-scroll ad-accounts-scroll">
-          <table className="ad-table ad-table--compact ad-accounts-table">
+        <div className="ad-table-scroll ad-dt-scroll">
+          <table className="ad-table ad-table--compact ad-dt-table">
             <thead>
               <tr>
                 <SortableHeader column="name" label="User" className="ad-col-user" query={query} onSort={sortBy} />
@@ -1471,7 +1542,7 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
             <tbody className={loadingPage && pageData ? "is-updating" : undefined} aria-busy={loadingPage}>
               {/* The first load: grey bars where the rows will be, so the page does not jump when they arrive. */}
               {!pageData && loadingPage && !loadError && Array.from({ length: query.size }, (_, index) => (
-                <tr key={index} className="ad-accounts-skeleton" aria-hidden="true">
+                <tr key={index} className="ad-dt-skeleton" aria-hidden="true">
                   {ACCOUNT_COLUMNS.map((column) => <td key={column} className={`ad-col-${column}`}><span /></td>)}
                 </tr>
               ))}
@@ -1486,8 +1557,8 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
               )}
               {emptyMessage && (
                 <tr>
-                  <td colSpan={ACCOUNT_COLUMNS.length} className="ad-empty ad-accounts-empty">
-                    <span className="ad-accounts-empty-icon" aria-hidden="true"><UsersIcon /></span>
+                  <td colSpan={ACCOUNT_COLUMNS.length} className="ad-empty ad-dt-empty">
+                    <span className="ad-dt-empty-icon" aria-hidden="true"><UsersIcon /></span>
                     <span>{emptyMessage}</span>
                     {filtersActive && (
                       <button type="button" className="ad-users-clear" onClick={clearFilters}>Clear filters</button>
@@ -1500,7 +1571,7 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
                 const isSelf = u.id === user.id;
 
                 return (
-                  <tr key={u.id} className={`ad-accounts-row${u.status === "SUSPENDED" ? " is-suspended" : ""}`}>
+                  <tr key={u.id} className={`ad-dt-row${u.status === "SUSPENDED" ? " is-suspended" : ""}`}>
                     <td className="ad-col-user">
                       <div className="ad-user">
                         <span className={`ad-user-av ad-av-${roleTone(u.role)}`} aria-hidden="true">
@@ -1529,7 +1600,7 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
                     <td className="ad-col-action">
                       {/* One button for everything about the account: details, password and status. */}
                       <button
-                        type="button" className="ad-accounts-manage"
+                        type="button" className="ad-dt-btn"
                         aria-label={`Manage ${u.fullName}`} onClick={(event) => openManage(u, event)}
                       >
                         Manage
@@ -1544,7 +1615,7 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
 
         {/* "Showing 1-13 of N", Previous / Next (disabled at either end) around "Page 1 of N", and a page
             size limited to what fits on screen without scrolling. */}
-        <div className="ad-log-pager ad-accounts-pager">
+        <div className="ad-log-pager ad-dt-pager">
           <label className="ad-log-size">
             Rows per page
             <select value={query.size} onChange={(e) => changeQuery({ size: Number(e.target.value) })}>
@@ -1554,15 +1625,15 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
           <span className="ad-log-page-label">{describeShowingRange(query.page, query.size, totalElements)}</span>
           <div className="ad-log-nav">
             <button
-              type="button" className="ad-accounts-page"
+              type="button" className="ad-dt-page"
               disabled={!canGoToPreviousPage(query.page) || loadingPage}
               onClick={() => setQuery((current) => goToUserAccountsPage(current, current.page - 1))}
             >
               <ChevronIcon direction="left" /> Previous
             </button>
-            <span className="ad-accounts-page-of">{describePage(query.page, totalPages)}</span>
+            <span className="ad-dt-page-of">{describePage(query.page, totalPages)}</span>
             <button
-              type="button" className="ad-accounts-page"
+              type="button" className="ad-dt-page"
               disabled={!canGoToNextPage(query.page, totalPages) || loadingPage}
               onClick={() => setQuery((current) => goToUserAccountsPage(current, current.page + 1))}
             >
@@ -1991,6 +2062,8 @@ function trapTab(event, root) {
 
 /** Requests per page on the Password requests page. */
 const REQUEST_PAGE_SIZE = 10;
+/** The Password requests table's columns, each also a class (ad-rq-col-<name>) that sets its width. */
+const REQUEST_COLUMNS = ["user", "phone", "role", "when", "action"];
 
 /**
  * Password requests (Business Rule 33): who asked for help with a forgotten password. Waiting rows offer Call, Reset
@@ -2049,11 +2122,11 @@ function PasswordRequestsView({ user, banks, hospitals, waitingRequests, onReque
 
   return (
     <>
-      <div className="ad-panel ad-table-panel">
+      <div className="ad-panel ad-table-panel ad-dt ad-requests">
         <div className="ad-panel-head">
           <div className="ad-panel-title">{waiting ? "Waiting for a call back" : "Handled requests"}</div>
           <div className="ad-panel-head-right">
-            {loading && data && <div className="ad-muted" role="status">Updating…</div>}
+            {loading && data && <div className="ad-muted ad-users-busy" role="status">Updating…</div>}
           </div>
         </div>
 
@@ -2064,43 +2137,62 @@ function PasswordRequestsView({ user, banks, hospitals, waitingRequests, onReque
               aria-pressed={status === value} onClick={() => showStatus(value)}
             >
               {label}
-              {value === "WAITING" && <span className="ad-filter-count">{waitingRequests}</span>}
+              {value === "WAITING" && <span className="ad-filter-count">{waitingRequests.toLocaleString("en-GB")}</span>}
             </button>
           ))}
         </div>
 
-        <div className="ad-hint">
-          {waiting
-            ? "Call the registered number, make sure you are speaking to the account holder, then reset the password. "
-              + "Never reset it for anyone calling from a different number."
-            : "Every request an administrator has handled, most recently handled first."}
-        </div>
+        {/* The one rule that keeps this safe (Business Rule 33), in a box rather than small grey print. */}
+        {waiting ? (
+          <div className="ad-rq-callout" role="note">
+            <ShieldIcon />
+            <span>
+              Call the registered number, make sure you are speaking to the account holder, then reset the password.{" "}
+              <b>Never reset it for anyone calling from a different number.</b>
+            </span>
+          </div>
+        ) : (
+          <div className="ad-hint ad-rq-hint">Every request an administrator has handled, most recently handled first.</div>
+        )}
 
-        <div className="ad-table-scroll">
-          <table className="ad-table ad-table--compact ad-req-table">
+        {/* No column sorting here: the server lists requests in one fixed order (Business Rule 33). */}
+        <div className="ad-table-scroll ad-dt-scroll">
+          <table className="ad-table ad-table--compact ad-dt-table ad-req-table">
             <thead>
               <tr>
-                <th style={{ width: "22%" }}>User</th>
-                <th style={{ width: "15%" }}>Phone (registered)</th>
-                <th style={{ width: "13%" }}>Role</th>
-                <th style={{ width: "12%" }}>Requested</th>
-                <th style={{ width: "38%" }}>{waiting ? "Action" : "Outcome"}</th>
+                <th className="ad-rq-col-user">User</th>
+                <th className="ad-rq-col-phone">Phone (registered)</th>
+                <th className="ad-rq-col-role">Role</th>
+                <th className="ad-rq-col-when">Requested</th>
+                <th className="ad-rq-col-action">{waiting ? "Action" : "Outcome"}</th>
               </tr>
             </thead>
-            <tbody>
-              {!data && loading && !loadError && <tr><td colSpan={5} className="ad-empty">Loading requests…</td></tr>}
+            <tbody className={loading && data ? "is-updating" : undefined} aria-busy={loading}>
+              {!data && loading && !loadError && Array.from({ length: 4 }, (_, index) => (
+                <tr key={index} className="ad-dt-skeleton" aria-hidden="true">
+                  {REQUEST_COLUMNS.map((column) => <td key={column} className={`ad-rq-col-${column}`}><span /></td>)}
+                </tr>
+              ))}
               {loadError && (
                 <tr>
-                  <td colSpan={5} className="ad-empty">
+                  <td colSpan={REQUEST_COLUMNS.length} className="ad-empty">
                     <span className="ad-users-error">Could not load requests: {loadError}</span>{" "}
-                    <button type="button" className="ad-act ad-act--edit" onClick={refresh}>Try again</button>
+                    <button type="button" className="ad-dt-btn" onClick={refresh}>Try again</button>
                   </td>
                 </tr>
               )}
               {data && !loadError && rows.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="ad-empty">
-                    {waiting ? "No password reset requests are waiting." : "No requests have been handled yet."}
+                  <td colSpan={REQUEST_COLUMNS.length} className="ad-empty ad-dt-empty">
+                    <span className="ad-dt-empty-icon" aria-hidden="true"><KeyIcon /></span>
+                    <span className="ad-dt-empty-title">
+                      {waiting ? "No password reset requests are waiting." : "No requests have been handled yet."}
+                    </span>
+                    {waiting && (
+                      <span className="ad-dt-empty-sub">
+                        When someone uses “Forgot password?” on the Sign in page, their request appears here.
+                      </span>
+                    )}
                   </td>
                 </tr>
               )}
@@ -2115,23 +2207,21 @@ function PasswordRequestsView({ user, banks, hospitals, waitingRequests, onReque
         </div>
 
         {data && data.totalElements > 0 && (
-          <div className="ad-log-pager">
-            <div />
+          <div className="ad-log-pager ad-dt-pager">
+            <span className="ad-log-page-label">{describeShowingRange(page, REQUEST_PAGE_SIZE, data.totalElements)}</span>
             <div className="ad-log-nav">
-              <span className="ad-log-page-label">
-                {describeShowingRange(page, REQUEST_PAGE_SIZE, data.totalElements)}
-              </span>
               <button
-                type="button" className="ad-act ad-act--edit"
+                type="button" className="ad-dt-page"
                 disabled={!canGoToPreviousPage(page) || loading} onClick={() => setPage(page - 1)}
               >
-                Previous
+                <ChevronIcon direction="left" /> Previous
               </button>
+              <span className="ad-dt-page-of">{describePage(page, data.totalPages)}</span>
               <button
-                type="button" className="ad-act ad-act--edit"
+                type="button" className="ad-dt-page"
                 disabled={!canGoToNextPage(page, data.totalPages) || loading} onClick={() => setPage(page + 1)}
               >
-                Next
+                Next <ChevronIcon direction="right" />
               </button>
             </div>
           </div>
@@ -2194,15 +2284,27 @@ function PasswordRequestRow({ request, currentUserId, onReset, onClosed }) {
   }
 
   return (
-    <tr>
-      <td><b>{account.fullName}</b></td>
-      <td>{account.phone}</td>
-      <td><span className={`ad-pill ${rolePill(account.role)}`}>{ROLE_LABEL[account.role] ?? account.role}</span></td>
-      <td title={formatDateTime(request.requestedAt)}>{formatRelativeTime(request.requestedAt)}</td>
-      <td>
+    <tr className="ad-dt-row">
+      <td className="ad-rq-col-user">
+        <div className="ad-user">
+          <span className={`ad-user-av ad-av-${roleTone(account.role)}`} aria-hidden="true">{initials(account.fullName)}</span>
+          <span className="ad-user-name ad-dt-name" title={account.email ?? undefined}>{account.fullName}</span>
+          {account.id === currentUserId && <span className="ad-you">You</span>}
+        </div>
+      </td>
+      <td className="ad-rq-col-phone">{formatAccountPhone(account.phone)}</td>
+      <td className="ad-rq-col-role">
+        <span className={`ad-pill ${rolePill(account.role)}`}>{ROLE_LABEL[account.role] ?? account.role}</span>
+      </td>
+      <td className="ad-rq-col-when" title={formatDateTime(request.requestedAt)}>{formatRelativeTime(request.requestedAt)}</td>
+      <td className="ad-rq-col-action">
         {request.status === "DONE" ? (
           <div className="ad-req-done">
-            <b>{resolutionLabel(request.resolution)}</b> by {request.handledByName}, {formatDateTime(request.handledAt)}
+            {/* What happened as a badge, then who and when, quieter. */}
+            <span className={`ad-status ad-status--${request.resolution === "RESET" ? "reset" : "closed"}`}>
+              {resolutionLabel(request.resolution)}
+            </span>
+            <span className="ad-rq-by">by {request.handledByName} · {formatDateTime(request.handledAt)}</span>
             {request.note && <div className="ad-req-note">“{request.note}”</div>}
           </div>
         ) : confirming ? (
@@ -2218,8 +2320,11 @@ function PasswordRequestRow({ request, currentUserId, onReset, onClosed }) {
             <div className="ad-req-confirm-row">
               <span className={problem ? "ad-err" : "ad-hint"}>{problem ?? `${note.length}/${MAX_NOTE_LENGTH}`}</span>
               <div className="ad-req-actions">
-                <button type="button" className="ad-act ad-act--edit" onClick={cancel} disabled={busy}>Cancel</button>
-                <button type="button" className="ad-act ad-act--go" onClick={markDone} disabled={busy || Boolean(problem)}>
+                <button type="button" className="ad-dt-btn" onClick={cancel} disabled={busy}>Cancel</button>
+                <button
+                  type="button" className="ad-dt-btn ad-dt-btn--primary" onClick={markDone}
+                  disabled={busy || Boolean(problem)}
+                >
                   {busy ? "Saving…" : "Mark done"}
                 </button>
               </div>
@@ -2227,20 +2332,23 @@ function PasswordRequestRow({ request, currentUserId, onReset, onClosed }) {
             {error && <div className="ad-err" role="alert">{error}</div>}
           </div>
         ) : (
+          // Call first (it comes first in the job), Reset password the main action, Mark done the quiet way out.
           <div className="ad-req-actions">
             {actions.canCall && (
               <a
-                className="ad-act ad-act--go" href={telHref(account.phone)}
+                className="ad-dt-btn ad-dt-btn--call" href={telHref(account.phone)}
                 aria-label={`Call ${account.fullName} on ${account.phone}`}
               >
-                Call
+                <PhoneIcon /> Call
               </a>
             )}
             {actions.canReset && (
-              <button type="button" className="ad-act ad-act--edit" onClick={onReset}>Reset password</button>
+              <button type="button" className="ad-dt-btn ad-dt-btn--primary" onClick={onReset}>
+                <KeyIcon /> Reset password
+              </button>
             )}
             {actions.canMarkDone && (
-              <button type="button" className="ad-act" ref={markDoneRef} onClick={() => setConfirming(true)}>
+              <button type="button" className="ad-dt-btn" ref={markDoneRef} onClick={() => setConfirming(true)}>
                 Mark done
               </button>
             )}
@@ -3130,6 +3238,8 @@ function SortIcon({ state }) {
   const d = state === "ascending" ? "M12 19V5M6 11l6-6 6 6" : state === "descending" ? "M12 5v14M6 13l6 6 6-6" : "M8 9l4-4 4 4M8 15l4 4 4-4";
   return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d={d}/></svg>);
 }
+function PhoneIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>); }
+function ShieldIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4z"/><path d="m9 12 2 2 4-4"/></svg>); }
 function KeyIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg>); }
 function UsersFillIcon() { return (<svg viewBox="0 0 24 24" fill="#FFF"><circle cx="9" cy="8" r="3.4"/><circle cx="17" cy="9" r="2.7"/><path d="M2 20c0-3.6 3.1-5.8 7-5.8s7 2.2 7 5.8z"/><path d="M16.5 14.4c3 .3 5.5 2.3 5.5 5.6h-5.2c0-2-.4-3.9-.3-5.6z"/></svg>); }
 function DropletIcon() { return (<svg viewBox="0 0 24 24" fill="#FFF"><path d="M12 2S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>); }
