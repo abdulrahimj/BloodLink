@@ -1020,17 +1020,22 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       swap places between pages. A page past the end returns empty content, not an error.
     - **`GET /api/admin/reports/users`** returns `{ total, donors, hospitalStaff, bloodBankStaff,
       admins }`, counted by the database (zero-filled). It feeds the Dashboard's "Total Users" and
-      "Registered Donors" cards and the counts in the Role filter menu — these used to be counted over
-      a download of every account, and that full-list response no longer exists.
+      "Registered Donors" cards — these used to be counted over a download of every account, and that full-list
+      response no longer exists.
     - **Frontend:** a new page is fetched only when Previous/Next, a filter, the sort, the page size
       or the search changes — the search waits 350ms after typing stops, like the Donors page;
       nothing is prefetched. Changing any of those returns to page 0 and keeps the others;
       "Clear filters" (shown only when search or a filter is active) keeps the sort and page size.
       **The filters are one toolbar beside the search box** (December 2026, the project owner's choice; the row of role
-      buttons is gone): **Role** (All roles, Administrator, Blood Bank Staff, Hospital Staff, Donor, each with its count),
+      buttons is gone): **Role** (All roles, Administrator, Blood Bank Staff, Hospital Staff, Donor — names only, no counts),
       **Facility** (All facilities, then every blood bank and every hospital by name under "Blood Banks" and "Hospitals"
       headings, read from the facility lists the console already holds) and **Status** (All statuses, Active,
-      Suspended — the console's existing word, kept over "Deactivated"). A menu narrowing the list is tinted navy. After
+      Suspended — the console's existing word, kept over "Deactivated"). A menu narrowing the list is tinted navy.
+      Each is a `components/FilterMenu.jsx`, a designed list in place of the browser's own `<select>` (whose open list
+      Windows draws plain and no page can restyle): a white card with rounded rows, a coloured dot per role and status (the
+      badges' colours), a bank or hospital icon per facility under its heading, and a tick on the chosen one. It behaves
+      like a native menu (Up/Down, Home/End, typed letters, Enter or Space to choose, Escape to close; screen readers hear
+      a listbox), opens upwards when there is no room below, and is never cut off by a panel. Logic in `lib/filterMenu.js` (tested). After
       Create, a filter that would hide the new account switches to show it, the facility one included
       (`stateAfterAccountCreated`). On a phone Role and Status share a line and Facility takes the next.
       Page sizes offered are only 10 and 13, the ones that fit a 768px-tall screen without

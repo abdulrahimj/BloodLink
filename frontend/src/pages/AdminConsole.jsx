@@ -10,6 +10,7 @@ import {
   ariaSortForColumn, buildUserAccountsParams, hasActiveUserAccountFilters, clearUserAccountFilters,
   describeUserAccountsEmptyState, stateAfterAccountCreated, roleCount, formatJoinedDate,
 } from "../lib/userAccounts.js";
+import FilterMenu from "../components/FilterMenu.jsx";
 import { describePage, describeShowingRange } from "../lib/pagination.js";
 import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
 import {
@@ -53,6 +54,11 @@ const ROLE_LABEL = {
   BLOOD_BANK_STAFF: "Blood Bank Staff",
   ADMIN: "Administrator",
 };
+
+/** Each role's colour in the Role filter menu: the same colours as the role badges in the table. */
+const ROLE_TONE = { ADMIN: "amber", BLOOD_BANK_STAFF: "green", HOSPITAL_STAFF: "navy", DONOR: "red" };
+/** Each status's colour in the Status filter menu: the same as the status badges. */
+const STATUS_TONE = { ACTIVE: "green", SUSPENDED: "red" };
 
 /** ACTIVE -> "Active", SUSPENDED -> "Suspended" — the only two statuses the
  *  backend can return (see AccountStatus); title-cased for display. */
@@ -864,16 +870,17 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-dt .ad-users-search:focus,
         .ad-dt .ad-users-select:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
         .ad-dt .ad-users-clear:hover { background: #FDF3F5; border-color: transparent; }
-        /* The three filter menus: one look, a drawn chevron (the same on every browser), and a navy tint while one is
-           narrowing the list. */
-        .ad-dt .ad-users-filter {
-          appearance: none; -webkit-appearance: none; flex: 0 1 auto; min-width: 0; max-width: 230px;
-          padding-right: 32px; color: #344054; font-weight: 600; text-overflow: ellipsis;
-          background: #FFF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 15px 15px;
-        }
-        .ad-dt .ad-users-filter--facility { max-width: 260px; }
-        .ad-dt .ad-users-filter.is-set { background-color: #EEF2F7; border-color: rgba(28,58,94,.45); color: var(--navy); }
-        .ad-dt .ad-users-filter:hover { border-color: #98A2B3; }
+        /* The three filter menus (components/FilterMenu.jsx): the outer element is the flex item, the button carries
+           the look — the search box's border and height, a chevron that turns over while open, and a navy tint while
+           the menu is narrowing the list. Sized to their longest name, so nothing is cut at a laptop's width. */
+        .ad-dt .ad-users-filter { flex: 0 0 auto; min-width: 0; max-width: 240px; }
+        .ad-dt .ad-users-filter--facility { flex: 0 1 auto; max-width: 270px; }
+        .ad-dt .ad-users-filter .fm-trigger { padding-right: 10px; font-size: 14px; color: #344054; background: #FFF; line-height: normal; }
+        .ad-dt .ad-users-filter .fm-trigger:hover { border-color: #98A2B3; }
+        .ad-dt .ad-users-filter .fm-trigger.is-set { background: #EEF2F7; border-color: rgba(28,58,94,.45); color: var(--navy); }
+        .ad-dt .ad-users-filter .fm-trigger.is-set .fm-chevron { color: var(--navy); }
+        .ad-dt .ad-users-filter .fm-trigger[aria-expanded="true"] { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
+        .ad-dt .ad-users-filter .fm-trigger:focus-visible { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
 
         .ad-dt-scroll { border: 1px solid var(--line); border-radius: 10px; }
         /* Only the accounts table steps columns aside; Password requests always shows the number to call. */
@@ -1354,7 +1361,6 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           view === VIEW.USERS ? (
             <UserAccountsView
               user={user}
-              counts={userCounts}
               onAccountsChanged={reloadUserCounts}
               banks={banks}
               hospitals={hospitals}
@@ -1473,7 +1479,7 @@ function DashboardView({ counts, donorTrends, donationTrends, donorBloodGroups, 
  * User Accounts: create, edit, suspend and reactivate accounts. Search, filters, sort and paging go to the server
  * one page at a time (logic in lib/userAccounts.js); after a change the page is refetched, not patched.
  */
-function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, waitingRequests = 0, onViewRequests }) {
+function UserAccountsView({ user, onAccountsChanged, banks, hospitals, waitingRequests = 0, onViewRequests }) {
   const [query, setQuery] = useState(initialUserAccountsState);
   // What is in the search box right now. It reaches `query` (and the server) only
   // after typing pauses — see the debounce effect below.
@@ -1594,8 +1600,8 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
         </div>
 
         {/* One toolbar: search, then Role, Facility and Status, all applied together by the server in one request.
-            The Role menu carries each role's total from the database; a menu that is narrowing the list is tinted so
-            what is applied can be seen at a glance. Sorting is on the column headers, where people look for it. */}
+            Each menu is a FilterMenu (a designed list in place of the browser's own); one that is narrowing the list
+            is tinted so what is applied can be seen at a glance. Sorting is on the column headers. */}
         <div className="ad-users-controls" role="group" aria-label="Search and filter accounts">
           <div className="ad-users-searchbox">
             <SearchIcon />
@@ -1605,38 +1611,25 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
               value={searchText} onChange={(e) => setSearchText(e.target.value)}
             />
           </div>
-          <select
-            className={`ad-users-select ad-users-filter${query.role ? " is-set" : ""}`} aria-label="Filter by role"
-            value={query.role} onChange={(e) => changeQuery({ role: e.target.value })}
-          >
-            <option value="">All roles · {roleCount(counts, "").toLocaleString("en-GB")}</option>
-            {USER_ACCOUNT_ROLE_FILTERS.map((role) => (
-              <option key={role} value={role}>{ROLE_LABEL[role]} · {roleCount(counts, role).toLocaleString("en-GB")}</option>
-            ))}
-          </select>
+          <FilterMenu
+            className="ad-users-filter" ariaLabel="Filter by role" allLabel="All roles"
+            groups={[{ options: USER_ACCOUNT_ROLE_FILTERS.map((role) => ({ value: role, label: ROLE_LABEL[role], tone: ROLE_TONE[role] })) }]}
+            value={query.role} onChange={(role) => changeQuery({ role })}
+          />
           {/* A blood bank or a hospital by name; donors and administrators belong to neither, so they never match one. */}
-          <select
-            className={`ad-users-select ad-users-filter ad-users-filter--facility${query.facility ? " is-set" : ""}`}
-            aria-label="Filter by facility"
-            value={query.facility} onChange={(e) => changeQuery({ facility: e.target.value })}
-          >
-            <option value="">All facilities</option>
-            <optgroup label="Blood Banks">
-              {banks.map((bank) => <option key={bank.id} value={facilityFilterValue("bank", bank.id)}>{bank.name}</option>)}
-            </optgroup>
-            <optgroup label="Hospitals">
-              {hospitals.map((hospital) => (
-                <option key={hospital.id} value={facilityFilterValue("hospital", hospital.id)}>{hospital.name}</option>
-              ))}
-            </optgroup>
-          </select>
-          <select
-            className={`ad-users-select ad-users-filter${query.status ? " is-set" : ""}`} aria-label="Filter by status"
-            value={query.status} onChange={(e) => changeQuery({ status: e.target.value })}
-          >
-            <option value="">All statuses</option>
-            {USER_ACCOUNT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>
+          <FilterMenu
+            className="ad-users-filter ad-users-filter--facility" ariaLabel="Filter by facility" allLabel="All facilities"
+            groups={[
+              { heading: "Blood Banks", options: banks.map((bank) => ({ value: facilityFilterValue("bank", bank.id), label: bank.name, icon: <BankIcon /> })) },
+              { heading: "Hospitals", options: hospitals.map((hospital) => ({ value: facilityFilterValue("hospital", hospital.id), label: hospital.name, icon: <HospitalIcon /> })) },
+            ]}
+            value={query.facility} onChange={(facility) => changeQuery({ facility })}
+          />
+          <FilterMenu
+            className="ad-users-filter" ariaLabel="Filter by status" allLabel="All statuses"
+            groups={[{ options: USER_ACCOUNT_STATUSES.map((status) => ({ ...status, tone: STATUS_TONE[status.value] })) }]}
+            value={query.status} onChange={(status) => changeQuery({ status })}
+          />
           {filtersActive && (
             <button type="button" className="ad-users-clear" onClick={clearFilters}>Clear filters</button>
           )}
