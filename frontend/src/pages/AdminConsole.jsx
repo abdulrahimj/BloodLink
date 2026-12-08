@@ -9,6 +9,7 @@ import {
   initialUserAccountsState, applyUserAccountsChange, goToUserAccountsPage, sortUserAccountsByColumn,
   ariaSortForColumn, buildUserAccountsParams, hasActiveUserAccountFilters, clearUserAccountFilters,
   describeUserAccountsEmptyState, stateAfterAccountCreated, roleCount, formatJoinedDate,
+  initialUserAccountsStateForFacility,
 } from "../lib/userAccounts.js";
 import FilterMenu from "../components/FilterMenu.jsx";
 import { describePage, describeShowingRange } from "../lib/pagination.js";
@@ -73,7 +74,7 @@ const CREATABLE_ROLES = ["HOSPITAL_STAFF", "BLOOD_BANK_STAFF", "ADMIN"];
 /** The views this console switches between, held as plain state like BloodBankPortal's,
  * since App.jsx's hash routing only picks the portal. */
 const VIEW = {
-  DASHBOARD: "dashboard", USERS: "users", REQUESTS: "requests", BANKS: "banks", HOSPITALS: "hospitals",
+  DASHBOARD: "dashboard", USERS: "users", REQUESTS: "requests", FACILITIES: "facilities",
   REPORTS: "reports", AUDIT: "audit", SETTINGS: "settings",
 };
 
@@ -86,8 +87,7 @@ const HEADINGS = {
   [VIEW.DASHBOARD]: { title: "System Administration", sub: "BloodLink · Makeni City deployment" },
   [VIEW.USERS]: { title: "User Accounts", sub: "Create accounts, and manage each one: details, password reset, suspend and reactivate" },
   [VIEW.REQUESTS]: { title: "Password requests", sub: "People who forgot their password: call the registered number, check who they are, then reset it" },
-  [VIEW.BANKS]: { title: "Blood Banks", sub: "Every blood bank on BloodLink, and adding a new one" },
-  [VIEW.HOSPITALS]: { title: "Hospitals", sub: "Every hospital on BloodLink, and adding a new one" },
+  [VIEW.FACILITIES]: { title: "Facilities", sub: "Every blood bank and hospital on BloodLink, adding new ones, and who works at each" },
   [VIEW.REPORTS]: { title: "Reports", sub: "Citywide stock, requests, donations and donors — counts only, read-only" },
   [VIEW.AUDIT]: { title: "Audit Log", sub: "Administrator actions, stock write-offs and donor blood group changes by bank staff, request cancellations by hospitals, and sign-in locks, newest first — permanent and read-only" },
   [VIEW.SETTINGS]: { title: "Profile Settings", sub: "Your name, email and password" },
@@ -120,18 +120,20 @@ function auditSubjectKind(entry) {
   return ROLE_LABEL[entry.targetRole] ?? entry.targetRole;
 }
 
-/** What the Blood Banks and Hospitals pages differ by — everything else about the
- *  two is the same page (FacilitiesView). */
+/** What the Facilities page's two tabs differ by — everything else about the two is the same list (FacilitiesView).
+ *  filterKind is the User Accounts Facility filter's word for it (lib/userAccounts.js facilityFilterValue). */
 const FACILITY_KIND = {
-  [VIEW.BANKS]: {
-    noun: "blood bank", plural: "Blood Banks", create: createBloodBank, Icon: BankIcon,
+  banks: {
+    noun: "blood bank", plural: "Blood Banks", create: createBloodBank, Icon: BankIcon, filterKind: "bank",
     namePlaceholder: "e.g. Kabala Road Blood Bank",
   },
-  [VIEW.HOSPITALS]: {
-    noun: "hospital", plural: "Hospitals", create: createHospital, Icon: HospitalIcon,
+  hospitals: {
+    noun: "hospital", plural: "Hospitals", create: createHospital, Icon: HospitalIcon, filterKind: "hospital",
     namePlaceholder: "e.g. Teko Barracks Hospital",
   },
 };
+/** The Facilities page's tabs, in order. */
+const FACILITY_TABS = ["banks", "hospitals"];
 
 /** The role filter's choices, in the order the buttons appear. "ALL" first, then
  *  the four roles in ROLE_LABEL's own order. */
@@ -148,8 +150,19 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
   // half-transparent and washed the navy sidebar out to pale blue-grey on every click, which read as a blink.
   function navigateToView(nextView) {
     if (nextView === view) return;
+    setUsersPreset(null);
     setView(nextView);
   }
+
+  // "View staff" on the Facilities page: User Accounts opened with its Facility filter already set to that facility.
+  // The preset is read once, when User Accounts opens; any other way there (the sidebar) starts unfiltered.
+  const [usersPreset, setUsersPreset] = useState(null);
+  function viewStaffAt(kind, facility) {
+    setUsersPreset(initialUserAccountsStateForFacility(kind.filterKind, facility.id));
+    setView(VIEW.USERS);
+  }
+  // Which Facilities tab is open; kept here, so coming back from "View staff" returns to the same one.
+  const [facilityTab, setFacilityTab] = useState("banks");
 
   const [userCounts, setUserCounts] = useState(null);
   const [donorTrends, setDonorTrends] = useState([]);
@@ -1061,9 +1074,41 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
 
         /* ===== BLOOD BANKS / HOSPITALS ===== */
         .ad-fac-top .ad-callout { margin-bottom: 0; }
-        .ad-fc-col-name { width: 40%; }
-        .ad-fc-col-location { width: 35%; }
-        .ad-fc-col-phone { width: 25%; font-variant-numeric: tabular-nums; }
+        /* The name takes what is left; the phone column always fits a whole number (as on User Accounts). */
+        .ad-fc-col-name { width: auto; }
+        .ad-fc-col-location { width: 30%; }
+        .ad-fc-col-phone { width: 164px; font-variant-numeric: tabular-nums; }
+        .ad-fc-col-staff { width: 132px; text-align: right; }
+        /* A phone number and the button never break across lines. */
+        .ad-fac .ad-dt-table td.ad-fc-col-staff,
+        .ad-fac .ad-dt-table td.ad-fc-col-phone { white-space: nowrap; overflow-wrap: normal; }
+
+        /* Facilities: Blood Banks | Hospitals, a segmented switch on the page background above the two panels —
+           a light track, the chosen side a raised white tab with navy text, each with its icon and how many. */
+        .ad-seg {
+          flex: 0 0 auto; align-self: flex-start; display: inline-flex; gap: 3px; padding: 3px;
+          margin-bottom: clamp(8px, 1.2vh, 14px); background: #E4E8EE; border-radius: 10px;
+        }
+        .ad-seg-tab {
+          display: inline-flex; align-items: center; gap: 7px; padding: clamp(5px, .8vh, 7px) 14px; border: 0;
+          border-radius: 8px; background: transparent; color: #475467; font: inherit; font-size: 14px; font-weight: 650;
+          cursor: pointer; transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
+        }
+        .ad-seg-tab svg { width: 16px; height: 16px; flex: 0 0 auto; }
+        .ad-seg-tab:hover:not(.is-on) { color: #1D2939; background: rgba(255,255,255,.5); }
+        .ad-seg-tab.is-on { background: #FFF; color: var(--navy); box-shadow: 0 1px 3px rgba(16,24,40,.12), 0 1px 2px rgba(16,24,40,.06); }
+        .ad-seg-tab:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+        .ad-seg-count {
+          min-width: 22px; padding: 1px 7px; border-radius: 10px; background: rgba(16,24,40,.07); color: #475467;
+          font-size: 12px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums;
+        }
+        .ad-seg-tab.is-on .ad-seg-count { background: #E8EDF3; color: var(--navy); }
+        /* The tab panel takes the rest of the page, as the two panels did on their own. */
+        .ad-fac-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+        @media (max-width: 600px) {
+          .ad-seg { align-self: stretch; display: flex; }
+          .ad-seg-tab { flex: 1 1 0; justify-content: center; padding-left: 8px; padding-right: 8px; }
+        }
         .ad-fac-icon {
           flex: 0 0 auto; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
           background: #E8EDF3; color: var(--navy);
@@ -1076,7 +1121,27 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-fac .ad-dt-table th, .ad-fac .ad-dt-table td { white-space: normal; overflow-wrap: anywhere; }
         .ad-fac .ad-dt-name { white-space: normal; }
         @media (max-width: 1024px) { .ad-root.ad-root .ad-fac .ad-table { min-width: 0; } }
-        @media (max-width: 600px) { .ad-fac-icon { display: none; } }
+        /* Phones and small tablets (the width the Audit Log and Password requests also turn into cards): each facility a
+           small card — the name, then its location and phone under it, View staff on the right — since four columns on
+           a narrow screen squeeze words until they break letter by letter. */
+        @media (max-width: 720px) {
+          .ad-fac-icon { display: none; }
+          .ad-root.ad-root .ad-fac .ad-table.ad-dt-table { min-width: 0; table-layout: auto; }
+          .ad-fac .ad-dt-table thead { display: none; }
+          .ad-fac .ad-dt-table, .ad-fac .ad-dt-table tbody { display: block; width: 100%; }
+          .ad-fac .ad-dt-table tr {
+            display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center;
+            padding: 11px 12px; border-bottom: 1px solid var(--line);
+          }
+          .ad-fac .ad-dt-table tr:last-child { border-bottom: 0; }
+          .ad-fac .ad-dt-table tr.ad-row-new { background: #F3F9F5; }
+          .ad-fac .ad-dt-table tr.ad-row-new td { background: none; }
+          .ad-fac .ad-dt-table td { display: block; width: auto; padding: 0; border: 0; overflow-wrap: normal; }
+          .ad-fac td.ad-fc-col-name { grid-column: 1; }
+          .ad-fac td.ad-fc-col-location, .ad-fac td.ad-fc-col-phone { grid-column: 1; font-size: 13px; color: #667085; }
+          .ad-fac td.ad-fc-col-staff { grid-column: 2; grid-row: 1 / span 3; }
+          .ad-fac td.ad-empty { grid-column: 1 / -1; padding: 14px 4px; }
+        }
 
         /* ===== AUDIT LOG ===== */
         .ad-lg-col-when { width: 172px; }
@@ -1303,8 +1368,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
               <span className="ad-nav-badge" aria-label={waitingBannerText(waitingRequests)}>{badgeLabel(waitingRequests)}</span>
             )}
           </NavButton>
-          <NavButton view={VIEW.BANKS} current={view} onSelect={navigateToView}><BankIcon /> Blood Banks</NavButton>
-          <NavButton view={VIEW.HOSPITALS} current={view} onSelect={navigateToView}><HospitalIcon /> Hospitals</NavButton>
+          <NavButton view={VIEW.FACILITIES} current={view} onSelect={navigateToView}><HospitalIcon /> Facilities</NavButton>
           <NavButton view={VIEW.REPORTS} current={view} onSelect={navigateToView}><ChartIcon /> Reports</NavButton>
           <NavButton view={VIEW.AUDIT} current={view} onSelect={navigateToView}><LogIcon /> Audit Log</NavButton>
           <NavButton view={VIEW.SETTINGS} current={view} onSelect={navigateToView}><GearIcon /> Settings</NavButton>
@@ -1364,6 +1428,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           view === VIEW.USERS ? (
             <UserAccountsView
               user={user}
+              initialQuery={usersPreset}
               onAccountsChanged={reloadUserCounts}
               banks={banks}
               hospitals={hospitals}
@@ -1378,14 +1443,15 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
               waitingRequests={waitingRequests}
               onRequestsChanged={reloadWaitingRequests}
             />
-          ) : view === VIEW.BANKS || view === VIEW.HOSPITALS ? (
-            // Keyed by view so switching between the two pages starts each with
-            // its own closed, empty form rather than carrying one over.
-            <FacilitiesView
-              key={view}
-              kind={FACILITY_KIND[view]}
-              facilities={view === VIEW.BANKS ? banks : hospitals}
-              setFacilities={view === VIEW.BANKS ? setBanks : setHospitals}
+          ) : view === VIEW.FACILITIES ? (
+            <FacilitiesPage
+              tab={facilityTab}
+              onTabChange={setFacilityTab}
+              banks={banks}
+              hospitals={hospitals}
+              setBanks={setBanks}
+              setHospitals={setHospitals}
+              onViewStaff={viewStaffAt}
             />
           ) : (
             <DashboardView
@@ -1482,8 +1548,9 @@ function DashboardView({ counts, donorTrends, donationTrends, donorBloodGroups, 
  * User Accounts: create, edit, suspend and reactivate accounts. Search, filters, sort and paging go to the server
  * one page at a time (logic in lib/userAccounts.js); after a change the page is refetched, not patched.
  */
-function UserAccountsView({ user, onAccountsChanged, banks, hospitals, waitingRequests = 0, onViewRequests }) {
-  const [query, setQuery] = useState(initialUserAccountsState);
+function UserAccountsView({ user, initialQuery = null, onAccountsChanged, banks, hospitals, waitingRequests = 0, onViewRequests }) {
+  // Usually unfiltered; opened from a facility's "View staff", with that facility's filter already set.
+  const [query, setQuery] = useState(() => initialQuery ?? initialUserAccountsState());
   // What is in the search box right now. It reaches `query` (and the server) only
   // after typing pauses — see the debounce effect below.
   const [searchText, setSearchText] = useState("");
@@ -2474,10 +2541,62 @@ function PasswordRequestRow({ request, currentUserId, onReset, onClosed }) {
 }
 
 /**
- * Blood Banks / Hospitals (Business Rule 19): the list plus an inline "Create New" form; create only.
- * The list is the shell's shared one, so a new facility appears everywhere without a reload.
+ * Facilities: one sidebar item for blood banks and hospitals, with a tab for each (Business Rule 19). Each tab is the
+ * same FacilitiesView, keyed by tab so switching starts it with its own closed, empty form rather than carrying one over.
+ * The tabs follow the WAI-ARIA tabs pattern: Left / Right (and Home / End) move between them.
  */
-function FacilitiesView({ kind, facilities, setFacilities }) {
+function FacilitiesPage({ tab, onTabChange, banks, hospitals, setBanks, setHospitals, onViewStaff }) {
+  const lists = { banks, hospitals };
+  const tabRefs = useRef({});
+
+  function onTabKeyDown(event) {
+    const index = FACILITY_TABS.indexOf(tab);
+    const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: FACILITY_TABS.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const target = FACILITY_TABS[(next + FACILITY_TABS.length) % FACILITY_TABS.length];
+    onTabChange(target);
+    tabRefs.current[target]?.focus();
+  }
+
+  return (
+    <>
+      <div className="ad-seg" role="tablist" aria-label="Kind of facility">
+        {FACILITY_TABS.map((key) => {
+          const { plural, Icon } = FACILITY_KIND[key];
+          const on = tab === key;
+          return (
+            <button
+              key={key} type="button" role="tab" id={`ad-fac-tab-${key}`} aria-selected={on}
+              aria-controls="ad-fac-panel" tabIndex={on ? 0 : -1} className={`ad-seg-tab${on ? " is-on" : ""}`}
+              ref={(element) => { tabRefs.current[key] = element; }}
+              onClick={() => onTabChange(key)} onKeyDown={onTabKeyDown}
+            >
+              <Icon /> {plural}
+              <span className="ad-seg-count">{lists[key].length.toLocaleString("en-GB")}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div id="ad-fac-panel" role="tabpanel" aria-labelledby={`ad-fac-tab-${tab}`} className="ad-fac-panel">
+        <FacilitiesView
+          key={tab}
+          kind={FACILITY_KIND[tab]}
+          facilities={lists[tab]}
+          setFacilities={tab === "banks" ? setBanks : setHospitals}
+          onViewStaff={(facility) => onViewStaff(FACILITY_KIND[tab], facility)}
+        />
+      </div>
+    </>
+  );
+}
+
+/**
+ * One kind of facility (Business Rule 19): the list plus an inline "Create New" form; create only.
+ * The list is the shell's shared one, so a new facility appears everywhere without a reload. Each row's
+ * "View staff" opens User Accounts filtered to it.
+ */
+function FacilitiesView({ kind, facilities, setFacilities, onViewStaff }) {
   const [creating, setCreating] = useState(false);
   const [justAdded, setJustAdded] = useState(null);
 
@@ -2534,12 +2653,13 @@ function FacilitiesView({ kind, facilities, setFacilities }) {
                 <th className="ad-fc-col-name">Name</th>
                 <th className="ad-fc-col-location">Location</th>
                 <th className="ad-fc-col-phone">Contact phone</th>
+                <th className="ad-fc-col-staff"><span className="ad-sr-only">Staff</span></th>
               </tr>
             </thead>
             <tbody>
               {facilities.length === 0 && (
                 <tr>
-                  <td colSpan={3} className="ad-empty ad-dt-empty">
+                  <td colSpan={4} className="ad-empty ad-dt-empty">
                     <span className="ad-dt-empty-icon" aria-hidden="true"><Icon /></span>
                     <span className="ad-dt-empty-title">No {kind.noun}s on record.</span>
                     <span className="ad-dt-empty-sub">Use Create New above to add the first one.</span>
@@ -2558,6 +2678,14 @@ function FacilitiesView({ kind, facilities, setFacilities }) {
                   <td className="ad-fc-col-location" title={f.location}>{f.location}</td>
                   {/* Shown as entered: a facility's number is display-only and never normalised (Business Rule 13). */}
                   <td className="ad-fc-col-phone">{f.contactPhone}</td>
+                  <td className="ad-fc-col-staff">
+                    <button
+                      type="button" className="ad-dt-btn" onClick={() => onViewStaff(f)}
+                      aria-label={`View staff at ${f.name}`} title={`Open User Accounts showing the staff of ${f.name}`}
+                    >
+                      View staff <ChevronIcon direction="right" />
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

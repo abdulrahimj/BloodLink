@@ -53,6 +53,14 @@ export function initialUserAccountsState() {
 }
 
 /**
+ * User Accounts opened from a facility's "View staff" (Facilities page): the usual starting state with only the
+ * Facility filter set to that blood bank ("bank") or hospital ("hospital"), so the list shows the people assigned to it.
+ */
+export function initialUserAccountsStateForFacility(kind, id) {
+  return { ...initialUserAccountsState(), facility: facilityFilterValue(kind, id) };
+}
+
+/**
  * Applies a change to search, filter, sort, direction or page size and returns to page 0, keeping everything else.
  */
 export function applyUserAccountsChange(state, changes) {

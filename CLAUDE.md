@@ -847,13 +847,17 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       `target_blood_bank_id` / `target_hospital_id`, with details such as "Created blood bank X, location Y,
       contact phone Z." The Audit Log page's "Subject" column labels these "Blood bank" / "Hospital" instead of
       a role (`AuditLogEntryResponse.targetType`).
-    - **Frontend:** the Admin Console's Blood Banks and Hospitals sidebar links (previously inert) open one
-      shared page, `FacilitiesView`: a "Create New" button with an inline form at the top, and that type's full
-      list below, read from the existing public listing endpoints. No search, filtering or paging — two of each
-      today. A new facility joins the list the console already holds, so the Partner Facilities card and the
-      staff-account pickers pick it up without a reload. Both pages share User Accounts' table look (`ad-dt`): an
-      icon beside each name, a green "New" tag on the one just added, the no-undo warning as a callout box, and on a
-      phone the three columns wrap rather than scroll sideways.
+    - **Frontend:** one Admin Console sidebar item, **Facilities** (December 2026: it replaced the separate Blood Banks and
+      Hospitals items, the project owner's decision), opens `FacilitiesPage`: a Blood Banks | Hospitals switch with each
+      one's count (WAI-ARIA tabs; Left / Right move between them; the console remembers the open tab), above the same
+      `FacilitiesView` for each: a "Create New" button with an inline form at the top, and that type's full list below,
+      read from the existing public listing endpoints. No search, filtering or paging — two of each today. A new facility
+      joins the list the console already holds, so the Partner Facilities card, the staff-account pickers and the User
+      Accounts Facility filter pick it up without a reload. Each row has **View staff**, which opens User Accounts with
+      its Facility filter set to that facility (`initialUserAccountsStateForFacility`); opened from the sidebar, User
+      Accounts starts unfiltered as before. The list shares User Accounts' table look (`ad-dt`): an icon beside each
+      name, a green "New" tag on the one just added, the no-undo warning as a callout box, the phone column wide enough
+      for a whole number; under 720px wide each facility is a small card (name, location, phone, View staff).
 20. **A blood request is filled cooperatively: any bank with stock contributes units towards it until
     it is covered.** This replaces the single-bank model, in which one bank approved a request —
     claiming it exclusively — and later fulfilled it in one all-or-nothing step. A request for 4 units

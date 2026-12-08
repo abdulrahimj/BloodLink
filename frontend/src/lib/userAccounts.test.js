@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   USER_ACCOUNT_PAGE_SIZES,
   initialUserAccountsState,
+  initialUserAccountsStateForFacility,
   applyUserAccountsChange,
   goToUserAccountsPage,
   toggleUserAccountsDirection,
@@ -193,4 +194,13 @@ test("the joined date is short and read in UTC", () => {
   assert.equal(formatJoinedDate("2026-09-25T00:00:00.123456Z"), "25 Sep 2026");
   assert.equal(formatJoinedDate(null), "");
   assert.equal(formatJoinedDate("not a date"), "");
+});
+
+test("View staff opens User Accounts with only that facility's filter set", () => {
+  assert.deepEqual(initialUserAccountsStateForFacility("hospital", "h-1"), { ...initialUserAccountsState(), facility: "hospital:h-1" });
+  const bank = initialUserAccountsStateForFacility("bank", "b-9");
+  assert.equal(bank.facility, "bank:b-9");
+  assert.equal(bank.role, "");
+  assert.equal(bank.page, 0);
+  assert.deepEqual(buildUserAccountsParams(bank).bloodBankId, "b-9");
 });
