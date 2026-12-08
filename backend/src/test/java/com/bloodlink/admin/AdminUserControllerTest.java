@@ -49,7 +49,7 @@ class AdminUserControllerTest {
 
     @Test
     void defaultsArePageZeroSizeThirteenSortedByNameAscending() throws Exception {
-        when(adminUserService.searchUsers(0, 13, null, null, null, "name", "asc")).thenReturn(emptyPage(0, 13));
+        when(adminUserService.searchUsers(0, 13, null, null, null, null, null, "name", "asc")).thenReturn(emptyPage(0, 13));
 
         mockMvc.perform(get("/api/admin/users"))
             .andExpect(status().isOk())
@@ -57,12 +57,12 @@ class AdminUserControllerTest {
             .andExpect(jsonPath("$.size").value(13))
             .andExpect(jsonPath("$.content").isArray());
 
-        verify(adminUserService).searchUsers(0, 13, null, null, null, "name", "asc");
+        verify(adminUserService).searchUsers(0, 13, null, null, null, null, null, "name", "asc");
     }
 
     @Test
     void sizeOfExactlyOneHundredIsAccepted() throws Exception {
-        when(adminUserService.searchUsers(eq(0), eq(100), isNull(), isNull(), isNull(), eq("name"), eq("asc")))
+        when(adminUserService.searchUsers(eq(0), eq(100), isNull(), isNull(), isNull(), isNull(), isNull(), eq("name"), eq("asc")))
             .thenReturn(emptyPage(0, 100));
 
         mockMvc.perform(get("/api/admin/users").param("size", "100")).andExpect(status().isOk());
@@ -120,7 +120,7 @@ class AdminUserControllerTest {
 
     @Test
     void searchFiltersAndSortTravelTogetherAsOneRequest() throws Exception {
-        when(adminUserService.searchUsers(1, 10, "Kamara", "DONOR", "ACTIVE", "createdAt", "desc"))
+        when(adminUserService.searchUsers(1, 10, "Kamara", "DONOR", "ACTIVE", null, null, "createdAt", "desc"))
             .thenReturn(emptyPage(1, 10));
 
         mockMvc.perform(get("/api/admin/users")
@@ -129,7 +129,7 @@ class AdminUserControllerTest {
                 .param("sort", "createdAt").param("direction", "desc"))
             .andExpect(status().isOk());
 
-        verify(adminUserService).searchUsers(1, 10, "Kamara", "DONOR", "ACTIVE", "createdAt", "desc");
+        verify(adminUserService).searchUsers(1, 10, "Kamara", "DONOR", "ACTIVE", null, null, "createdAt", "desc");
     }
 
     /** One bad parameter: a 400 whose fieldErrors names it, and the service is
@@ -138,6 +138,6 @@ class AdminUserControllerTest {
         mockMvc.perform(get("/api/admin/users").param(param, value))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.fieldErrors." + field).exists());
-        verify(adminUserService, never()).searchUsers(anyInt(), anyInt(), any(), any(), any(), anyString(), anyString());
+        verify(adminUserService, never()).searchUsers(anyInt(), anyInt(), any(), any(), any(), any(), any(), anyString(), anyString());
     }
 }

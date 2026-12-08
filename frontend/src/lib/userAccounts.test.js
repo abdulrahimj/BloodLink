@@ -16,13 +16,17 @@ import {
   describeUserAccountsEmptyState,
   stateAfterAccountCreated,
   roleCount,
+  USER_ACCOUNT_ROLE_FILTERS,
+  facilityFilterValue,
+  facilityFilterParams,
+  accountFacilityFilterValue,
 } from "./userAccounts.js";
 
 const onPage3 = (overrides = {}) => ({ ...initialUserAccountsState(), page: 3, ...overrides });
 
 test("starts on page 0 with 13 rows, name A-Z, no search or filters", () => {
   assert.deepEqual(initialUserAccountsState(),
-    { page: 0, size: 13, q: "", role: "", status: "", sort: "name", direction: "asc" });
+    { page: 0, size: 13, q: "", role: "", facility: "", status: "", sort: "name", direction: "asc" });
 });
 
 test("only page sizes that fit without scrolling are offered", () => {
@@ -38,6 +42,34 @@ test("search, role and status travel together with sort as one request", () => {
   const state = { page: 1, size: 10, q: "  Kamara ", role: "DONOR", status: "ACTIVE", sort: "name", direction: "desc" };
   assert.deepEqual(buildUserAccountsParams(state),
     { page: 1, size: 10, sort: "name", direction: "desc", q: "Kamara", role: "DONOR", status: "ACTIVE" });
+});
+
+test("the Facility filter becomes a bloodBankId or hospitalId parameter, never both", () => {
+  assert.deepEqual(buildUserAccountsParams(onPage3({ facility: "bank:b-1" })),
+    { page: 3, size: 13, sort: "name", direction: "asc", bloodBankId: "b-1" });
+  assert.deepEqual(buildUserAccountsParams(onPage3({ facility: "hospital:h-2", role: "HOSPITAL_STAFF" })),
+    { page: 3, size: 13, sort: "name", direction: "asc", role: "HOSPITAL_STAFF", hospitalId: "h-2" });
+  assert.deepEqual(facilityFilterParams(""), {});
+  assert.deepEqual(facilityFilterParams("elsewhere:x"), {});
+  assert.equal(facilityFilterValue("bank", "b-1"), "bank:b-1");
+  assert.equal(facilityFilterValue("bank", null), "");
+});
+
+test("the Role menu lists the four roles in the order asked for", () => {
+  assert.deepEqual(USER_ACCOUNT_ROLE_FILTERS, ["ADMIN", "BLOOD_BANK_STAFF", "HOSPITAL_STAFF", "DONOR"]);
+});
+
+test("a facility counts as a filter and Clear filters drops it", () => {
+  assert.equal(hasActiveUserAccountFilters(onPage3({ facility: "bank:b-1" })), true);
+  assert.equal(clearUserAccountFilters(onPage3({ facility: "hospital:h-2" })).facility, "");
+});
+
+test("a new account hidden by the Facility filter switches it to the account's own facility", () => {
+  const filtered = onPage3({ facility: "bank:b-1" });
+  assert.equal(stateAfterAccountCreated(filtered, { role: "BLOOD_BANK_STAFF", status: "ACTIVE", bloodBankId: "b-1" }), filtered);
+  assert.equal(stateAfterAccountCreated(filtered, { role: "HOSPITAL_STAFF", status: "ACTIVE", hospitalId: "h-2" }).facility, "hospital:h-2");
+  assert.equal(stateAfterAccountCreated(filtered, { role: "ADMIN", status: "ACTIVE" }).facility, "");
+  assert.equal(accountFacilityFilterValue({ hospitalId: "h-2" }), "hospital:h-2");
 });
 
 test("a blank search box is left out of the request", () => {
@@ -87,10 +119,10 @@ test("Clear filters shows only when a search or filter is active", () => {
 });
 
 test("Clear filters drops search and filters but keeps sort, direction and size", () => {
-  const cleared = clearUserAccountFilters(onPage3({ q: "Kamara", role: "DONOR", status: "ACTIVE",
+  const cleared = clearUserAccountFilters(onPage3({ q: "Kamara", role: "DONOR", facility: "bank:b-1", status: "ACTIVE",
     sort: "createdAt", direction: "desc", size: 10 }));
   assert.deepEqual(cleared,
-    { page: 0, size: 10, q: "", role: "", status: "", sort: "createdAt", direction: "desc" });
+    { page: 0, size: 10, q: "", role: "", facility: "", status: "", sort: "createdAt", direction: "desc" });
 });
 
 test("the empty state names search and filters when they are active", () => {

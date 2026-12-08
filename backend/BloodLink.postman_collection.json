@@ -1992,6 +1992,18 @@
                       "value": "ACTIVE",
                       "description": "ACTIVE or SUSPENDED",
                       "disabled": true
+                    },
+                    {
+                      "key": "bloodBankId",
+                      "value": "{{bloodBankId}}",
+                      "disabled": true,
+                      "description": "Optional: only accounts assigned to this blood bank. Not together with hospitalId (400)."
+                    },
+                    {
+                      "key": "hospitalId",
+                      "value": "{{hospitalId}}",
+                      "disabled": true,
+                      "description": "Optional: only accounts assigned to this hospital. Not together with bloodBankId (400)."
                     }
                   ]
                 },
@@ -2001,7 +2013,7 @@
                     "value": "Bearer {{adminToken}}"
                   }
                 ],
-                "description": "One page of accounts: `{ content, page, size, totalElements, totalPages }`. A bad parameter is a 400 naming it. No password hash is ever returned. Saves the first account that is not the caller's own to `otherUserId`."
+                "description": "One page of accounts: `{ content, page, size, totalElements, totalPages }`. Optional filters: q, role, status, and bloodBankId or hospitalId (the facility an account is assigned to). A bad parameter is a 400 naming it. No password hash is ever returned. Saves the first account that is not the caller's own to `otherUserId`."
               },
               "event": [
                 {

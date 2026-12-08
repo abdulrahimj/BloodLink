@@ -107,11 +107,18 @@ public class AdminUserService {
     /**
      * One page of accounts searched in the database (UserRepository.searchAccounts); sort is re-checked against the
      * whitelist and id is always the last key so pages are stable. Search text is matched literally (% and _ escaped).
+     * The facility filter is one blood bank or one hospital, never both: an account belongs to at most one, so both
+     * together could only ever match nobody, and a request asking for that is refused rather than answered empty.
+     * A well-formed id that matches no facility simply matches no account.
      */
     @Transactional(readOnly = true)
     public AdminUserPageResponse searchUsers(
-        int page, int size, String q, String role, String status, String sort, String direction
+        int page, int size, String q, String role, String status, UUID bloodBankId, UUID hospitalId,
+        String sort, String direction
     ) {
+        if (bloodBankId != null && hospitalId != null) {
+            throw new InvalidFieldException("hospitalId", "Filter by a blood bank or a hospital, not both.");
+        }
         String property = SORT_PROPERTIES.get(sort);
         if (property == null) {
             throw new InvalidFieldException("sort", "sort must be one of: name, role, createdAt, status.");
@@ -133,6 +140,7 @@ public class AdminUserService {
             text, textPattern, phonePattern,
             role == null ? null : Role.valueOf(role),
             status == null ? null : AccountStatus.valueOf(status),
+            bloodBankId, hospitalId,
             pageable
         );
 

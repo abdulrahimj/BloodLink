@@ -46,7 +46,8 @@ public class AdminUserController {
 
     /**
      * One page of accounts, searched, filtered and sorted in the database; a bad parameter value is a 400.
-     * page (0-based), size (default 13, max 100), q, role, status, sort, direction; no @Validated (see AppealController).
+     * page (0-based), size (default 13, max 100), q, role, status, bloodBankId or hospitalId (the facility an account is
+     * assigned to; a malformed id is a 400 naming it), sort, direction; no @Validated (see AppealController).
      */
     @GetMapping
     public AdminUserPageResponse list(
@@ -67,6 +68,8 @@ public class AdminUserController {
         @RequestParam(required = false)
         @Pattern(regexp = "ACTIVE|SUSPENDED", message = "status must be ACTIVE or SUSPENDED")
         String status,
+        @RequestParam(required = false) UUID bloodBankId,
+        @RequestParam(required = false) UUID hospitalId,
         @RequestParam(defaultValue = "name")
         @Pattern(regexp = "name|role|createdAt|status", message = "sort must be name, role, createdAt or status")
         String sort,
@@ -74,7 +77,7 @@ public class AdminUserController {
         @Pattern(regexp = "asc|desc", message = "direction must be asc or desc")
         String direction
     ) {
-        return adminUserService.searchUsers(page, size, q, role, status, sort, direction);
+        return adminUserService.searchUsers(page, size, q, role, status, bloodBankId, hospitalId, sort, direction);
     }
 
     /**

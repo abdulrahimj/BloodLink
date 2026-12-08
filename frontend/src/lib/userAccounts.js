@@ -13,6 +13,33 @@ export const USER_ACCOUNT_SORTS = [
   { value: "status", label: "Status" },
 ];
 
+/** The Role filter's choices after "All roles", in the order the menu lists them. */
+export const USER_ACCOUNT_ROLE_FILTERS = ["ADMIN", "BLOOD_BANK_STAFF", "HOSPITAL_STAFF", "DONOR"];
+
+/**
+ * The Facility filter holds one value naming its kind and id, "bank:<id>" or "hospital:<id>" ("" for all), because a
+ * blood bank and a hospital are separate lists and the server takes them as separate parameters.
+ */
+export function facilityFilterValue(kind, id) {
+  return id ? `${kind}:${id}` : "";
+}
+
+/** The query parameter a Facility filter value stands for: { bloodBankId } or { hospitalId }, or nothing. */
+export function facilityFilterParams(value) {
+  const [kind, id] = (value ?? "").split(":");
+  if (!id) return {};
+  if (kind === "bank") return { bloodBankId: id };
+  if (kind === "hospital") return { hospitalId: id };
+  return {};
+}
+
+/** The Facility filter value that shows this account: its blood bank or hospital, or "" when it has neither. */
+export function accountFacilityFilterValue(account) {
+  if (account?.bloodBankId) return facilityFilterValue("bank", account.bloodBankId);
+  if (account?.hospitalId) return facilityFilterValue("hospital", account.hospitalId);
+  return "";
+}
+
 /** Status filter values — the account status enum's own names. "Suspended" is what
  *  the rest of the console calls a disabled account. */
 export const USER_ACCOUNT_STATUSES = [
@@ -22,7 +49,7 @@ export const USER_ACCOUNT_STATUSES = [
 
 /** Page 0, 13 rows, name A-Z, no search and no filters. "" means "All". */
 export function initialUserAccountsState() {
-  return { page: 0, size: 13, q: "", role: "", status: "", sort: "name", direction: "asc" };
+  return { page: 0, size: 13, q: "", role: "", facility: "", status: "", sort: "name", direction: "asc" };
 }
 
 /**
@@ -52,18 +79,19 @@ export function buildUserAccountsParams(state) {
   if (q) params.q = q;
   if (state.role) params.role = state.role;
   if (state.status) params.status = state.status;
+  Object.assign(params, facilityFilterParams(state.facility));
   return params;
 }
 
 /** Whether search text or a filter is narrowing the list — what decides whether
  *  "Clear filters" shows. Sort and page size narrow nothing, so they do not count. */
 export function hasActiveUserAccountFilters(state) {
-  return Boolean(state.q?.trim()) || Boolean(state.role) || Boolean(state.status);
+  return Boolean(state.q?.trim()) || Boolean(state.role) || Boolean(state.facility) || Boolean(state.status);
 }
 
-/** "Clear filters": drops the search and both filters, keeps the sort and page size. */
+/** "Clear filters": drops the search and the three filters, keeps the sort and page size. */
 export function clearUserAccountFilters(state) {
-  return applyUserAccountsChange(state, { q: "", role: "", status: "" });
+  return applyUserAccountsChange(state, { q: "", role: "", facility: "", status: "" });
 }
 
 /**
@@ -84,6 +112,8 @@ export function stateAfterAccountCreated(state, account) {
   const changes = {};
   if (state.role && state.role !== account.role) changes.role = account.role;
   if (state.status && state.status !== account.status) changes.status = account.status;
+  const facility = accountFacilityFilterValue(account);
+  if (state.facility && state.facility !== facility) changes.facility = facility;
   return Object.keys(changes).length === 0 ? state : applyUserAccountsChange(state, changes);
 }
 

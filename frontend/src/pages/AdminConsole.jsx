@@ -5,7 +5,7 @@ import {
   getPasswordResetRequests, getWaitingPasswordResetCount, closePasswordResetRequest,
 } from "../api/admin.js";
 import {
-  USER_ACCOUNT_PAGE_SIZES, USER_ACCOUNT_STATUSES,
+  USER_ACCOUNT_PAGE_SIZES, USER_ACCOUNT_STATUSES, USER_ACCOUNT_ROLE_FILTERS, facilityFilterValue,
   initialUserAccountsState, applyUserAccountsChange, goToUserAccountsPage, sortUserAccountsByColumn,
   ariaSortForColumn, buildUserAccountsParams, hasActiveUserAccountFilters, clearUserAccountFilters,
   describeUserAccountsEmptyState, stateAfterAccountCreated, roleCount, formatJoinedDate,
@@ -129,7 +129,6 @@ const FACILITY_KIND = {
 
 /** The role filter's choices, in the order the buttons appear. "ALL" first, then
  *  the four roles in ROLE_LABEL's own order. */
-const ROLE_FILTERS = ["ALL", "DONOR", "HOSPITAL_STAFF", "BLOOD_BANK_STAFF", "ADMIN"];
 
 /**
  * The console shell: sidebar, header, data loading and the current view. Account counts are loaded here and shared,
@@ -865,6 +864,16 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-dt .ad-users-search:focus,
         .ad-dt .ad-users-select:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
         .ad-dt .ad-users-clear:hover { background: #FDF3F5; border-color: transparent; }
+        /* The three filter menus: one look, a drawn chevron (the same on every browser), and a navy tint while one is
+           narrowing the list. */
+        .ad-dt .ad-users-filter {
+          appearance: none; -webkit-appearance: none; flex: 0 1 auto; min-width: 0; max-width: 230px;
+          padding-right: 32px; color: #344054; font-weight: 600; text-overflow: ellipsis;
+          background: #FFF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 15px 15px;
+        }
+        .ad-dt .ad-users-filter--facility { max-width: 260px; }
+        .ad-dt .ad-users-filter.is-set { background-color: #EEF2F7; border-color: rgba(28,58,94,.45); color: var(--navy); }
+        .ad-dt .ad-users-filter:hover { border-color: #98A2B3; }
 
         .ad-dt-scroll { border: 1px solid var(--line); border-radius: 10px; }
         /* Only the accounts table steps columns aside; Password requests always shows the number to call. */
@@ -977,6 +986,10 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         }
         @media (max-width: 600px) {
           .ad-root.ad-root .ad-users-searchbox { flex: 1 1 100%; min-width: 0; }
+          /* Phones: Role and Status side by side, Facility (the longest names) on its own line under them. */
+          .ad-root.ad-root .ad-dt .ad-users-filter { flex: 1 1 calc(50% - 10px); max-width: none; }
+          .ad-root.ad-root .ad-dt .ad-users-filter--facility { order: 1; flex-basis: 100%; }
+          .ad-root.ad-root .ad-dt .ad-users-controls .ad-users-clear { order: 2; }
           .ad-dt-pager .ad-log-page-label { order: -1; flex: 1 1 100%; }
         }
 
@@ -1547,29 +1560,10 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
           </div>
         </div>
 
-        {/* The role filter buttons, applied by the server, with per-role totals from the database;
-            aria-pressed marks the active role. */}
-        <div className="ad-filters" role="group" aria-label="Filter accounts by role">
-          {ROLE_FILTERS.map((role) => {
-            const value = role === "ALL" ? "" : role;
-            return (
-              <button
-                key={role}
-                type="button"
-                className={`ad-filter${query.role === value ? " is-on" : ""}`}
-                aria-pressed={query.role === value}
-                onClick={() => changeQuery({ role: value })}
-              >
-                {role === "ALL" ? "All" : ROLE_LABEL[role]}
-                <span className="ad-filter-count">{roleCount(counts, value).toLocaleString("en-GB")}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Search and the status filter: one request with the role filter above. Sorting is on the column
-            headers, where people look for it. */}
-        <div className="ad-users-controls">
+        {/* One toolbar: search, then Role, Facility and Status, all applied together by the server in one request.
+            The Role menu carries each role's total from the database; a menu that is narrowing the list is tinted so
+            what is applied can be seen at a glance. Sorting is on the column headers, where people look for it. */}
+        <div className="ad-users-controls" role="group" aria-label="Search and filter accounts">
           <div className="ad-users-searchbox">
             <SearchIcon />
             <input
@@ -1579,7 +1573,32 @@ function UserAccountsView({ user, counts, onAccountsChanged, banks, hospitals, w
             />
           </div>
           <select
-            className="ad-users-select" aria-label="Filter by status"
+            className={`ad-users-select ad-users-filter${query.role ? " is-set" : ""}`} aria-label="Filter by role"
+            value={query.role} onChange={(e) => changeQuery({ role: e.target.value })}
+          >
+            <option value="">All roles · {roleCount(counts, "").toLocaleString("en-GB")}</option>
+            {USER_ACCOUNT_ROLE_FILTERS.map((role) => (
+              <option key={role} value={role}>{ROLE_LABEL[role]} · {roleCount(counts, role).toLocaleString("en-GB")}</option>
+            ))}
+          </select>
+          {/* A blood bank or a hospital by name; donors and administrators belong to neither, so they never match one. */}
+          <select
+            className={`ad-users-select ad-users-filter ad-users-filter--facility${query.facility ? " is-set" : ""}`}
+            aria-label="Filter by facility"
+            value={query.facility} onChange={(e) => changeQuery({ facility: e.target.value })}
+          >
+            <option value="">All facilities</option>
+            <optgroup label="Blood Banks">
+              {banks.map((bank) => <option key={bank.id} value={facilityFilterValue("bank", bank.id)}>{bank.name}</option>)}
+            </optgroup>
+            <optgroup label="Hospitals">
+              {hospitals.map((hospital) => (
+                <option key={hospital.id} value={facilityFilterValue("hospital", hospital.id)}>{hospital.name}</option>
+              ))}
+            </optgroup>
+          </select>
+          <select
+            className={`ad-users-select ad-users-filter${query.status ? " is-set" : ""}`} aria-label="Filter by status"
             value={query.status} onChange={(e) => changeQuery({ status: e.target.value })}
           >
             <option value="">All statuses</option>

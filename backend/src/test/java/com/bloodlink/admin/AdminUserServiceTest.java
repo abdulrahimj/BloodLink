@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -400,9 +401,9 @@ class AdminUserServiceTest {
                               AccountStatus status, Pageable pageable) {}
 
     private SearchCall search(String q, String role, String status, String sort, String direction) {
-        when(userRepository.searchAccounts(any(), any(), any(), any(), any(), any(Pageable.class)))
+        when(userRepository.searchAccounts(any(), any(), any(), any(), any(), any(), any(), any(Pageable.class)))
             .thenReturn(Page.empty());
-        service.searchUsers(0, 13, q, role, status, sort, direction);
+        service.searchUsers(0, 13, q, role, status, null, null, sort, direction);
 
         ArgumentCaptor<String> qArg = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
@@ -411,7 +412,7 @@ class AdminUserServiceTest {
         ArgumentCaptor<AccountStatus> statusArg = ArgumentCaptor.forClass(AccountStatus.class);
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(userRepository).searchAccounts(qArg.capture(), text.capture(), phone.capture(),
-            roleArg.capture(), statusArg.capture(), pageable.capture());
+            roleArg.capture(), statusArg.capture(), isNull(), isNull(), pageable.capture());
         return new SearchCall(qArg.getValue(), text.getValue(), phone.getValue(),
             roleArg.getValue(), statusArg.getValue(), pageable.getValue());
     }
@@ -440,14 +441,31 @@ class AdminUserServiceTest {
 
     @Test
     void aSortOutsideTheWhitelistIsRefusedBeforeTheDatabaseIsAsked() {
-        assertThatThrownBy(() -> service.searchUsers(0, 13, null, null, null, "password_hash", "asc"))
+        assertThatThrownBy(() -> service.searchUsers(0, 13, null, null, null, null, null, "password_hash", "asc"))
             .isInstanceOfSatisfying(InvalidFieldException.class, ex -> assertThat(ex.getField()).isEqualTo("sort"));
         verifyNoInteractions(userRepository);
     }
 
     @Test
+    void aBloodBankAndAHospitalTogetherAreRefusedBeforeTheDatabaseIsAsked() {
+        // An account belongs to at most one facility, so asking for both could only ever match nobody.
+        assertThatThrownBy(() -> service.searchUsers(0, 13, null, null, null, UUID.randomUUID(), UUID.randomUUID(), "name", "asc"))
+            .isInstanceOfSatisfying(InvalidFieldException.class, ex -> assertThat(ex.getField()).isEqualTo("hospitalId"));
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    void theFacilityFilterReachesTheRepositoryUnchanged() {
+        UUID bank = UUID.randomUUID();
+        when(userRepository.searchAccounts(any(), any(), any(), any(), any(), any(), any(), any(Pageable.class)))
+            .thenReturn(Page.empty());
+        service.searchUsers(0, 13, null, null, null, bank, null, "name", "asc");
+        verify(userRepository).searchAccounts(isNull(), isNull(), isNull(), isNull(), isNull(), eq(bank), isNull(), any(Pageable.class));
+    }
+
+    @Test
     void aDirectionOtherThanAscOrDescIsRefused() {
-        assertThatThrownBy(() -> service.searchUsers(0, 13, null, null, null, "name", "sideways"))
+        assertThatThrownBy(() -> service.searchUsers(0, 13, null, null, null, null, null, "name", "sideways"))
             .isInstanceOfSatisfying(InvalidFieldException.class, ex -> assertThat(ex.getField()).isEqualTo("direction"));
         verifyNoInteractions(userRepository);
     }
@@ -516,10 +534,10 @@ class AdminUserServiceTest {
 
     @Test
     void thePageMathsComeFromTheDatabasesCountNotFromTheRowsOnThisPage() {
-        when(userRepository.searchAccounts(any(), any(), any(), any(), any(), any(Pageable.class)))
-            .thenAnswer(call -> new PageImpl<>(List.of(donor(), bankStaff()), call.getArgument(5), 28));
+        when(userRepository.searchAccounts(any(), any(), any(), any(), any(), any(), any(), any(Pageable.class)))
+            .thenAnswer(call -> new PageImpl<>(List.of(donor(), bankStaff()), call.getArgument(7), 28));
 
-        AdminUserPageResponse page = service.searchUsers(2, 13, null, null, null, "name", "asc");
+        AdminUserPageResponse page = service.searchUsers(2, 13, null, null, null, null, null, "name", "asc");
 
         assertThat(page.page()).isEqualTo(2);
         assertThat(page.size()).isEqualTo(13);
@@ -538,10 +556,10 @@ class AdminUserServiceTest {
 
     @Test
     void searchMapsEachRolesFacilityLinkOrLeavesItHonestlyAbsent() {
-        when(userRepository.searchAccounts(any(), any(), any(), any(), any(), any(Pageable.class)))
+        when(userRepository.searchAccounts(any(), any(), any(), any(), any(), any(), any(), any(Pageable.class)))
             .thenReturn(new PageImpl<>(List.of(donor(), bankStaff(), hospitalStaff())));
 
-        List<AdminUserResponse> users = service.searchUsers(0, 13, null, null, null, "name", "asc").content();
+        List<AdminUserResponse> users = service.searchUsers(0, 13, null, null, null, null, null, "name", "asc").content();
 
         assertThat(users).hasSize(3);
 

@@ -1006,21 +1006,31 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       `page` (0-based, default 0); `size` (default 13, max 100); `q` (name or email,
       case-insensitive, or phone in any format via `PhoneNumber.searchFragment`; `%`/`_` literal
       via `LikePattern`); `role` (`DONOR`, `HOSPITAL_STAFF`, `BLOOD_BANK_STAFF`, `ADMIN`); `status`
-      (`ACTIVE`, `SUSPENDED` — "Suspended" is the console's word for a disabled account); `sort`
+      (`ACTIVE`, `SUSPENDED` — "Suspended" is the console's word for a disabled account); `bloodBankId` or
+      `hospitalId` (added December 2026: the facility an account is assigned to — a malformed id is a 400 on that
+      field, both together a 400 on `hospitalId`, since an account belongs to at most one; a well-formed id naming
+      no facility simply matches nobody; donors and administrators never match one); `sort`
       (`name`, `role`, `createdAt`, `status`) and `direction` (`asc`, `desc`).
-    - **Search, both filters and paging run as one query** (`UserRepository.searchAccounts`), and its
+    - **Search, the filters and paging run as one query** (`UserRepository.searchAccounts`), and its
       count query shares the same conditions, so `totalElements`/`totalPages` count only what
       matched. **The ORDER BY comes only from `AdminUserService.SORT_PROPERTIES`**, a whitelist of
       four entity properties, with `id` always added last as a tie-breaker so equal values never
       swap places between pages. A page past the end returns empty content, not an error.
     - **`GET /api/admin/reports/users`** returns `{ total, donors, hospitalStaff, bloodBankStaff,
       admins }`, counted by the database (zero-filled). It feeds the Dashboard's "Total Users" and
-      "Registered Donors" cards and the counts on the role buttons — these used to be counted over
+      "Registered Donors" cards and the counts in the Role filter menu — these used to be counted over
       a download of every account, and that full-list response no longer exists.
     - **Frontend:** a new page is fetched only when Previous/Next, a filter, the sort, the page size
       or the search changes — the search waits 350ms after typing stops, like the Donors page;
       nothing is prefetched. Changing any of those returns to page 0 and keeps the others;
       "Clear filters" (shown only when search or a filter is active) keeps the sort and page size.
+      **The filters are one toolbar beside the search box** (December 2026, the project owner's choice; the row of role
+      buttons is gone): **Role** (All roles, Administrator, Blood Bank Staff, Hospital Staff, Donor, each with its count),
+      **Facility** (All facilities, then every blood bank and every hospital by name under "Blood Banks" and "Hospitals"
+      headings, read from the facility lists the console already holds) and **Status** (All statuses, Active,
+      Suspended — the console's existing word, kept over "Deactivated"). A menu narrowing the list is tinted navy. After
+      Create, a filter that would hide the new account switches to show it, the facility one included
+      (`stateAfterAccountCreated`). On a phone Role and Status share a line and Facility takes the next.
       Page sizes offered are only 10 and 13, the ones that fit a 768px-tall screen without
       scrolling (checked in headless Chrome at 1366×768, 720 and 680). After Create / Edit /
       Suspend / Activate the current page is fetched again and pulled back if it is now past the

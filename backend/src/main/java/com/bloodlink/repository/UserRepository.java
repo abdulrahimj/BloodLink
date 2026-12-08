@@ -91,7 +91,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     /**
      * Search and filter conditions shared by searchAccounts and its count query, so rows and totals agree:
-     * escaped name/email and phone patterns, plus optional role and status.
+     * escaped name/email and phone patterns, plus optional role, status and facility (the blood bank or hospital an
+     * account is assigned to; at most one of the two is given, AdminUserService refuses both).
      */
     String ACCOUNT_FILTER = """
         (:q is null
@@ -100,6 +101,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
               or u.phone like :phonePattern escape '\\')
           and (:role is null or u.role = :role)
           and (:status is null or u.status = :status)
+          and (:bloodBankId is null or u.bloodBank.id = :bloodBankId)
+          and (:hospitalId is null or u.hospital.id = :hospitalId)
         """;
 
     /**
@@ -116,6 +119,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
         @Param("phonePattern") String phonePattern,
         @Param("role") Role role,
         @Param("status") AccountStatus status,
+        @Param("bloodBankId") UUID bloodBankId,
+        @Param("hospitalId") UUID hospitalId,
         Pageable pageable
     );
 

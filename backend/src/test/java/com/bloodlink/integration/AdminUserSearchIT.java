@@ -130,6 +130,45 @@ class AdminUserSearchIT {
             .containsExactly("Aminata Kamara" + mark);
     }
 
+    @Test
+    void theFacilityFilterShowsOnlyTheAccountsAssignedToThatBloodBankOrHospital() throws Exception {
+        seedTwelve();
+        var banks = bloodBankRepository.findAllByOrderByNameAsc();
+        var hospitals = hospitalRepository.findAllByOrderByNameAsc();
+
+        // The fixture puts its one bank staff member at the first bank and its one hospital staff member at the
+        // first hospital; donors and administrators belong to no facility.
+        assertThat(names("q=" + mark + "&bloodBankId=" + banks.get(0).getId()))
+            .containsExactly("Mohamed Kamara" + mark);
+        assertThat(names("q=" + mark + "&hospitalId=" + hospitals.get(0).getId()))
+            .containsExactly("Isatu Sesay" + mark);
+        assertThat(total("q=" + mark + "&bloodBankId=" + banks.get(1).getId())).isZero();
+        assertThat(total("q=" + mark + "&hospitalId=" + hospitals.get(1).getId())).isZero();
+        // Combined with the role filter: no donor works at a blood bank.
+        assertThat(total("q=" + mark + "&role=DONOR&bloodBankId=" + banks.get(0).getId())).isZero();
+        // A well-formed id that names no facility matches nobody rather than failing.
+        assertThat(total("q=" + mark + "&bloodBankId=" + UUID.randomUUID())).isZero();
+    }
+
+    @Test
+    void aMalformedFacilityIdOrBothFacilitiesAre400NamingTheField() throws Exception {
+        for (String[] bad : new String[][] {
+            {"bloodBankId", "not-a-uuid", "bloodBankId"},
+            {"hospitalId", "12345", "hospitalId"},
+        }) {
+            String body = mockMvc.perform(get("/api/admin/users").param(bad[0], bad[1]).header("Authorization", bearer(adminToken)))
+                .andExpect(status().isBadRequest())
+                .andReturn().getResponse().getContentAsString();
+            assertThat(body).as(bad[0]).contains("\"" + bad[2] + "\"");
+        }
+        String both = mockMvc.perform(get("/api/admin/users")
+                .param("bloodBankId", UUID.randomUUID().toString()).param("hospitalId", UUID.randomUUID().toString())
+                .header("Authorization", bearer(adminToken)))
+            .andExpect(status().isBadRequest())
+            .andReturn().getResponse().getContentAsString();
+        assertThat(both).contains("\"hospitalId\"");
+    }
+
     // ---------- search: name, email, phone in three forms, wildcards ----------
 
     @Test
