@@ -1074,6 +1074,13 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-lg-col-actor { width: 17%; }
         .ad-lg-col-subject { width: 20%; }
         .ad-lg-col-details { width: auto; }
+        /* The two short, fixed-shape columns — the time and the action badge — are centred, heading and contents alike,
+           as on User Accounts. Who, about whom and the details are text that wraps onto several lines, which reads
+           best from one edge, so those stay left with their headings. Tables only: on a phone each entry is a card. */
+        @media (min-width: 721px) {
+          .ad-log .ad-dt-table :is(th, td):is(.ad-lg-col-when, .ad-lg-col-action) { text-align: center; }
+          .ad-log .ad-dt-skeleton td:is(.ad-lg-col-when, .ad-lg-col-action) span { margin-left: auto; margin-right: auto; }
+        }
         .ad-log .ad-dt-table td { padding-top: clamp(7px, 1.1vh, 11px); padding-bottom: clamp(7px, 1.1vh, 11px); }
         .ad-log .ad-log-when { font-weight: 650; color: #101828; font-variant-numeric: tabular-nums; }
         .ad-log .ad-log-ago { margin-top: 2px; font-size: 12px; color: #667085; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1101,8 +1108,12 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-log td.ad-lg-col-when .ad-log-ago { display: none; }
           .ad-log td.ad-lg-col-details { order: 3; flex: 1 1 100%; }
           .ad-log td.ad-lg-col-actor { order: 4; }
-          .ad-log td.ad-lg-col-subject { order: 5; display: flex; gap: 6px; align-items: baseline; min-width: 0; }
-          .ad-log td.ad-lg-col-subject::before { content: "→"; color: #98A2B3; }
+          /* The arrow, the subject and its kind run on as one line of text, so a long subject (a stock batch names its
+             group, expiry and bank) wraps like a sentence rather than being cut short or leaving the arrow alone. */
+          .ad-log td.ad-lg-col-subject { order: 5; min-width: 0; }
+          .ad-log td.ad-lg-col-subject .ad-lg-subject { display: inline; margin-right: 6px; }
+          .ad-log td.ad-lg-col-subject .ad-log-ago { display: inline; white-space: normal; overflow: visible; }
+          .ad-log td.ad-lg-col-subject::before { content: "→"; margin-right: 6px; color: #98A2B3; }
           .ad-log td.ad-lg-col-subject .ad-log-ago { margin-top: 0; }
           .ad-log tr.ad-dt-skeleton td { flex: 1 1 100%; }
           .ad-log td.ad-empty { flex: 1 1 100%; padding: 14px 4px; }

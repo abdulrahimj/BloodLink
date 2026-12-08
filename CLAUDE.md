@@ -773,7 +773,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       shows it with no row actions. Any other method on that path is a 405 and a single entry has no
       route (404). The page shares User Accounts' table look (`ad-dt`): the action as a tinted badge with a dot,
       the actor with an initials avatar (a gear for "System"), the subject with its kind under it, loading and errors
-      (with Try again) inside the table, and "Showing 1-20 of 1,234" beside the pager; on a phone each entry is a card.
+      (with Try again) inside the table, and "Showing 1-20 of 1,234" beside the pager; on a phone each entry is a card. When and Action are centred,
+      heading and contents alike; Performed by, Subject and Details wrap onto several lines and stay left, headings too. On a
+      phone card the subject runs on after its arrow and wraps rather than being cut short.
     - **Paged, not returned whole.** The log only grows, so the original "return the whole thing" design
       was always going to need this eventually. `GET /api/admin/audit-log` takes two optional query
       parameters: `page` (0-based, default 0) and `size` (default 20, maximum 100). `page` cannot be
