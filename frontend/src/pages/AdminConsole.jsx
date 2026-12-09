@@ -16,7 +16,7 @@ import { describePage, describeShowingRange } from "../lib/pagination.js";
 import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
 import {
   OWN_ACCOUNT_NOTE, RESET_PASSWORD_HINT, TEMPORARY_PASSWORD_NOTE, manageAccountOptions,
-  resetConfirmationText, suspendConfirmationText,
+  resetConfirmationText, suspendConfirmationText, facilityMoveSummary,
 } from "../lib/manageAccount.js";
 import { getBloodBanks } from "../api/bloodBanks.js";
 import { getHospitals } from "../api/hospitals.js";
@@ -1245,6 +1245,12 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         /* A FilterMenu as a form field (Create Account's Role and facility): the full width of the field and the look of
            the inputs around it — same height, border, text size and focus ring — with the menu's own chevron and list. */
         .ad-form-menu { display: flex; width: 100%; }
+        /* The Manage box's "Moves X from A to B when you save." line: a quiet navy note with an arrow, not an alert. */
+        .ad-move {
+          display: flex; align-items: flex-start; gap: 7px; font-size: 13px; line-height: 1.4; color: var(--navy);
+          background: #EEF2F7; border-radius: 8px; padding: 7px 10px; margin-top: 2px;
+        }
+        .ad-move::before { content: "→"; font-weight: 700; flex: 0 0 auto; }
         .ad-form-menu .ad-select.fm-trigger { font-size: 16px; font-weight: 400; line-height: normal; color: var(--ink); cursor: pointer; }
         .ad-form-menu .ad-select.fm-trigger:hover { border-color: #98A2B3; }
         .ad-form-menu .ad-select.fm-trigger[aria-expanded="true"],
@@ -2120,6 +2126,30 @@ function InlineConfirmation({ text, confirmLabel, busy, cancelRef, onCancel, onC
   );
 }
 
+/**
+ * The Manage box's facility field (Business Rule 17): the same designed menu as the filters and Create Account, the
+ * account's present facility tagged "Current" in the list, and, once another is chosen, a line naming the move
+ * ("Moves X from A to B when you save.") so it is read before Save. Wording in lib/manageAccount.js.
+ */
+function FacilityField({ id, label, placeholder, icon, account, facilities, currentId, value, onChange, error }) {
+  const nameOf = (facilityId) => facilities.find((f) => f.id === facilityId)?.name ?? null;
+  const move = facilityMoveSummary(account, nameOf(currentId), nameOf(value));
+  return (
+    <div className="ad-field">
+      <label className="ad-label" htmlFor={id}>{label}</label>
+      <FilterMenu
+        id={id} className="ad-form-menu" buttonClassName="ad-select" ariaLabel={label} placeholder={placeholder}
+        groups={[{ options: facilities.map((f) => ({
+          value: f.id, label: f.name, icon, tag: f.id === currentId ? "Current" : undefined,
+        })) }]}
+        value={value} onChange={onChange} invalid={Boolean(error)}
+      />
+      {error && <span className="ad-err">{error}</span>}
+      {move && <span className="ad-move" role="status">{move}</span>}
+    </div>
+  );
+}
+
 /** The Manage box's Details section: phone and facility, pre-filled; Save enables only on a change. */
 function AccountDetailsForm({ account, banks, hospitals, onSaved }) {
   const needsHospital = account.role === "HOSPITAL_STAFF";
@@ -2189,31 +2219,19 @@ function AccountDetailsForm({ account, banks, hospitals, onSaved }) {
       </div>
 
       {needsHospital && (
-        <div className="ad-field">
-          <label className="ad-label" htmlFor="ad-edit-hospital">Hospital</label>
-          <select
-            id="ad-edit-hospital" className={inputClass("ad-select", "hospitalId")}
-            value={hospitalId} onChange={(e) => setHospitalId(e.target.value)}
-          >
-            <option value="">Select a hospital…</option>
-            {hospitals.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
-          </select>
-          {fieldErrors.hospitalId && <span className="ad-err">{fieldErrors.hospitalId}</span>}
-        </div>
+        <FacilityField
+          id="ad-edit-hospital" label="Hospital" placeholder="Select a hospital…" icon={<HospitalIcon />}
+          account={account} facilities={hospitals} currentId={account.hospitalId}
+          value={hospitalId} onChange={setHospitalId} error={fieldErrors.hospitalId}
+        />
       )}
 
       {needsBank && (
-        <div className="ad-field">
-          <label className="ad-label" htmlFor="ad-edit-bank">Blood bank</label>
-          <select
-            id="ad-edit-bank" className={inputClass("ad-select", "bloodBankId")}
-            value={bloodBankId} onChange={(e) => setBloodBankId(e.target.value)}
-          >
-            <option value="">Select a blood bank…</option>
-            {banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
-          {fieldErrors.bloodBankId && <span className="ad-err">{fieldErrors.bloodBankId}</span>}
-        </div>
+        <FacilityField
+          id="ad-edit-bank" label="Blood bank" placeholder="Select a blood bank…" icon={<BankIcon />}
+          account={account} facilities={banks} currentId={account.bloodBankId}
+          value={bloodBankId} onChange={setBloodBankId} error={fieldErrors.bloodBankId}
+        />
       )}
 
       <div>

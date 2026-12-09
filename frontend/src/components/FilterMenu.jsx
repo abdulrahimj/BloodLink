@@ -15,8 +15,9 @@ import {
  * Props:
  * - ariaLabel: what the menu filters ("Filter by role"), read before its value.
  * - allLabel: the first option, value "" ("All roles"); leave it out for a menu with no "All" (a page size).
- * - groups: [{ heading?, options: [{ value, label, tone?, icon? }] }] — a heading is shown above its group; a
- *   tone draws a coloured dot before the label (fm-dot--<tone>), an icon a small picture.
+ * - groups: [{ heading?, options: [{ value, label, tone?, icon?, tag? }] }] — a heading is shown above its group; a
+ *   tone draws a coloured dot before the label (fm-dot--<tone>), an icon a small picture, a tag a small grey label
+ *   after it ("Current", the value a form field started from).
  * - value / onChange(value): the chosen value, "" for All. onChange is called only when it changes.
  * - className: on the outer element, so the page can size it as a flex item; buttonClassName: on the button, for the
  *   page's own look. A filter menu with "All" gets is-set on its button while something else is chosen (to tint it).
@@ -148,7 +149,9 @@ export default function FilterMenu({
       event.stopPropagation();
       closeMenu(true);
     } else if (event.key === "Tab") {
-      closeMenu(false);
+      // Focus goes back to the button first, so Tab then moves on from it to the next control, as from a native
+      // drop-down — and a dialog that keeps Tab inside itself sees focus on one of its own controls, not the list.
+      closeMenu(true);
     } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
       const match = typeahead(event.key, active);
       if (match !== -1) setActive(match);
@@ -172,6 +175,7 @@ export default function FilterMenu({
           </span>
         )}
         <span className="fm-label" title={option.label}>{option.label}</span>
+        {option.tag && <span className="fm-tag">{option.tag}</span>}
         {isSelected && <CheckIcon />}
       </div>
     );
@@ -280,6 +284,10 @@ const STYLES = `
   .fm-option.is-selected.is-active { background: #E4EAF2; }
   .fm-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fm-check { flex: 0 0 auto; width: 16px; height: 16px; color: #1C3A5E; }
+  .fm-tag {
+    flex: 0 0 auto; font-size: 11px; font-weight: 700; letter-spacing: .02em; line-height: 1;
+    padding: 4px 7px; border-radius: 999px; background: #EEF0F3; color: #475467;
+  }
   .fm-lead { flex: 0 0 16px; display: inline-flex; align-items: center; justify-content: center; color: #667085; }
   .fm-lead svg { width: 15px; height: 15px; }
   .fm-option.is-selected .fm-lead { color: #1C3A5E; }

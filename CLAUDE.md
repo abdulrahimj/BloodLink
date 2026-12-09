@@ -1043,7 +1043,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       "Rows per page" here and on the Audit Log is the same menu, small and with no "All" option (`PageSizeMenu`); being at
       the bottom of the window, it opens upwards. The Create Account form's Role and Blood bank / Hospital fields are the same menu as form fields
       (`id` for the label, a grey "Select a hospital…" placeholder until one is chosen, a red border when the server refuses
-      it; Escape closes only the menu, not the form). The blood bank Donors page still uses the browser's own drop-downs. After
+      it; Escape closes only the menu, not the form). So is the Manage box's facility field (Business Rule 17): the
+      account's present facility is tagged "Current" in the list and, once another is chosen, "Moves X from A to B when you
+      save." shows under it (`lib/manageAccount.js` `facilityMoveSummary`). Tab in an open menu moves on to the next control.
+      No plain `<select>` is left in the Admin Console. The blood bank Donors page still uses the browser's own drop-downs. After
       Create, a filter that would hide the new account switches to show it, the facility one included
       (`stateAfterAccountCreated`). On a phone Role and Status share a line and Facility takes the next.
       Page sizes offered are only 10 and 13, the ones that fit a 768px-tall screen without
