@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  flattenMenuOptions, selectedMenuIndex, menuTriggerLabel, nextMenuIndex, typeaheadIndex, menuPlacement,
+  flattenMenuOptions, selectedMenuIndex, chosenMenuIndex, menuTriggerLabel, nextMenuIndex, typeaheadIndex, menuPlacement,
   MENU_MAX_HEIGHT, MENU_MIN_HEIGHT, MENU_GAP, MENU_EDGE_MARGIN,
 } from "./filterMenu.js";
 
@@ -31,6 +31,15 @@ test("a menu with no All option is just its options, and its chosen value is mat
   assert.equal(selectedMenuIndex(sizes, "13"), 0);
   assert.equal(menuTriggerLabel(sizes, 99), "10");
   assert.equal(menuTriggerLabel([], ""), "");
+});
+
+test("a form field with a placeholder shows it until an option is chosen, and nothing counts as chosen", () => {
+  const hospitals = flattenMenuOptions(null, [{ options: [{ value: "h1", label: "Holy Spirit Hospital" }] }]);
+  assert.equal(menuTriggerLabel(hospitals, "", "Select a hospital…"), "Select a hospital…");
+  assert.equal(chosenMenuIndex(hospitals, ""), -1);
+  assert.equal(menuTriggerLabel(hospitals, "h1", "Select a hospital…"), "Holy Spirit Hospital");
+  assert.equal(chosenMenuIndex(hospitals, "h1"), 0);
+  assert.equal(menuTriggerLabel([], "", "Select a hospital…"), "Select a hospital…");
 });
 
 test("the closed menu shows the chosen option, or All when nothing or an unknown value is chosen", () => {

@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  flattenMenuOptions, selectedMenuIndex, menuTriggerLabel, nextMenuIndex, typeaheadIndex, menuPlacement,
+  flattenMenuOptions, chosenMenuIndex, menuTriggerLabel, nextMenuIndex, typeaheadIndex, menuPlacement,
 } from "../lib/filterMenu.js";
 
 /**
@@ -21,16 +21,23 @@ import {
  * - className: on the outer element, so the page can size it as a flex item; buttonClassName: on the button, for the
  *   page's own look. A filter menu with "All" gets is-set on its button while something else is chosen (to tint it).
  * - compact: a narrow list, for short values such as page sizes.
+ * - As a form field: id (on the button, so the field's <label htmlFor> opens it and a dialog can focus it),
+ *   placeholder (shown, greyed, until an option is chosen; it is not itself an option), invalid (red border and
+ *   aria-invalid, for a field the server refused).
  * Logic (placement, keys, typing) is in lib/filterMenu.js, tested.
  */
 export default function FilterMenu({
   ariaLabel, allLabel = null, groups, value, onChange, className = "", buttonClassName = "", compact = false,
+  id, placeholder = null, invalid = false,
 }) {
   const baseId = useId();
   const options = flattenMenuOptions(allLabel, groups);
-  const selected = selectedMenuIndex(options, value);
+  // The chosen option (-1 when a form field is not filled in yet); the list opens on it, or on the first option.
+  const chosen = chosenMenuIndex(options, value);
+  const selected = chosen === -1 ? 0 : chosen;
   const hasMarkers = options.some((option) => option.tone || option.icon);
   const isSet = allLabel != null && value !== "";
+  const showsPlaceholder = chosen === -1 && placeholder != null;
 
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(selected);
@@ -114,7 +121,9 @@ export default function FilterMenu({
   /** Keys on the button: the arrows open the list (as on a native menu); a letter opens it at its match; Escape closes. */
   function onButtonKeyDown(event) {
     if (event.key === "Escape" && open) {
+      // Closes only the menu, not a dialog it sits in (which also listens for Escape).
       event.preventDefault();
+      event.stopPropagation();
       closeMenu(true);
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -148,7 +157,7 @@ export default function FilterMenu({
 
   /** One option row: a marker (dot or icon) when the menu has any, the name, and a tick on the chosen one. */
   function renderOption(option, index) {
-    const isSelected = index === selected;
+    const isSelected = index === chosen;
     return (
       <div
         key={option.value === "" ? "all" : option.value} id={optionId(index)} role="option" aria-selected={isSelected}
@@ -168,7 +177,7 @@ export default function FilterMenu({
     );
   }
 
-  const label = menuTriggerLabel(options, value);
+  const label = menuTriggerLabel(options, value, placeholder);
   const hasAll = allLabel != null;
   let index = hasAll ? 1 : 0;
 
@@ -176,8 +185,8 @@ export default function FilterMenu({
     <div className={`fm ${className}`} ref={rootRef}>
       <style>{STYLES}</style>
       <button
-        type="button" ref={buttonRef}
-        className={`${buttonClassName} fm-trigger${isSet ? " is-set" : ""}`}
+        type="button" ref={buttonRef} id={id} aria-invalid={invalid || undefined}
+        className={`${buttonClassName} fm-trigger${isSet ? " is-set" : ""}${showsPlaceholder ? " is-placeholder" : ""}`}
         aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
         aria-label={`${ariaLabel}: ${label}`}
         onClick={() => (open ? closeMenu(true) : openMenu())}
@@ -243,6 +252,7 @@ const STYLES = `
     font: inherit; font-weight: 600; text-align: left; cursor: pointer;
   }
   .fm-trigger-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fm-trigger.is-placeholder .fm-trigger-text { color: #98A2B3; font-weight: 400; }
   .fm-chevron { flex: 0 0 auto; width: 15px; height: 15px; color: #667085; transition: transform .15s ease; }
   .fm-trigger[aria-expanded="true"] .fm-chevron { transform: rotate(180deg); }
 

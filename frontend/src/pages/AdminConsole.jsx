@@ -1242,6 +1242,14 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-input::placeholder { color: #98A2B3; }
         .ad-input:focus, .ad-select:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
         .ad-input--bad, .ad-select--bad { border-color: var(--red); }
+        /* A FilterMenu as a form field (Create Account's Role and facility): the full width of the field and the look of
+           the inputs around it — same height, border, text size and focus ring — with the menu's own chevron and list. */
+        .ad-form-menu { display: flex; width: 100%; }
+        .ad-form-menu .ad-select.fm-trigger { font-size: 16px; font-weight: 400; line-height: normal; color: var(--ink); cursor: pointer; }
+        .ad-form-menu .ad-select.fm-trigger:hover { border-color: #98A2B3; }
+        .ad-form-menu .ad-select.fm-trigger[aria-expanded="true"],
+        .ad-form-menu .ad-select.fm-trigger:focus-visible { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
+        .ad-form-menu .ad-select.fm-trigger[aria-invalid="true"] { border-color: var(--red); }
         .ad-hint { font-size: 12px; color: var(--ink-muted); }
         .ad-err { font-size: 12px; color: var(--red); font-weight: 600; }
         .ad-form-alert {
@@ -2945,11 +2953,11 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const cancelRef = useRef(null);
-  const roleRef = useRef(null);
 
-  /** Escape closes the form and focus starts on the role selector, as in the suspend confirmation. */
+  /** Escape closes the form and focus starts on the role selector, as in the suspend confirmation. An open menu
+   *  inside the form takes Escape for itself first, so Escape there closes only the menu. */
   useEffect(() => {
-    roleRef.current?.focus();
+    document.getElementById("ad-role")?.focus();
     const onKeyDown = (event) => { if (event.key === "Escape") onCancel(); };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -3025,14 +3033,12 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
         <div className="ad-form">
           <div className="ad-field">
             <label className="ad-label" htmlFor="ad-role">Role</label>
-            <select
-              id="ad-role" ref={roleRef} className={inputClass("ad-select", "role")}
-              value={form.role} onChange={(e) => changeRole(e.target.value)}
-            >
-              {CREATABLE_ROLES.map((role) => (
-                <option key={role} value={role}>{ROLE_LABEL[role]}</option>
-              ))}
-            </select>
+            {/* The same designed menu as the User Accounts filters (components/FilterMenu.jsx), role dots included. */}
+            <FilterMenu
+              id="ad-role" className="ad-form-menu" buttonClassName="ad-select" ariaLabel="Role"
+              groups={[{ options: CREATABLE_ROLES.map((role) => ({ value: role, label: ROLE_LABEL[role], tone: ROLE_TONE[role] })) }]}
+              value={form.role} onChange={changeRole} invalid={Boolean(fieldErrors.role)}
+            />
             {fieldErrors.role && <span className="ad-err">{fieldErrors.role}</span>}
             <span className="ad-hint">Donors sign themselves up and are not created here.</span>
           </div>
@@ -3040,13 +3046,12 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
           {needsHospital && (
             <div className="ad-field">
               <label className="ad-label" htmlFor="ad-hospital">Hospital</label>
-              <select
-                id="ad-hospital" className={inputClass("ad-select", "hospitalId")}
-                value={form.hospitalId} onChange={(e) => update("hospitalId", e.target.value)}
-              >
-                <option value="">Select a hospital…</option>
-                {hospitals.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
-              </select>
+              <FilterMenu
+                id="ad-hospital" className="ad-form-menu" buttonClassName="ad-select" ariaLabel="Hospital"
+                placeholder="Select a hospital…"
+                groups={[{ options: hospitals.map((h) => ({ value: h.id, label: h.name, icon: <HospitalIcon /> })) }]}
+                value={form.hospitalId} onChange={(id) => update("hospitalId", id)} invalid={Boolean(fieldErrors.hospitalId)}
+              />
               {fieldErrors.hospitalId && <span className="ad-err">{fieldErrors.hospitalId}</span>}
             </div>
           )}
@@ -3054,13 +3059,12 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
           {needsBank && (
             <div className="ad-field">
               <label className="ad-label" htmlFor="ad-bank">Blood bank</label>
-              <select
-                id="ad-bank" className={inputClass("ad-select", "bloodBankId")}
-                value={form.bloodBankId} onChange={(e) => update("bloodBankId", e.target.value)}
-              >
-                <option value="">Select a blood bank…</option>
-                {banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
+              <FilterMenu
+                id="ad-bank" className="ad-form-menu" buttonClassName="ad-select" ariaLabel="Blood bank"
+                placeholder="Select a blood bank…"
+                groups={[{ options: banks.map((b) => ({ value: b.id, label: b.name, icon: <BankIcon /> })) }]}
+                value={form.bloodBankId} onChange={(id) => update("bloodBankId", id)} invalid={Boolean(fieldErrors.bloodBankId)}
+              />
               {fieldErrors.bloodBankId && <span className="ad-err">{fieldErrors.bloodBankId}</span>}
             </div>
           )}

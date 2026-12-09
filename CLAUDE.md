@@ -1041,7 +1041,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       like a native menu (Up/Down, Home/End, typed letters, Enter or Space to choose, Escape to close; screen readers hear
       a listbox), opens upwards when there is no room below, and is never cut off by a panel. Logic in `lib/filterMenu.js` (tested).
       "Rows per page" here and on the Audit Log is the same menu, small and with no "All" option (`PageSizeMenu`); being at
-      the bottom of the window, it opens upwards. The blood bank Donors page still uses the browser's own drop-downs. After
+      the bottom of the window, it opens upwards. The Create Account form's Role and Blood bank / Hospital fields are the same menu as form fields
+      (`id` for the label, a grey "Select a hospital…" placeholder until one is chosen, a red border when the server refuses
+      it; Escape closes only the menu, not the form). The blood bank Donors page still uses the browser's own drop-downs. After
       Create, a filter that would hide the new account switches to show it, the facility one included
       (`stateAfterAccountCreated`). On a phone Role and Status share a line and Facility takes the next.
       Page sizes offered are only 10 and 13, the ones that fit a 768px-tall screen without

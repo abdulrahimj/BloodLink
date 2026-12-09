@@ -25,9 +25,20 @@ export function selectedMenuIndex(options, value) {
   return index === -1 ? 0 : index;
 }
 
-/** The text on the closed menu: the chosen option's name, or the first option's ("All …") when nothing is chosen. */
-export function menuTriggerLabel(options, value) {
-  return options.length ? options[selectedMenuIndex(options, value)].label : "";
+/** Where the chosen value sits in the list, or -1 when no option holds it (a form field nobody has filled in yet). */
+export function chosenMenuIndex(options, value) {
+  return options.findIndex((option) => option.value === value);
+}
+
+/**
+ * The text on the closed menu: the chosen option's name. When none is chosen, the placeholder if the menu has one
+ * ("Select a hospital…", a form field still to fill in), otherwise the first option's ("All …").
+ */
+export function menuTriggerLabel(options, value, placeholder = null) {
+  const chosen = chosenMenuIndex(options, value);
+  if (chosen !== -1) return options[chosen].label;
+  if (placeholder != null) return placeholder;
+  return options.length ? options[0].label : "";
 }
 
 /**
