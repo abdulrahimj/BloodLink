@@ -1,7 +1,7 @@
 package com.bloodlink.domain.enums;
 
 /**
- * The audit log's actions (Business Rules 17, 19, 24, 28, 31, 33, 34, 35): only changes, never reads. Each has one kind of subject
+ * The audit log's actions (Business Rules 17, 19, 24, 28, 31, 33, 34, 35, 41): only changes, never reads. Each has one kind of subject
  * (V32's CHECK); all are an administrator's except STOCK_WRITTEN_OFF, DONOR_BLOOD_GROUP_UPDATED, SIGN_IN_LOCKED and REQUEST_CANCELLED.
  */
 public enum AuditAction {
@@ -45,15 +45,19 @@ public enum AuditAction {
     SIGN_IN_LOCKED,
 
     /** Hospital staff cancelled their hospital's blood request (Business Rule 35, V32). Its subject is the request. */
-    REQUEST_CANCELLED;
+    REQUEST_CANCELLED,
+
+    /** An administrator removed another account's profile photo (Business Rule 41, V37). Its subject is that account. */
+    AVATAR_REMOVED_BY_ADMIN;
 
     /**
      * True for the actions whose subject is a user account (the four ACCOUNT_ actions, DONOR_BLOOD_GROUP_UPDATED,
-     * ADMIN_PASSWORD_RESET and PASSWORD_REQUEST_CLOSED); named positively so a new action is never one by default.
+     * ADMIN_PASSWORD_RESET, PASSWORD_REQUEST_CLOSED and AVATAR_REMOVED_BY_ADMIN); named positively so a new action is never one by default.
      */
     public boolean isAccountAction() {
         return this == ACCOUNT_CREATED || this == ACCOUNT_EDITED
             || this == ACCOUNT_SUSPENDED || this == ACCOUNT_REACTIVATED
-            || this == DONOR_BLOOD_GROUP_UPDATED || this == ADMIN_PASSWORD_RESET || this == PASSWORD_REQUEST_CLOSED;
+            || this == DONOR_BLOOD_GROUP_UPDATED || this == ADMIN_PASSWORD_RESET || this == PASSWORD_REQUEST_CLOSED
+            || this == AVATAR_REMOVED_BY_ADMIN;
     }
 }

@@ -80,6 +80,13 @@ public class User {
     private Instant passwordChangedAt;
 
     /**
+     * When the profile photo was last set (Business Rule 41, V37); null exactly when there is none. It is also the
+     * photo's version, so a browser fetches a changed photo again and keeps an unchanged one cached.
+     */
+    @Column(name = "avatar_updated_at")
+    private Instant avatarUpdatedAt;
+
+    /**
      * The blood bank this account works at, set only for BLOOD_BANK_STAFF (V5); null for every other role.
      * Staff with no bank have access to nothing.
      */
@@ -99,6 +106,11 @@ public class User {
     public void replacePassword(String newPasswordHash, Instant changedAt) {
         this.passwordHash = newPasswordHash;
         this.passwordChangedAt = changedAt;
+    }
+
+    /** The photo's version for the browser (milliseconds since 1970), or null when the account has no photo. */
+    public Long avatarVersion() {
+        return avatarUpdatedAt == null ? null : avatarUpdatedAt.toEpochMilli();
     }
 
     @PrePersist

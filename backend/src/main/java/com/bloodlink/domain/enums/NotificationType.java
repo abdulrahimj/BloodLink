@@ -26,5 +26,6 @@ public enum NotificationType {
     /** Tells every active administrator someone asked for a password reset from Sign in (Business Rule 33, V30). */
     PASSWORD_RESET_REQUESTED,
     /** A hospital cancelled a request, sent to the active staff of every bank still watching it (Business Rule 35, V32). */
-    REQUEST_CANCELLED
+    REQUEST_CANCELLED,
+    AVATAR_REMOVED_BY_ADMIN
 }

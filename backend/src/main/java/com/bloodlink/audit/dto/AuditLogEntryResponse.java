@@ -23,7 +23,9 @@ public record AuditLogEntryResponse(
     String targetName,
     Role targetRole,
     String details,
-    Instant createdAt
+    Instant createdAt,
+    /** The actor's profile photo version (Business Rule 41), null with no photo or no actor. */
+    Long actorAvatarVersion
 ) {
 
     /** What kind of thing an entry's subject is. */
@@ -77,7 +79,8 @@ public record AuditLogEntryResponse(
             targetName,
             targetRole,
             entry.getDetails(),
-            entry.getCreatedAt()
+            entry.getCreatedAt(),
+            entry.getActor() == null ? null : entry.getActor().avatarVersion()
         );
     }
 

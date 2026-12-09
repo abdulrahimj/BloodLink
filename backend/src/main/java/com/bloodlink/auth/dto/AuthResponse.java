@@ -30,14 +30,17 @@ public record AuthResponse(
         UUID hospitalId,
         /** True while the account must replace a password someone else set (Business Rule 27): the frontend then
          * shows only the "Set your own password" screen, and the server refuses everything else. */
-        boolean mustChangePassword
+        boolean mustChangePassword,
+        /** The profile photo's version (Business Rule 41), null when there is none: the header shows it at once. */
+        Long avatarVersion
     ) {
         static UserSummary from(User user) {
             return new UserSummary(
                 user.getId(), user.getFullName(), user.getEmail(), user.getPhone(), user.getRole(),
                 user.getBloodBank() == null ? null : user.getBloodBank().getId(),
                 user.getHospital() == null ? null : user.getHospital().getId(),
-                user.isMustChangePassword()
+                user.isMustChangePassword(),
+                user.avatarVersion()
             );
         }
     }

@@ -122,6 +122,7 @@ under a second, so you will barely notice it.
    | `BLOODLINK_ALLOWED_ORIGINS` | `https://<pages-project>.pages.dev` (no slash at the end) |
    | `BLOODLINK_DEMO_PASSWORD` | `<demo password 1>`: every demo account except the administrator **(real site: leave out)** |
    | `BLOODLINK_DEMO_ADMIN_PASSWORD` | `<demo password 2>`: the demo administrator **(real site: leave out)** |
+   | `BLOODLINK_AVATAR_UPLOADS_ENABLED` | `false` on the public demo, so visitors cannot upload pictures that every demo administrator would see (removing a photo still works) **(real site: leave out, uploads stay on)** |
    | `BLOODLINK_SUPPORT_PHONE` | optional: a phone number people can call, shown on Sign in after "Forgot password?" ("Or call BloodLink on …"), exactly as typed; leave out to show nothing |
    | `BLOODLINK_TRUST_PROXY_HEADERS` | `true`: Render's proxy stands between every visitor and the backend. Then do the check under [Rate limits](#rate-limits) |
 

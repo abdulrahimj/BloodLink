@@ -27,7 +27,9 @@ public record AdminUserResponse(
     /** Null for every role except HOSPITAL_STAFF, the same way. */
     UUID hospitalId,
     String hospitalName,
-    Instant createdAt
+    Instant createdAt,
+    /** The profile photo's version (Business Rule 41), null when there is none. */
+    Long avatarVersion
 ) {
 
     /**
@@ -49,7 +51,8 @@ public record AdminUserResponse(
             bank == null ? null : bank.getName(),
             hospital == null ? null : hospital.getId(),
             hospital == null ? null : hospital.getName(),
-            user.getCreatedAt()
+            user.getCreatedAt(),
+            user.avatarVersion()
         );
     }
 }

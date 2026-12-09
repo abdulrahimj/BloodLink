@@ -70,7 +70,7 @@ class AccountServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AccountService(userRepository, passwordEncoder, jwtService, eventPublisher, auditLogService);
+        service = new AccountService(userRepository, passwordEncoder, jwtService, eventPublisher, auditLogService, true);
 
         account = new User();
         account.setId(UUID.randomUUID());

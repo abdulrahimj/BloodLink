@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.TreeSet;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -58,25 +59,34 @@ public class AccountService {
     private final JwtService jwtService;
     private final ApplicationEventPublisher eventPublisher;
     private final AuditLogService auditLogService;
+    /** Whether new profile photos are accepted (Business Rule 41), reported to Profile Settings with the account. */
+    private final boolean photoUploadsEnabled;
 
     AccountService(
         UserRepository userRepository,
         PasswordEncoder passwordEncoder,
         JwtService jwtService,
         ApplicationEventPublisher eventPublisher,
-        AuditLogService auditLogService
+        AuditLogService auditLogService,
+        @Value("${bloodlink.avatars.uploads-enabled:true}") boolean photoUploadsEnabled
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.eventPublisher = eventPublisher;
         this.auditLogService = auditLogService;
+        this.photoUploadsEnabled = photoUploadsEnabled;
+    }
+
+    /** The account as Profile Settings shows it, with this server's photo-upload setting. */
+    public AccountResponse response(User user) {
+        return AccountResponse.from(user, photoUploadsEnabled);
     }
 
     /** The caller's own account, for the Profile Settings screen. */
     @Transactional(readOnly = true)
     public AccountResponse getMyAccount(UUID userId) {
-        return AccountResponse.from(load(userId));
+        return response(load(userId));
     }
 
     /**
@@ -97,7 +107,7 @@ public class AccountService {
 
         user.setFullName(payload.fullName().trim());
         user.setEmail(email);
-        return AccountResponse.from(userRepository.save(user));
+        return response(userRepository.save(user));
     }
 
     /**
@@ -136,7 +146,7 @@ public class AccountService {
         User saved = userRepository.save(user);
         auditLogService.record(saved.getId(), AuditAction.ACCOUNT_EDITED, saved,
             "Phone changed from " + oldPhone + " to " + phone + " by the account holder in Profile Settings.");
-        return AccountResponse.from(saved);
+        return response(saved);
     }
 
     /**

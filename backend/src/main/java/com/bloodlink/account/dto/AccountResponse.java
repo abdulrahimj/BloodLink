@@ -24,14 +24,18 @@ public record AccountResponse(
     UUID hospitalId,
     String hospitalName,
     /** True until the account holder replaces a password someone else set (Business Rule 27). */
-    boolean mustChangePassword
+    boolean mustChangePassword,
+    /** The profile photo's version (Business Rule 41), null when there is none. */
+    Long avatarVersion,
+    /** Whether this server accepts new photos: false on the public demo, where Profile Settings says so. */
+    boolean photoUploadsEnabled
 ) {
 
     /**
      * Flattens the entity for the wire; touches lazy bank and hospital associations, so call it
      * inside the transaction that loaded the User (open-in-view is off).
      */
-    public static AccountResponse from(User user) {
+    public static AccountResponse from(User user, boolean photoUploadsEnabled) {
         BloodBank bank = user.getBloodBank();
         Hospital hospital = user.getHospital();
 
@@ -45,7 +49,9 @@ public record AccountResponse(
             bank == null ? null : bank.getName(),
             hospital == null ? null : hospital.getId(),
             hospital == null ? null : hospital.getName(),
-            user.isMustChangePassword()
+            user.isMustChangePassword(),
+            user.avatarVersion(),
+            photoUploadsEnabled
         );
     }
 }

@@ -577,6 +577,17 @@ public class NotificationService {
         }
     }
 
+    /** What an account holder is told when an administrator removes their profile photo (Business Rule 41). */
+    static final String AVATAR_REMOVED_MESSAGE =
+        "An administrator removed your profile photo. You can choose a new one in Profile Settings.";
+
+    /** AVATAR_REMOVED_BY_ADMIN to the account holder, in the removal's transaction; nothing for a suspended account. */
+    public void notifyAvatarRemovedByAdmin(User account) {
+        if (account.getStatus() == AccountStatus.ACTIVE) {
+            dispatch(List.of(account), AVATAR_REMOVED_MESSAGE, NotificationType.AVATAR_REMOVED_BY_ADMIN);
+        }
+    }
+
     /** "Password reset requested for +23276900005 (Aminata Kamara). Call back the registered number." */
     static String passwordResetRequestedMessage(User requester) {
         return "Password reset requested for %s (%s). Call back the registered number."

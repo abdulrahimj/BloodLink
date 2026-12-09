@@ -72,6 +72,11 @@ bloodlink.bootstrap-admin.name=${BLOODLINK_BOOTSTRAP_ADMIN_NAME:}
 bloodlink.bootstrap-admin.email=${BLOODLINK_BOOTSTRAP_ADMIN_EMAIL:}
 bloodlink.bootstrap-admin.password=${BLOODLINK_BOOTSTRAP_ADMIN_PASSWORD:}
 
+# --- Profile photos (Business Rule 41) ---
+# Optional. false stops new photos being uploaded (removing one still works); Profile Settings then
+# says uploads are turned off. Set false on the public demo, where anyone can sign in. Default true.
+bloodlink.avatars.uploads-enabled=${BLOODLINK_AVATAR_UPLOADS_ENABLED:true}
+
 # --- "Forgot password?" (Business Rule 33) ---
 # Optional. A phone number the Sign in page shows under the "Forgot password?" answer
 # ("Or call BloodLink on ..."), shown as entered. Empty (the default) shows nothing.
