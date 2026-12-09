@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  getAdminUsers, getUserCounts, createStaffAccount, updateUserStatus, editAccountDetails, resetUserPassword, getAuditLog,
+  getAdminUsers, getUserCounts, createStaffAccount, updateUserStatus, editAccountDetails, resetUserPassword, removeUserPhoto, getAuditLog,
   getDonationTrends, getTotalDonationCount, getDonorRegistrationTrends, getRequestOutcomes, getDonorReport, createBloodBank, createHospital,
   getPasswordResetRequests, getWaitingPasswordResetCount, closePasswordResetRequest,
 } from "../api/admin.js";
@@ -16,7 +16,7 @@ import { describePage, describeShowingRange } from "../lib/pagination.js";
 import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
 import {
   OWN_ACCOUNT_NOTE, RESET_PASSWORD_HINT, TEMPORARY_PASSWORD_NOTE, manageAccountOptions,
-  resetConfirmationText, suspendConfirmationText, facilityMoveSummary,
+  resetConfirmationText, suspendConfirmationText, facilityMoveSummary, REMOVE_PHOTO_HINT, removePhotoConfirmationText,
 } from "../lib/manageAccount.js";
 import { getBloodBanks } from "../api/bloodBanks.js";
 import { getHospitals } from "../api/hospitals.js";
@@ -24,6 +24,8 @@ import ProfileSettings from "../components/ProfileSettings.jsx";
 import AdminStockPanel from "../components/AdminStockPanel.jsx";
 import AdminStockAlerts from "../components/AdminStockAlerts.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
+import AccountMenu from "../components/AccountMenu.jsx";
+import Avatar from "../components/Avatar.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
 import {
   MAX_NOTE_LENGTH, OWN_REQUEST_NOTE, PASSWORD_REQUEST_NOTIFICATION, badgeLabel, noteProblem, requestActions,
@@ -31,7 +33,7 @@ import {
 } from "../lib/passwordRequests.js";
 import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
 import AdminReports from "./AdminReports.jsx";
-import { formatDateTime, formatHeaderDate, formatRelativeTime, initials } from "../lib/dates.js";
+import { formatDateTime, formatHeaderDate, formatRelativeTime } from "../lib/dates.js";
 import {
   AUDIT_LOG_PAGE_SIZES, canGoToPreviousPage, canGoToNextPage,
   clampPageToAvailable, isAuditLogEmpty, describeAuditLogPage,
@@ -108,6 +110,7 @@ const AUDIT_ACTION = {
   PASSWORD_REQUEST_CLOSED: { label: "Request closed", tone: "ad-au-edited" },
   SIGN_IN_LOCKED: { label: "Sign-in locked", tone: "ad-au-suspended" },
   REQUEST_CANCELLED: { label: "Request cancelled", tone: "ad-au-cancelled" },
+  AVATAR_REMOVED_BY_ADMIN: { label: "Photo removed", tone: "ad-au-edited" },
 };
 
 /** The line under an audit entry's subject: the account's role, the kind of facility, a stock batch or a phone number. */
@@ -393,14 +396,6 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-req-table tr { border-bottom: 1px solid var(--line); padding: 8px 0; }
           .ad-req-table td { border: none; padding: 3px 4px; }
         }
-        .ad-avatar {
-          width: clamp(28px, 4.2vh, 38px); height: clamp(28px, 4.2vh, 38px);
-          border-radius: 50%; background: var(--navy);
-          display: grid; place-items: center; color: #FFF;
-          font-weight: 700; font-size: 14px;
-          border: 2px solid #FFF; box-shadow: var(--shadow);
-        }
-
         /* ===== STAT CARDS ===== */
         .ad-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--ad-stats-gap); }
         .ad-stat {
@@ -961,6 +956,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         /* A suspended account reads as switched off: its name greyed, its avatar without colour. */
         .ad-dt-row.is-suspended .ad-user-link { color: #667085; }
         .ad-dt-row.is-suspended .ad-user-av { background: #F2F4F7; color: #667085; }
+        .ad-dt-row.is-suspended .ad-user-av .bl-avatar-img { filter: grayscale(1); opacity: .6; }
 
         .ad-dt-btn {
           display: inline-flex; align-items: center; padding: clamp(3px, .5vh, 5px) 11px;
@@ -1298,7 +1294,18 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         }
         /* ===== MANAGE BOX — Business Rules 17, 31 ===== */
         .ad-manage { width: min(540px, 100%); max-height: min(92vh, 860px); }
-        .ad-manage-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+        .ad-manage-head { display: flex; align-items: center; gap: 12px; }
+        .ad-manage-who { flex: 1 1 auto; min-width: 0; }
+        .ad-manage-head .ad-manage-x { align-self: flex-start; }
+        /* The account's photo or initials beside its name (Business Rule 41). */
+        .ad-manage-av {
+          width: 48px; height: 48px; font-size: 17px; font-weight: 750; letter-spacing: .02em;
+          box-shadow: 0 0 0 2px #FFF, 0 0 0 3px var(--line);
+        }
+        .ad-manage-photo { display: flex; align-items: center; gap: 12px; }
+        .ad-manage-photo .ad-manage-hint { flex: 1 1 auto; min-width: 0; }
+        .ad-manage-photo .ad-act { flex: 0 0 auto; }
+        .ad-manage-photo-av { width: 64px; height: 64px; font-size: 22px; font-weight: 750; box-shadow: 0 0 0 1px var(--line); }
         .ad-manage-sub { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 5px; }
         .ad-manage-x {
           flex: 0 0 auto; width: 32px; height: 32px; border-radius: 7px; cursor: pointer;
@@ -1331,6 +1338,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         @media (max-width: 520px) {
           .ad-scrim { padding: 8px; }
           .ad-manage { max-height: 96vh; }
+          .ad-manage-photo { flex-wrap: wrap; }
           .ad-manage .ad-dialog-actions button { flex: 1 1 auto; }
         }
         .ad-summary { font-size: 14px; line-height: 1.6; color: #3A3A3A; }
@@ -1411,7 +1419,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
                 open: () => navigateToView(VIEW.REQUESTS),
               }}
             />
-            <div className="ad-avatar">{initials(user.fullName)}</div>
+            <AccountMenu user={user} onOpenSettings={() => navigateToView(VIEW.SETTINGS)} onSignOut={onSignOut} onUserUpdated={onUserUpdated} />
           </div>
         </div>
 
@@ -1771,9 +1779,10 @@ function UserAccountsView({ user, initialQuery = null, onAccountsChanged, banks,
                   <tr key={u.id} className={`ad-dt-row${u.status === "SUSPENDED" ? " is-suspended" : ""}`}>
                     <td className="ad-col-user">
                       <div className="ad-user">
-                        <span className={`ad-user-av ad-av-${roleTone(u.role)}`} aria-hidden="true">
-                          {initials(u.fullName)}
-                        </span>
+                        <Avatar
+                          userId={u.id} version={u.avatarVersion} name={u.fullName}
+                          className={`ad-user-av ad-av-${roleTone(u.role)}`}
+                        />
                         <button
                           type="button" className="ad-user-name ad-user-link" title={u.email ?? undefined}
                           aria-label={`Manage ${u.fullName}`} onClick={(event) => openManage(u, event)}
@@ -1950,6 +1959,21 @@ function ManageAccountDialog({
     }
   }
 
+  /** Removes the account's photo (Business Rule 41): audited on the server and the holder told. */
+  async function handleRemovePhoto() {
+    setBusy("photo");
+    setActionError(null);
+    try {
+      applied(await removeUserPhoto(account.id));
+      setConfirming(null);
+    } catch (err) {
+      setConfirming(null);
+      setActionError({ section: "photo", message: err.message });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function handleStatus(status) {
     setBusy("status");
     setActionError(null);
@@ -1991,7 +2015,11 @@ function ManageAccountDialog({
         aria-labelledby="ad-manage-title"
       >
         <div className="ad-manage-head">
-          <div>
+          <Avatar
+            userId={account.id} version={account.avatarVersion} name={account.fullName}
+            className={`ad-manage-av ad-av-${roleTone(account.role)}`}
+          />
+          <div className="ad-manage-who">
             <div className="ad-dialog-title" id="ad-manage-title">Manage {account.fullName}</div>
             <div className="ad-manage-sub">
               <span className={`ad-pill ${rolePill(account.role)}`}>{ROLE_LABEL[account.role] ?? account.role}</span>
@@ -2016,6 +2044,33 @@ function ManageAccountDialog({
         </section>
 
         {options.isSelf && <div className="ad-manage-note">{OWN_ACCOUNT_NOTE}</div>}
+
+        {options.canRemovePhoto && (
+          <section className="ad-manage-section" aria-labelledby="ad-manage-photo">
+            <h3 className="ad-manage-h" id="ad-manage-photo">Profile photo</h3>
+            {confirming === "photo" ? (
+              <InlineConfirmation
+                text={removePhotoConfirmationText(account)} confirmLabel="Remove photo" busy={busy === "photo"}
+                cancelRef={confirmCancelRef} onCancel={() => setConfirming(null)} onConfirm={handleRemovePhoto}
+              />
+            ) : (
+              <div className="ad-manage-photo">
+                <Avatar
+                  userId={account.id} version={account.avatarVersion} name={account.fullName}
+                  className={`ad-manage-photo-av ad-av-${roleTone(account.role)}`} label={`Profile photo of ${account.fullName}`}
+                />
+                <div className="ad-hint ad-manage-hint">{REMOVE_PHOTO_HINT}</div>
+                <button
+                  type="button" className="ad-act" disabled={Boolean(busy)}
+                  onClick={() => { setActionError(null); setConfirming("photo"); }}
+                >
+                  Remove photo
+                </button>
+              </div>
+            )}
+            {actionError?.section === "photo" && <div className="ad-form-alert" role="alert">{actionError.message}</div>}
+          </section>
+        )}
 
         {options.canResetPassword && (
           <section className="ad-manage-section" aria-labelledby="ad-manage-password">
@@ -2494,7 +2549,10 @@ function PasswordRequestRow({ request, currentUserId, onReset, onClosed }) {
     <tr className="ad-dt-row">
       <td className="ad-rq-col-user">
         <div className="ad-user">
-          <span className={`ad-user-av ad-av-${roleTone(account.role)}`} aria-hidden="true">{initials(account.fullName)}</span>
+          <Avatar
+            userId={account.id} version={account.avatarVersion} name={account.fullName}
+            className={`ad-user-av ad-av-${roleTone(account.role)}`}
+          />
           <span className="ad-user-name ad-dt-name" title={account.email ?? undefined}>{account.fullName}</span>
           {account.id === currentUserId && <span className="ad-you">You</span>}
         </div>
@@ -2911,9 +2969,14 @@ function AuditLogView() {
                   <td className="ad-lg-col-action"><span className={`ad-status ${action.tone}`}>{action.label}</span></td>
                   <td className="ad-lg-col-actor">
                     <div className="ad-user">
-                      <span className={`ad-user-av ad-av-actor${bySystem ? " is-system" : ""}`} aria-hidden="true">
-                        {bySystem ? <GearIcon /> : initials(entry.actorName)}
-                      </span>
+                      {bySystem ? (
+                        <span className="ad-user-av ad-av-actor is-system" aria-hidden="true"><GearIcon /></span>
+                      ) : (
+                        <Avatar
+                          userId={entry.actorId} version={entry.actorAvatarVersion} name={entry.actorName}
+                          className="ad-user-av ad-av-actor"
+                        />
+                      )}
                       <span className="ad-dt-name" title={entry.actorName}>{entry.actorName}</span>
                     </div>
                   </td>

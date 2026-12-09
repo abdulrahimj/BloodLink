@@ -4,9 +4,10 @@ import { getBankDashboard } from "../api/bloodBanks.js";
 import { actOnRequest, getRequests } from "../api/requests.js";
 import { getUpcomingBookings } from "../api/bookings.js";
 import { describeBookingWhen, refreshesBookings, upcomingBloodGroupLabel } from "../lib/donationBooking.js";
-import { formatHeaderDate, formatRelativeTime, initials } from "../lib/dates.js";
+import { formatHeaderDate, formatRelativeTime } from "../lib/dates.js";
 import { createRefresher, refreshesBankDashboard } from "../lib/requestRefresh.js";
 import NotificationBell from "../components/NotificationBell.jsx";
+import AccountMenu from "../components/AccountMenu.jsx";
 import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
 import ProfileSettings from "../components/ProfileSettings.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
@@ -229,13 +230,6 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
            fixed red dot that was always on; a count that is sometimes zero cannot
            be drawn with a ::after pseudo-element, and leaving them here would mean
            two sets of bell styles with only one bell. */
-        .bb-avatar {
-          width: clamp(28px, 4.2vh, 38px); height: clamp(28px, 4.2vh, 38px);
-          border-radius: 50%; background: var(--navy); display: grid; place-items: center;
-          color: #FFF; font-weight: 700; font-size: clamp(12px, 1.5vh, 13px);
-          border: 2px solid #FFF; box-shadow: var(--shadow);
-        }
-
         /* ===== STATS ===== */
         .bb-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(9px, 1.1vw, 18px); }
         .bb-stat {
@@ -480,7 +474,7 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
               connected={connected}
               onMarkAllRead={markAllRead}
             />
-            <div className="bb-avatar">{initials(user.fullName)}</div>
+            <AccountMenu user={user} onOpenSettings={() => onNavigate("settings")} onSignOut={onSignOut} onUserUpdated={onUserUpdated} />
           </div>
         </div>
 

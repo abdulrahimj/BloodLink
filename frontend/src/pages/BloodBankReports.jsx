@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import AdminReports from "./AdminReports.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
+import AccountMenu from "../components/AccountMenu.jsx";
 import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
 import { formatHeaderDate } from "../lib/dates.js";
 import { useNotifications } from "../realtime/useNotifications.js";
@@ -8,7 +9,7 @@ import { useNotifications } from "../realtime/useNotifications.js";
 /* BloodLink — Blood Bank Staff reports, using the Reports layout and aggregates scoped to this bank. */
 const ICON = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 
-export default function BloodBankReports({ bloodBankId, user, onSignOut, onNavigate }) {
+export default function BloodBankReports({ bloodBankId, user, onSignOut, onNavigate, onUserUpdated }) {
   const [today] = useState(() => new Date());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { notifications, unreadCount, connected, markAllRead } = useNotifications();
@@ -64,6 +65,7 @@ export default function BloodBankReports({ bloodBankId, user, onSignOut, onNavig
           <div className="bd-top-right">
             <div className="bd-date"><CalendarIcon /> Today, {formatHeaderDate(today)}</div>
             <NotificationBell notifications={notifications} unreadCount={unreadCount} connected={connected} onMarkAllRead={markAllRead} />
+            <AccountMenu user={user} onOpenSettings={() => onNavigate("settings")} onSignOut={onSignOut} onUserUpdated={onUserUpdated} />
           </div>
         </div>
         <AdminReports bankId={bloodBankId} />

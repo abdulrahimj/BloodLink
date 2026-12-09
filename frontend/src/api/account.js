@@ -1,7 +1,7 @@
 /* BloodLink — the signed-in user's own account (Business Rule 16), behind every role's Profile Settings.
    Every call acts on the caller's own account via the token; there is no user id to pass. */
 
-import { apiRequest } from './client.js';
+import { apiRequest, apiSendBlob } from './client.js';
 import { replaceSessionToken } from '../auth/session.js';
 
 /** GET /api/users/me — name, email, and the admin-managed facts (phone, role,
@@ -36,4 +36,14 @@ export async function changeMyPassword({ currentPassword, newPassword }) {
   });
   replaceSessionToken(auth?.token);
   return auth;
+}
+
+/** Sets or replaces the caller's profile photo (Business Rule 41) from a cropped JPEG; answers with the account. */
+export function uploadMyPhoto(jpegBlob) {
+  return apiSendBlob('/api/users/me/avatar', jpegBlob);
+}
+
+/** Removes the caller's profile photo; answers with the account (its avatarVersion now null). */
+export function removeMyPhoto() {
+  return apiRequest('/api/users/me/avatar', { method: 'DELETE' });
 }

@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { manageAccountOptions, resetConfirmationText, suspendConfirmationText, facilityMoveSummary } from './manageAccount.js';
+import {
+  manageAccountOptions, resetConfirmationText, suspendConfirmationText, facilityMoveSummary, removePhotoConfirmationText,
+} from './manageAccount.js';
 
 const ME = 'admin-me';
 const account = (overrides) => ({ id: 'u1', fullName: 'Aminata Sesay', phone: '+23276900005', role: 'DONOR',
@@ -19,8 +21,17 @@ test('the facility field names the move only once a different facility is chosen
 
 test('another active account offers every section, with Suspend as the status action', () => {
   assert.deepEqual(manageAccountOptions(account(), { currentUserId: ME }), {
-    isSelf: false, canEditDetails: true, canResetPassword: true, showStatus: true, statusAction: 'SUSPENDED',
+    isSelf: false, canEditDetails: true, canResetPassword: true, canRemovePhoto: false, showStatus: true,
+    statusAction: 'SUSPENDED',
   });
+});
+
+test('Remove photo is offered only for another account that has a photo', () => {
+  assert.equal(manageAccountOptions(account({ avatarVersion: 1765000000000 }), { currentUserId: ME }).canRemovePhoto, true);
+  assert.equal(manageAccountOptions(account({ avatarVersion: null }), { currentUserId: ME }).canRemovePhoto, false);
+  assert.equal(manageAccountOptions(account({ id: ME, avatarVersion: 5 }), { currentUserId: ME }).canRemovePhoto, false);
+  assert.match(removePhotoConfirmationText(account({ fullName: 'Aminata Sesay' })),
+    /^Remove the profile photo of Aminata Sesay[?] Their initials will show instead/);
 });
 
 test('another active administrator can always be offered Suspend; the server keeps the last-admin rule', () => {

@@ -6,6 +6,7 @@ import { formatDateTime, formatFullDate, formatHeaderDate } from "../lib/dates.j
 import { describeAppealReach, donorCount } from "../lib/appealReach.js";
 import { appealButtonLabel as getAppealButtonLabel, appealButtonText as getAppealButtonText } from "../lib/appealStatus.js";
 import NotificationBell from "../components/NotificationBell.jsx";
+import AccountMenu from "../components/AccountMenu.jsx";
 import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
 import { refreshesInventory } from "../lib/batchStock.js";
@@ -53,7 +54,7 @@ function appealButtonLabel(item) {
   return getAppealButtonLabel(item);
 }
 
-export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNavigate }) {
+export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNavigate, onUserUpdated }) {
   const [stock, setStock] = useState([]);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -259,7 +260,11 @@ export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNav
         .bi-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
         .bi-title { font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; letter-spacing: -.025em; }
         .bi-sub { font-size: clamp(13px, 1vw, 14px); color: var(--ink-muted); margin-top: 2px; }
-        .bi-top-right { display: flex; align-items: center; gap: clamp(10px, 1vw, 16px); }
+        .bi-top-right { display: flex; align-items: center; gap: clamp(10px, 1vw, 16px); margin-left: auto; }
+        /* The header holds the date, the bell, two actions and the account menu: none of them may break onto two lines.
+           Below 1025px wide the date (shown on every other page) steps aside to make room. */
+        .bi-top-right .bi-date, .bi-top-right .bi-addbtn, .bi-top-right .bi-donatebtn { white-space: nowrap; }
+        @media (max-width: 1024px) { .bi-top-right .bi-date { display: none; } }
         .bi-date { display: flex; align-items: center; gap: 8px; font-size: clamp(13px, 1vw, 14px); font-weight: 600; color: #3A3A3A; }
         .bi-date svg { width: clamp(14px, 2vh, 17px); height: clamp(14px, 2vh, 17px); }
         .bi-addbtn {
@@ -524,7 +529,7 @@ export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNav
           </div>
           <div className="bi-top-right">
             <div className="bi-date"><CalendarIcon /> Today, {formatHeaderDate(today)}</div>
-            {/* Placed like the bell on the other screens, keeping "Add New Batch" rightmost in the header. */}
+            {/* Placed like the bell on the other screens; the account menu stays rightmost, as on every page. */}
             <NotificationBell
               notifications={notifications}
               unreadCount={unreadCount}
@@ -543,6 +548,7 @@ export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNav
                 </button>
               </>
             )}
+            <AccountMenu user={user} onOpenSettings={() => onNavigate("settings")} onSignOut={onSignOut} onUserUpdated={onUserUpdated} />
           </div>
         </div>
 

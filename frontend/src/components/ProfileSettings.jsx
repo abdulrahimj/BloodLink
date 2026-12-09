@@ -4,10 +4,14 @@ import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
 import { meetsPasswordRule, passwordProblem } from "../lib/passwordRules.js";
 import { canChangeOwnPhone, phoneChangeProblems, phoneChangedMessage } from "../lib/phoneChange.js";
 import PasswordChecklist from "./PasswordChecklist.jsx";
+import Avatar from "./Avatar.jsx";
+import PhotoEditorDialog from "./PhotoEditorDialog.jsx";
+import { onPhotoChange } from "../api/avatars.js";
 
 /* BloodLink — Profile Settings (Business Rule 16), one screen for all four roles: editable name and email, the
    sign-in phone (an administrator may change their own, with their current password; everyone else's is shown
-   read-only with their facility), and password change. Styles scoped under .ps-root.
+   read-only with their facility), and password change; the profile photo (Business Rule 41) sits beside the name and
+   email and opens the shared photo editor. Styles scoped under .ps-root (the photo button's in avatars.css).
 
    Layout: one row per section, the section's title and explanation on the left and its form on the right, the
    fields side by side and each form's outcome in its footer beside the button (not in a banner above the fields),
@@ -40,6 +44,11 @@ export default function ProfileSettings({ onUserUpdated }) {
     return () => { cancelled = true; };
   }, []);
 
+  // A photo changed from the header's account menu while this page is open shows here too.
+  useEffect(() => onPhotoChange((saved) => {
+    setAccount((current) => (current ? { ...current, avatarVersion: saved.avatarVersion } : current));
+  }), []);
+
   return (
     <div className="ps-root">
       <style>{STYLES}</style>
@@ -56,6 +65,7 @@ export default function ProfileSettings({ onUserUpdated }) {
               setAccount(saved);
               onUserUpdated?.({ fullName: saved.fullName, email: saved.email });
             }}
+            onPhotoSaved={(saved) => onUserUpdated?.({ avatarVersion: saved.avatarVersion })}
           />
           {canChangeOwnPhone(account) ? (
             <PhoneSection
@@ -102,7 +112,7 @@ function FooterStatus({ ok, error, note }) {
 /**
  * Full name and email, editable by every role without a current password; Save enables only after a change.
  */
-function DetailsSection({ account, onSaved }) {
+function DetailsSection({ account, onSaved, onPhotoSaved }) {
   // A donor may have no email (null); the input always holds a string, so "none" is "" here.
   const storedEmail = account.email ?? "";
   const emailOptional = account.role === "DONOR";
@@ -143,9 +153,14 @@ function DetailsSection({ account, onSaved }) {
   }
 
   return (
-    <Section icon={<UserIcon />} title="Your details" description="Your name and email, as others see them across BloodLink.">
+    <Section
+      icon={<UserIcon />} title="Your details"
+      description="Your photo, name and email. Only you and BloodLink administrators can see your photo."
+    >
       <form className="ps-card" onSubmit={handleSubmit} noValidate>
-        <div className="ps-card-body ps-fields">
+        <div className="ps-card-body ps-details">
+          <PhotoButton account={account} onSaved={onPhotoSaved} />
+          <div className="ps-fields">
           <Field label="Full name" htmlFor="ps-name" error={fieldErrors.fullName}>
             <input
               id="ps-name" className={inputClass(fieldErrors.fullName)} type="text" autoComplete="name"
@@ -161,6 +176,7 @@ function DetailsSection({ account, onSaved }) {
               value={email} onChange={(e) => { setEmail(e.target.value); setSaved(false); }}
             />
           </Field>
+          </div>
         </div>
         <div className="ps-actions">
           <FooterStatus
@@ -174,6 +190,28 @@ function DetailsSection({ account, onSaved }) {
         </div>
       </form>
     </Section>
+  );
+}
+
+/**
+ * The profile photo (Business Rule 41): the avatar as a round button, a camera badge saying it can be changed and,
+ * on hover or keyboard focus, "Change" over it. Opens the shared photo editor, which also removes a photo.
+ */
+function PhotoButton({ account, onSaved }) {
+  const [open, setOpen] = useState(false);
+  const hasPhoto = account.avatarVersion != null;
+  return (
+    <>
+      <button
+        type="button" className="bl-photo-btn" onClick={() => setOpen(true)}
+        aria-label={hasPhoto ? "Change your profile photo" : "Add a profile photo"}
+      >
+        <Avatar userId={account.id} version={account.avatarVersion} name={account.fullName} className="bl-photo-btn-avatar" />
+        <span className="bl-photo-btn-overlay" aria-hidden="true"><CameraIcon />{hasPhoto ? "Change" : "Add photo"}</span>
+        <span className="bl-photo-btn-badge" aria-hidden="true"><CameraIcon size={13} /></span>
+      </button>
+      {open && <PhotoEditorDialog user={account} account={account} onClose={() => setOpen(false)} onSaved={onSaved} />}
+    </>
   );
 }
 
@@ -428,6 +466,16 @@ const SVG = {
   strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true",
 };
 
+function CameraIcon({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </svg>
+  );
+}
+
 function UserIcon() {
   return (
     <svg {...SVG} width="16" height="16" strokeWidth="2">
@@ -536,6 +584,8 @@ const STYLES = `
   .ps-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 1.2vh, 12px) 16px; align-items: start; }
   .ps-fields--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ps-card-body.ps-fields { display: grid; }
+  /* Your details: the photo on the left, the two fields beside it. */
+  .ps-card-body.ps-details { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px clamp(18px, 2vw, 28px); align-items: center; }
 
   .ps-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .ps-label { font-size: 13px; font-weight: 650; color: #344054; }
@@ -599,6 +649,8 @@ const STYLES = `
   }
   @media (max-width: 620px) {
     .ps-fields, .ps-fields--three, .ps-facts { grid-template-columns: 1fr; }
+    .ps-card-body.ps-details { grid-template-columns: 1fr; justify-items: start; }
+    .ps-card-body.ps-details .bl-photo-btn { margin: 4px 0 6px 4px; }
     .ps-actions { flex-wrap: wrap; }
     .ps-status { flex: 1 1 100%; }
     .ps-btn { margin-left: auto; }

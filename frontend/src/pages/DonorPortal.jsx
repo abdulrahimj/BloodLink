@@ -6,6 +6,7 @@ import { getBloodBanks } from "../api/bloodBanks.js";
 import { cancelMyBooking, createBooking, getMyBooking } from "../api/bookings.js";
 import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
+import AccountMenu from "../components/AccountMenu.jsx";
 import ProfileSettings from "../components/ProfileSettings.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
 import { describeDonorPortalBloodGroup } from "../lib/bloodGroup.js";
@@ -72,16 +73,6 @@ function formatAppealTime(instantIso) {
   if (days === 1) return "Yesterday";
   if (days < 7) return `${days} days ago`;
   return formatFullDate(instantIso.slice(0, 10));
-}
-
-/** "RB" from "Rahim Barrie" — first letter of up to the first two words. */
-function initials(fullName) {
-  return fullName
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
 }
 
 /**
@@ -412,14 +403,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
            fixed red dot that was always on; a count that is sometimes zero cannot
            be drawn with a ::after pseudo-element, and leaving them here would mean
            two sets of bell styles with only one bell. */
-        .dn-avatar {
-          width: clamp(28px, 4.2vh, 38px); height: clamp(28px, 4.2vh, 38px);
-          border-radius: 50%; background: var(--navy);
-          display: grid; place-items: center; color: #FFF;
-          font-weight: 700; font-size: clamp(12px, 1.5vh, 13px);
-          border: 2px solid #FFF; box-shadow: var(--shadow);
-        }
-
         /* ===== STAT CARDS ===== */
         .dn-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(9px, 1.1vw, 18px); }
         .dn-stat {
@@ -856,7 +839,10 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                 await refreshUnreadAppealCount();
               }}
             />
-            <div className="dn-avatar">{displayName ? initials(displayName) : ""}</div>
+            <AccountMenu
+              user={{ ...user, fullName: displayName }} onOpenSettings={() => navigateToView("settings")}
+              onSignOut={onSignOut} onUserUpdated={onUserUpdated}
+            />
           </div>
         </div>
 

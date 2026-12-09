@@ -48,6 +48,11 @@ export function resetUserPassword(userId) {
   return apiRequest(`/api/admin/users/${userId}/password-reset`, { method: 'POST' });
 }
 
+/** Removes another account's profile photo (Business Rule 41): audited, and the holder told. Answers with the account. */
+export function removeUserPhoto(userId) {
+  return apiRequest(`/api/admin/users/${userId}/avatar`, { method: 'DELETE' });
+}
+
 /**
  * PATCH /api/admin/users/{id}/details: the full desired phone and facility (Business Rule 17); not role, not your own.
  * Resolves to the updated account; real changes are audit-logged.

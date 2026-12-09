@@ -83,6 +83,46 @@ export async function apiDownload(path) {
 }
 
 /**
+ * Fetches binary data the API serves (a profile photo, Business Rule 41) as a Blob, with the bearer token a plain
+ * <img> cannot send. Errors as in apiRequest.
+ */
+export async function apiBlob(path) {
+  const token = getToken();
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  } catch {
+    throw new ApiError('Could not reach the BloodLink server. Check your connection and try again.', 0);
+  }
+  if (!response.ok) {
+    const text = await response.text();
+    throwIfFailed(response, text ? safeParse(text) : null, Boolean(token));
+  }
+  return response.blob();
+}
+
+/**
+ * Sends raw bytes (a cropped profile photo) as the request body with their own Content-Type, and reads the JSON
+ * answer. Errors as in apiRequest.
+ */
+export async function apiSendBlob(path, blob, { method = 'PUT' } = {}) {
+  const token = getToken();
+  const headers = { 'Content-Type': blob.type || 'application/octet-stream' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, { method, headers, body: blob });
+  } catch {
+    throw new ApiError('Could not reach the BloodLink server. Check your connection and try again.', 0);
+  }
+  const text = await response.text();
+  const payload = text ? safeParse(text) : null;
+  throwIfFailed(response, payload, Boolean(token));
+  return payload;
+}
+
+/**
  * Shared failure handling: a 401 discards the session unless it names a typed field (lib/sessionEnd.js),
  * and any non-2xx becomes an ApiError with the server's message and field errors.
  */

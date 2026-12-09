@@ -21,6 +21,8 @@ export function manageAccountOptions(account, { currentUserId } = {}) {
     isSelf,
     canEditDetails: !isSelf,
     canResetPassword: !isSelf,
+    // Business Rule 41: only another account's photo, and only when it has one; your own is removed in Profile Settings.
+    canRemovePhoto: !isSelf && account?.avatarVersion != null,
     showStatus: !isSelf,
     statusAction: account?.status === "SUSPENDED" ? "ACTIVE" : "SUSPENDED",
   };
@@ -41,6 +43,15 @@ export function facilityMoveSummary(account, currentFacilityName, chosenFacility
   if (!chosenFacilityName || chosenFacilityName === currentFacilityName) return null;
   if (!currentFacilityName) return `Assigns ${account.fullName} to ${chosenFacilityName} when you save.`;
   return `Moves ${account.fullName} from ${currentFacilityName} to ${chosenFacilityName} when you save.`;
+}
+
+/** The Profile photo section's explanation, above Remove photo (Business Rule 41). */
+export const REMOVE_PHOTO_HINT = "For a photo that is unsuitable. They are told, and the removal is recorded in the Audit Log.";
+
+/** The Remove photo confirmation, naming who and what happens. */
+export function removePhotoConfirmationText(account) {
+  return `Remove the profile photo of ${account.fullName}? Their initials will show instead, and they will be told `
+    + "an administrator removed it. They can choose a new photo.";
 }
 
 /** The Suspend confirmation, naming who and what happens. */

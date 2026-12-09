@@ -13,6 +13,7 @@ import {
   buildDonorRosterParams, describeDonorRosterEmptyState, describeDonorEligibility,
 } from "../lib/donorRoster.js";
 import NotificationBell from "../components/NotificationBell.jsx";
+import AccountMenu from "../components/AccountMenu.jsx";
 import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
 
@@ -22,7 +23,7 @@ import { useNotifications } from "../realtime/useNotifications.js";
 const ICON = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
 
-export default function BloodBankDonors({ bloodBankId, user, onSignOut, onNavigate }) {
+export default function BloodBankDonors({ bloodBankId, user, onSignOut, onNavigate, onUserUpdated }) {
   const [filters, setFilters] = useState(initialDonorRosterState());
   const [searchText, setSearchText] = useState("");
   const [pageData, setPageData] = useState(null);
@@ -364,6 +365,7 @@ export default function BloodBankDonors({ bloodBankId, user, onSignOut, onNaviga
               connected={connected}
               onMarkAllRead={markAllRead}
             />
+            <AccountMenu user={user} onOpenSettings={() => onNavigate("settings")} onSignOut={onSignOut} onUserUpdated={onUserUpdated} />
           </div>
         </div>
 

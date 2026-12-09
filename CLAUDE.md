@@ -61,8 +61,9 @@ client→server messages (a donor's acceptance of an appeal is a REST call, Busi
 | PASSWORD_RESET_BY_ADMIN | the account holder, if **active** | an administrator resets their password (Business Rule 31) |
 | PASSWORD_RESET_REQUESTED | every **active** ADMIN except the one asking | someone asks for help from the Sign in page's "Forgot password?" (Business Rule 33) |
 | REQUEST_CANCELLED | BLOOD_BANK_STAFF at every bank that had not declined the request | a hospital cancels its request (Business Rule 35) |
+| AVATAR_REMOVED_BY_ADMIN | the account holder, if **active** | an administrator removes their profile photo (Business Rule 41) |
 
-Fourteen types in all (V32).
+Fifteen types in all (V37).
 
 STOMP over SockJS at `/ws`. The handshake carries no credentials (the browser cannot set a header on
 it), so the JWT travels on the STOMP CONNECT frame and a session without a valid one is refused.
@@ -110,6 +111,7 @@ implement this system — reuse and wire them, don't rebuild from scratch.**
 | status | enum: ACTIVE, SUSPENDED — added in V8 for the Admin module's activate/suspend use case, the same kind of confirmed addition as blood_bank_id/hospital_id above. Every account starts ACTIVE. A suspension is enforced immediately, not just at the next login: `JwtAuthenticationFilter` checks it on every authenticated request (one indexed lookup by primary key), and `AuthService.login` checks it again after the password is verified. |
 | must_change_password | boolean, not null, default false — added in V25 (Business Rule 27). True while the password is one someone else set (an administrator's creation, or the first-administrator bootstrap); the account can then only read its own account and change its password. Cleared by that change. Existing accounts and self-registered donors are false. |
 | password_changed_at | timestamp, nullable — added in V29 (Business Rule 32). When the password was last set or changed; a token issued in an earlier second is refused. NULL (every account untouched since V29) means no restriction. |
+| avatar_updated_at | timestamp, nullable — added in V37 (Business Rule 41). When the profile photo last changed, and its version; NULL exactly when there is no photo. |
 
 ### Donor
 | field | type |
@@ -309,7 +311,7 @@ reach to clear it. See Business Rule 12.
 | id | UUID, PK |
 | recipient_user_id | UUID, FK -> User |
 | message | text |
-| type | enum: LOW_STOCK_ALERT, DONATION_APPEAL, DONATION_APPEAL_ACCEPTED (added in V21), NEW_REQUEST, REQUEST_STATUS_CHANGE, REQUEST_PROGRESS (added in V15), BATCH_EXPIRY_REMINDER and BATCH_EXPIRED (added in V23, Business Rule 26), DONATION_BOOKED, DONATION_BOOKING_CANCELLED and DONATION_BOOKING_REMINDER (added in V27, Business Rule 29), PASSWORD_RESET_BY_ADMIN (added in V28, Business Rule 31), PASSWORD_RESET_REQUESTED (added in V30, Business Rule 33), REQUEST_CANCELLED (added in V32, Business Rule 35) |
+| type | enum: LOW_STOCK_ALERT, DONATION_APPEAL, DONATION_APPEAL_ACCEPTED (added in V21), NEW_REQUEST, REQUEST_STATUS_CHANGE, REQUEST_PROGRESS (added in V15), BATCH_EXPIRY_REMINDER and BATCH_EXPIRED (added in V23, Business Rule 26), DONATION_BOOKED, DONATION_BOOKING_CANCELLED and DONATION_BOOKING_REMINDER (added in V27, Business Rule 29), PASSWORD_RESET_BY_ADMIN (added in V28, Business Rule 31), PASSWORD_RESET_REQUESTED (added in V30, Business Rule 33), REQUEST_CANCELLED (added in V32, Business Rule 35), AVATAR_REMOVED_BY_ADMIN (added in V37, Business Rule 41) |
 | is_read | boolean |
 | created_at | timestamp |
 | accepted | boolean, default false — added in V20; true once the donor has accepted this DONATION_APPEAL (Business Rule 25) |
@@ -326,8 +328,8 @@ message template ("<bank> needs <group> donors. …"); later appeals are stamped
 |---|---|
 | id | UUID, PK |
 | actor_user_id | UUID, FK -> User, nullable since V31 — the administrator who acted (for STOCK_WRITTEN_OFF, the blood bank staff member who discarded the units — never an administrator, Stage 3b; for DONOR_BLOOD_GROUP_UPDATED, the blood bank staff member who recorded the test). NULL exactly for SIGN_IN_LOCKED, which the system does (`audit_log_actor_absent_only_for_sign_in_lock`, Business Rule 34) |
-| action | enum: ACCOUNT_CREATED, ACCOUNT_EDITED, ACCOUNT_SUSPENDED, ACCOUNT_REACTIVATED, BLOOD_BANK_CREATED, HOSPITAL_CREATED (added in V14), STOCK_WRITTEN_OFF (added in V18; written by the write-off action since Stage 3), DONOR_BLOOD_GROUP_UPDATED (added in V26, Business Rule 28), ADMIN_PASSWORD_RESET (added in V28, Business Rule 31), PASSWORD_REQUEST_CLOSED (added in V30, Business Rule 33), SIGN_IN_LOCKED (added in V31, Business Rule 34), REQUEST_CANCELLED (added in V32, Business Rule 35) |
-| target_user_id | UUID, FK -> User, nullable since V14 — the account acted upon; set for the four ACCOUNT_ actions, for DONOR_BLOOD_GROUP_UPDATED (the donor's account) and for ADMIN_PASSWORD_RESET and PASSWORD_REQUEST_CLOSED; on SIGN_IN_LOCKED, the account holding the number, or NULL for an unregistered one |
+| action | enum: ACCOUNT_CREATED, ACCOUNT_EDITED, ACCOUNT_SUSPENDED, ACCOUNT_REACTIVATED, BLOOD_BANK_CREATED, HOSPITAL_CREATED (added in V14), STOCK_WRITTEN_OFF (added in V18; written by the write-off action since Stage 3), DONOR_BLOOD_GROUP_UPDATED (added in V26, Business Rule 28), ADMIN_PASSWORD_RESET (added in V28, Business Rule 31), PASSWORD_REQUEST_CLOSED (added in V30, Business Rule 33), SIGN_IN_LOCKED (added in V31, Business Rule 34), REQUEST_CANCELLED (added in V32, Business Rule 35), AVATAR_REMOVED_BY_ADMIN (added in V37, Business Rule 41) |
+| target_user_id | UUID, FK -> User, nullable since V14 — the account acted upon; set for the four ACCOUNT_ actions, for DONOR_BLOOD_GROUP_UPDATED (the donor's account) and for ADMIN_PASSWORD_RESET, PASSWORD_REQUEST_CLOSED and AVATAR_REMOVED_BY_ADMIN; on SIGN_IN_LOCKED, the account holding the number, or NULL for an unregistered one |
 | target_blood_bank_id | UUID, FK -> BloodBank, nullable — added in V14; set for BLOOD_BANK_CREATED only |
 | target_hospital_id | UUID, FK -> Hospital, nullable — added in V14; set for HOSPITAL_CREATED only |
 | target_batch_id | UUID, FK -> BloodInventoryBatch, nullable — added in V18; set for STOCK_WRITTEN_OFF only |
@@ -360,6 +362,18 @@ Table `password_reset_requests` (V30, Business Rule 33). **At most one WAITING r
 (`uq_password_reset_requests_one_waiting_per_user`, a partial unique index), plus `idx_password_reset_requests_status_requested
 (status, requested_at desc)` for the list. Foreign keys NO ACTION. A request never changes a password.
 
+### UserAvatar
+| field | type |
+|---|---|
+| user_id | UUID, PK, FK -> User (1:1) |
+| image | bytea — the normalised 256 × 256 JPEG |
+| content_type | varchar — always `image/jpeg` (DB CHECK) |
+| byte_size | int — > 0, at most 262144, equal to the image's length (DB CHECKs) |
+| updated_at | timestamp |
+
+Table `user_avatars` (V37, Business Rule 41): at most one photo per account, replaced in place, deleted when removed.
+Only the server writes it, after re-encoding the upload.
+
 ### Relationships
 User 1–1 Donor · Donor 1–N Donation · BloodBank 1–N BloodInventoryBatch · Donation 0..1–1 BloodInventoryBatch ·
 BloodInventoryBatch 1–N ContributionAllocation · BloodRequestContribution 1–N ContributionAllocation ·
@@ -372,7 +386,7 @@ BloodBank 1–N AppealCooldown · User 1–N AuditLog (as actor) · User 1–N A
 BloodBank 1–N AuditLog (as target) · Hospital 1–N AuditLog (as target) ·
 BloodBank 1–N Notification (as appeal source) · Donor 1–N DonationBooking · BloodBank 1–N DonationBooking ·
 Donation 0..1–1 DonationBooking · User 1–N PasswordResetRequest (as requester) · User 1–N PasswordResetRequest (as handler) ·
-User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target)
+User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target) · User 1–0..1 UserAvatar
 
 ---
 
@@ -1997,6 +2011,54 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       progress ("3 of 5 donations"); once earned, a certificate with the donor's name and the date of their fifth donation,
       saved with the browser's own Print / Save as PDF. It says it is "a BloodLink milestone recognition, not an official
       certificate issued by a blood bank." Worked out in the browser from the donation history; nothing is stored.
+41. **Every account may have a profile photo, seen only by its holder and by administrators.** Added December 2026, the
+    project owner's decisions. Schema: `V37` (`user_avatars`, `users.avatar_updated_at`, one notification type, one audit
+    action). Package `com.bloodlink.avatar` (`AvatarService`, `AvatarController`, `AvatarImages`).
+    - **Stored in the database, one small picture per account:** `user_avatars` holds the JPEG bytes (`bytea`, at most
+      256 KB, CHECKs on the type and the size); `users.avatar_updated_at` is when it last changed and doubles as its version
+      (`avatarVersion`, epoch milliseconds, sent on `AuthResponse.user`, `GET /api/users/me`, `AdminUserResponse` and, for the
+      actor, `AuditLogEntryResponse.actorAvatarVersion`). No version means no photo: the initials are shown.
+    - **`PUT /api/users/me/avatar`** (the picture's raw bytes as the body, not a form upload) → 200 with the account. Any
+      signed-in role. The server never stores what it was sent: `AvatarImages.normalise` reads the size from the header first
+      (64 to 2048 pixels a side), accepts JPEG or PNG only (recognised from the bytes, not the name), takes the centre square,
+      draws it on white (no transparency), shrinks it to 256 × 256 and writes a fresh JPEG — so no hidden data (location,
+      camera) survives. Over 2 MB is refused before it is read whole. Every refusal is a 400 on `photo` in plain words
+      ("Choose a JPEG or PNG picture.", "This picture is too large. Choose one under 2 MB.", "This file isn't a picture we
+      can read. …"). An account that must change its password (Business Rule 27) is refused by the gate as for everything else.
+      **`DELETE /api/users/me/avatar`** removes it (nothing to remove is not an error).
+    - **`GET /api/users/{id}/avatar`**: the JPEG, to **the holder or an ADMIN only**; anyone else, and an account with no
+      photo, gets the same 404, so a bank cannot learn who has one. Bank staff never see donor photos (data minimisation, as
+      Business Rule 21). Served `private, no-cache` with the version as its ETag (a 304 when unchanged), so a shared browser
+      never shows one person's photo to the next without asking the server.
+    - **An administrator may remove another account's photo** (`DELETE /api/admin/users/{id}/avatar`, `/api/admin/**`): not
+      their own (409, "Remove your own photo in Profile Settings."), and only one that exists (409, "This account has no
+      profile photo."); an unknown id is a 404. Audited as **AVATAR_REMOVED_BY_ADMIN** (actor the administrator, subject the
+      account, "Profile photo removed by an administrator."), and the holder, if active, is told with the notification of the
+      same name ("An administrator removed your profile photo. You can choose a new one in Profile Settings."). Nobody can
+      put a photo on someone else's account.
+    - **Uploads can be turned off** (`bloodlink.avatars.uploads-enabled`, `BLOODLINK_AVATAR_UPLOADS_ENABLED`, default true;
+      `false` on the public demo, DEPLOYMENT.md): an upload is then a 409 with `code: "PHOTO_UPLOADS_DISABLED"`, while
+      removing and viewing still work. `AccountResponse.photoUploadsEnabled` tells the page.
+    - **Frontend.** The initials circle at the top right of every portal (every bank page too, which had none) is now the
+      **account menu** (`components/AccountMenu.jsx`): the photo, name, role and email or phone, then **Add a photo** /
+      **Change photo**, **Profile settings** and **Sign out**, with a native menu's keys (Up / Down, Home / End, Escape
+      returning to the avatar). Profile Settings shows the photo in **Your details**, beside the name and email (a round
+      button with a camera badge), and the page still fits 1100×720 without scrolling. Both open
+      **`components/PhotoEditorDialog.jsx`**: choose (drag and drop, paste or a file chooser; JPEG, PNG or WebP up to 10 MB;
+      the current photo with Remove, confirmed; "Only you and BloodLink administrators can see your photo."), then position
+      it under a round frame (drag, pinch, scroll wheel, a zoom slider from 100% to 400%, arrow keys and + / −) with live
+      previews at the sizes BloodLink shows it. Save crops it in the browser to a 512 px JPEG (about 50 KB) and sends that.
+      Every round avatar is **`components/Avatar.jsx`**: the initials first and the photo fading in over them, falling back
+      to the initials if it cannot be fetched. Photos are fetched with the token once each and kept as local addresses
+      (`api/avatars.js`, `lib/avatarCache.js`, tested), forgotten at sign-out. The Admin Console shows photos in User Accounts,
+      Password requests and the Audit Log's "Performed by", and the Manage box shows the account's photo in its heading and,
+      when there is one, a **Profile photo** section with Remove photo (confirmed; `lib/manageAccount.js`). The Audit Log labels
+      the action "Photo removed" (amber); the bell's dot is navy. When a portal opens it re-reads the account, so a photo
+      changed on another device shows. Checks and crop arithmetic in `lib/avatar.js` (tested).
+    - Tested in `ProfilePhotoIT`, `AvatarImagesTest` and `AvatarServiceTest`.
+    - **Known limits:** a photo removed by an administrator stays in the holder's open page until it re-reads the account (a
+      reload, or the next sign-in); photos are stored in the database, fine at this size for a few thousand accounts (256 KB
+      at most, about 20 KB typical).
 
 ## Pending documentation updates (dissertation chapters — not acted on here)
 
@@ -2062,6 +2124,10 @@ listed so nothing is forgotten when the chapters are next revised.
   overview and stock alerts; Admin Reports' "by blood group" now counts units contributed.
 - **Chapters 3, 4 and 5 — use cases for the donor (Business Rule 40).** "View donation history", "view donation appeals" and
   "print a milestone certificate".
+- **Chapters 3, 4 and 5 — ERD, use cases and narrative for profile photos (Business Rule 41, V37).** New entity `UserAvatar`
+  (User 1–0..1) and `users.avatar_updated_at`; use cases "set or remove my profile photo" (every role) and "remove an
+  account's photo" (administrator); a fifteenth notification type and the AVATAR_REMOVED_BY_ADMIN audit action; the privacy
+  narrative: photos re-encoded on the server and seen only by their holder and administrators.
 
 ## Actors (roles) and what each can do
 
@@ -2069,8 +2135,8 @@ listed so nothing is forgotten when the chapters are next revised.
 - **Hospital Staff** — submit blood requests, track their hospital's requests including how many units have arrived and from which banks (Business Rule 20), cancel their hospital's open requests with a reason (Business Rule 35), look back over its finished requests on Request history (Business Rule 36), view live inventory across blood banks (read-only; per bank and group on Blood Availability), view a report of its own requests over a date range (Business Rule 38)
 - **Blood Bank/Lab Staff** — manage own bank's inventory, batch by batch (each batch with its own expiry date; view their own bank's batches and each batch's history, and write units off a batch with a reason — Business Rule 24; every stock change — adding, writing off, recording donations, contributing — is theirs alone, Business Rule 8), contribute units to incoming requests or decline them (Business Rule 20), look back over the finished requests their bank contributed to or declined on Request history (Business Rule 36), send donation appeals and be told when a donor accepts one (Business Rule 25), be told daily of their bank's batches 7 days from expiry and of expired batches still to write off (Business Rule 26), view the roster of donors who have given at their own bank and each one's donation history there (Business Rule 21), set or correct any donor's blood group from a test — when recording a donation or by hand with a note (Business Rule 28), see their bank's upcoming booked donation visits and be told when one is booked or cancelled (Business Rule 29), view their own bank's stock, requests, donations and donors reports with CSV export (Business Rule 37)
 - **Administrator** — create staff and administrator accounts (Business Rule 14), add new blood banks and
-  hospitals (Business Rule 19), manage all user accounts (search, filter, sort and page through them — Business Rule 22 — edit another account's phone and facility, change their own sign-in phone number with their current password — Business Rule 16, reset another account's password to a temporary one — Business Rule 31 — activate/suspend, all from one Manage box per account), handle "Forgot password?" requests: call back the registered number, then reset or mark done (Business Rule 33), view every bank's stock and batches read-only — an administrator cannot add a batch, write one off, record a donation or contribute units to a request, though they may still decline a request on a named bank's behalf (Business Rules 8, 20, 24), view the audit log of administrator actions, stock write-offs, donor blood group changes, sign-in locks and request cancellations (Business Rules 17, 28, 34, 35), view aggregate reports (on the Dashboard: citywide usable stock per group, stock alerts, totals, 2026 donor and donation trends, donors by blood group and request outcomes — Business Rule 39; the Reports page's stock, requests, donations and donors summaries with CSV export — Business Rule 23)
-- **Every role** — edit own name, email and password from Profile Settings (Business Rule 16; any new password meets Business Rule 30); an account an administrator created (or the first administrator), or whose password an administrator reset (Business Rule 31), must set its own password at its next sign-in before anything else (Business Rule 27); a password change or reset signs out every earlier session, while the device that made the change stays signed in (Business Rule 32); anyone who forgot their password can ask from the Sign in page for an administrator to call back (Business Rule 33); repeated failed sign-ins lock a number for 15 minutes, and sign-in, "Forgot password?" and registration are limited per internet address (Business Rule 34)
+  hospitals (Business Rule 19), manage all user accounts (search, filter, sort and page through them — Business Rule 22 — edit another account's phone and facility, change their own sign-in phone number with their current password — Business Rule 16, reset another account's password to a temporary one — Business Rule 31 — activate/suspend, remove an unsuitable profile photo — Business Rule 41 — all from one Manage box per account), handle "Forgot password?" requests: call back the registered number, then reset or mark done (Business Rule 33), view every bank's stock and batches read-only — an administrator cannot add a batch, write one off, record a donation or contribute units to a request, though they may still decline a request on a named bank's behalf (Business Rules 8, 20, 24), view the audit log of administrator actions, stock write-offs, donor blood group changes, sign-in locks and request cancellations (Business Rules 17, 28, 34, 35), view aggregate reports (on the Dashboard: citywide usable stock per group, stock alerts, totals, 2026 donor and donation trends, donors by blood group and request outcomes — Business Rule 39; the Reports page's stock, requests, donations and donors summaries with CSV export — Business Rule 23)
+- **Every role** — edit own name, email and password from Profile Settings (Business Rule 16; any new password meets Business Rule 30); an account an administrator created (or the first administrator), or whose password an administrator reset (Business Rule 31), must set its own password at its next sign-in before anything else (Business Rule 27); a password change or reset signs out every earlier session, while the device that made the change stays signed in (Business Rule 32); anyone who forgot their password can ask from the Sign in page for an administrator to call back (Business Rule 33); repeated failed sign-ins lock a number for 15 minutes, and sign-in, "Forgot password?" and registration are limited per internet address (Business Rule 34); add, change or remove their own profile photo from the account menu or Profile Settings, seen only by themselves and administrators (Business Rule 41)
 
 ## Conventions
 
@@ -2106,7 +2172,7 @@ listed so nothing is forgotten when the chapters are next revised.
     `DonorOptionalEmailIT`, `AdminFacilityCreationIT`, `PartialFulfilmentIT`, `DonorRosterIT`,
     `AdminUserSearchIT`, `ReportsIT`, `BatchStockSchemaIT`, `BatchStockCutoverIT`, `InventoryApiContractIT`,
     `BatchWriteOffIT`, `AdminStockLockoutIT`, `BatchExpiryNotificationIT`, `NotificationRecipientsIT`,
-    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`),
+    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`),
     every one of which is `@Transactional` and rolls back everything it writes,
     so re-running them never leaves residue to clean up.
     Create it once with `createdb bloodlink_test`; Flyway builds the schema on first use like anywhere else.

@@ -2,12 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { getBloodBanks } from "../api/bloodBanks.js";
 import { getInventory } from "../api/inventory.js";
 import { getHospitalRequestSummary, getRequests, submitBloodRequest } from "../api/requests.js";
-import { formatDateTime, formatHeaderDate, formatRelativeTime, initials } from "../lib/dates.js";
+import { formatDateTime, formatHeaderDate, formatRelativeTime } from "../lib/dates.js";
 import { canCancelRequest } from "../lib/requestCancellation.js";
 import { createRefresher, isRequestNotice } from "../lib/requestRefresh.js";
 import CancelRequestDialog from "../components/CancelRequestDialog.jsx";
 import RequestHistoryPanel from "../components/RequestHistoryPanel.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
+import AccountMenu from "../components/AccountMenu.jsx";
 import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
 import ProfileSettings from "../components/ProfileSettings.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
@@ -343,14 +344,6 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
            fixed red dot that was always on; a count that is sometimes zero cannot
            be drawn with a ::after pseudo-element, and leaving them here would mean
            two sets of bell styles with only one bell. */
-        .hp-avatar {
-          width: clamp(28px, 4.2vh, 38px); height: clamp(28px, 4.2vh, 38px);
-          border-radius: 50%; background: var(--navy);
-          display: grid; place-items: center; color: #FFF;
-          font-weight: 700; font-size: clamp(12px, 1.5vh, 13px);
-          border: 2px solid #FFF; box-shadow: var(--shadow);
-        }
-
         /* ===== STAT CARDS ===== */
         .hp-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(9px, 1.1vw, 18px); }
         .hp-stat {
@@ -624,7 +617,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
               connected={connected}
               onMarkAllRead={markAllRead}
             />
-            <div className="hp-avatar">{initials(user.fullName)}</div>
+            <AccountMenu user={user} onOpenSettings={() => navigateToView("settings")} onSignOut={onSignOut} onUserUpdated={onUserUpdated} />
           </div>
         </div>
 

@@ -9,6 +9,8 @@ import AdminConsole from './pages/AdminConsole.jsx';
 import SetOwnPassword from './pages/SetOwnPassword.jsx';
 import { SESSION_ENDED_EVENT, clearSession, getUser, isSignedIn, updateSessionUser } from './auth/session.js';
 import { mustChangePassword } from './lib/passwordChange.js';
+import { getMyAccount } from './api/account.js';
+import { avatarCache } from './api/avatars.js';
 
 /* BloodLink — app shell: hash-routed landing page, login/register, and each role's portal once signed in
    (ADMIN goes to the Admin Console). No router dependency for a handful of screens. */
@@ -44,6 +46,7 @@ export default function App() {
   // The session is already cleared when this fires (auth/session.js endSession); close the portal and say why.
   useEffect(() => {
     const onSessionEnded = (event) => {
+      avatarCache.clear();
       setUser(null);
       setSignInNotice(event.detail?.message ?? null);
       window.location.hash = '#login';
@@ -60,6 +63,8 @@ export default function App() {
 
   function handleSignOut() {
     clearSession();
+    // Photos seen in this session are not kept for whoever signs in next on this browser (Business Rule 41).
+    avatarCache.clear();
     setSignInNotice(null);
     setUser(null);
     window.location.hash = '#login';
@@ -73,6 +78,20 @@ export default function App() {
     const stored = updateSessionUser(changes);
     setUser((current) => (current ? { ...current, ...(stored ?? changes) } : current));
   }
+
+  // Once a portal opens, reads the account once so a photo, name or email changed elsewhere (another device, or an
+  // administrator removing the photo, Business Rule 41) shows here; the stored session only has the sign-in copy.
+  const portalOpen = Boolean(user) && !mustChangePassword(user);
+  useEffect(() => {
+    if (!portalOpen) return undefined;
+    let live = true;
+    getMyAccount()
+      .then((account) => {
+        if (live) handleUserUpdated({ fullName: account.fullName, email: account.email, avatarVersion: account.avatarVersion });
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [portalOpen, user?.id]);
 
   // Business Rule 27: a temporary password must be replaced before any portal opens (the server refuses the rest).
   if (user && mustChangePassword(user)) {

@@ -4,6 +4,7 @@ import App from './App.jsx';
 import './index.css';
 import './responsive.css';
 import './summaryCards.css';
+import './avatars.css';
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
