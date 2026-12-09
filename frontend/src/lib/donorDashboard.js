@@ -294,17 +294,17 @@ export function describeGroupNeed(need) {
   };
 }
 
-/** The milestone card: progress towards the five-donation certificate (Business Rule 40). */
+/** The Certificate summary card: progress towards the five-donation certificate (Business Rule 40), e.g. "3 of 5" and "2 more donations". */
 export function milestoneSummary(milestone, goal = 5) {
   if (milestone?.earned) {
-    return { percent: 100, figure: `${goal} of ${goal}`, note: "Certificate earned · view and print it" };
+    return { percent: 100, figure: "Earned", note: "View and print it" };
   }
   const progress = Math.max(0, Math.min(goal, milestone?.progress ?? 0));
   const left = goal - progress;
   return {
     percent: Math.round((progress / goal) * 100),
     figure: `${progress} of ${goal}`,
-    note: `${left} more to your certificate`,
+    note: plural(left, "more donation"),
   };
 }
 

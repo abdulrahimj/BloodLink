@@ -1046,15 +1046,17 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                     figureClassName={profile.bloodType ? "" : "dd-stat-figure--text"} />
               <Stat tone="navy" icon={<GiftIcon />} figure={profile.totalDonations.toLocaleString()} label="Donations"
                     note={profile.firstDonationDate ? `Since ${formatMonthYear(profile.firstDonationDate)}` : "No donations yet"} />
+              {/* The five-donation certificate (Business Rule 40): amber on the way, green once earned; opens Certificate. */}
+              <Stat tone={donationMilestone.earned ? "green" : "amber"} icon={<AwardFillIcon />} figure={milestone.figure}
+                    label="Certificate" note={milestone.note}
+                    onOpen={() => navigateToView("certificate")} openLabel="Open your certificate" />
               <Stat tone="wine" icon={<BagIcon />} figure={profile.totalUnitsDonated.toLocaleString()} label="Units Given"
                     note={`${profile.totalUnitsDonated === 1 ? "Unit" : "Units"} of whole blood`} />
-              <Stat tone="green" icon={<HeartFillIcon />} figure={profile.livesImpacted.toLocaleString()} label="Lives Helped"
-                    note="Up to 3 per donation" />
               <Stat tone={nextDonation.tone} icon={<CalendarFillIcon />} figure={nextDonation.figure} label="Next Donation"
                     note={nextDonation.note} />
             </div>
 
-            {/* ---- recovery and eligibility, with the three status cards beside it ---- */}
+            {/* ---- recovery and eligibility, with the next visit and appeals cards beside it ---- */}
             <section className="dd-overview" aria-label="Your recovery and next steps">
               <div className={`dd-recovery dd-recovery--${recovery.state}`}>
                 <div className="dd-recovery-head">
@@ -1095,7 +1097,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                 </div>
               </div>
 
-              <aside className="dd-side-cards" aria-label="Your next visit, appeals and milestone">
+              <aside className="dd-side-cards" aria-label="Your next visit and appeals">
                 {/* Next visit (Business Rule 29): the booking with Cancel, or Donate while eligible. */}
                 <article className={`dd-side-card bl-summary bl-summary--navy${booking || isEligible ? " dd-side-card--action" : ""}`}
                          aria-labelledby="dd-card-visit">
@@ -1155,25 +1157,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                   </div>
                   <div className="dd-side-icon" aria-hidden="true"><MegaphoneIcon /></div>
                   <button type="button" className="dd-side-link" aria-label="Open Donation Appeals" onClick={() => navigateToView("appeals")} />
-                  <span className="dd-side-chevron" aria-hidden="true">›</span>
-                </article>
-
-                {/* The five-donation certificate (Business Rule 40). */}
-                <article className={`dd-side-card dd-side-card--link bl-summary bl-summary--${donationMilestone.earned ? "green" : "amber"}`}
-                         aria-labelledby="dd-card-milestone">
-                  <div className="dd-side-copy">
-                    <div className="dd-side-top">
-                      <span className="dd-side-value">{milestone.figure}</span>
-                      <h3 id="dd-card-milestone">Milestone</h3>
-                    </div>
-                    <div className="dd-side-track" role="progressbar" aria-label="Progress to your certificate"
-                         aria-valuemin={0} aria-valuemax={100} aria-valuenow={milestone.percent}>
-                      <i style={{ width: `${milestone.percent}%` }} />
-                    </div>
-                    <div className="dd-side-sub">{milestone.note}</div>
-                  </div>
-                  <div className="dd-side-icon" aria-hidden="true"><AwardFillIcon /></div>
-                  <button type="button" className="dd-side-link" aria-label="Open your certificate" onClick={() => navigateToView("certificate")} />
                   <span className="dd-side-chevron" aria-hidden="true">›</span>
                 </article>
               </aside>
@@ -1398,16 +1381,25 @@ function BookingDialog({ onClose, onBooked, onRefused }) {
 }
 
 /* ================= PIECES ================= */
-/** A summary card, as on the Admin Dashboard: figure, label and note on the card's own colour, the icon on the right. */
-function Stat({ tone, icon, figure, label, note, figureClassName = "" }) {
+/**
+ * A summary card, as on the Admin Dashboard: figure, label and note on the card's own colour, the icon on the right.
+ * With onOpen the whole card is a button (a chevron in its corner says so), as the Milestone card opens Certificate.
+ */
+function Stat({ tone, icon, figure, label, note, figureClassName = "", onOpen, openLabel }) {
   return (
-    <div className={`dn-stat bl-summary bl-summary--${tone}`}>
+    <div className={`dn-stat bl-summary bl-summary--${tone}${onOpen ? " dd-stat--link" : ""}`}>
       <div className="dn-stat-copy">
         <div className={`dn-stat-figure ${figureClassName}`.trim()}>{figure}</div>
         <div className="dn-stat-label">{label}</div>
         <div className="dn-stat-note">{note}</div>
       </div>
       <div className={`dn-stat-icon dn-i-${tone}`}>{icon}</div>
+      {onOpen && (
+        <>
+          <button type="button" className="dd-side-link" aria-label={openLabel} onClick={onOpen} />
+          <span className="dd-side-chevron" aria-hidden="true">›</span>
+        </>
+      )}
     </div>
   );
 }
@@ -1447,7 +1439,7 @@ function LogoutIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M9 2
 function CalendarIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>); }
 function DropletIcon() { return (<svg viewBox="0 0 24 24" fill="#FFF"><path d="M12 2S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>); }
 function GiftIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 13h18M12 9v12M12 9S9.5 3 7 5.5 12 9 12 9zM12 9s2.5-6 5-3.5S12 9 12 9z"/></svg>); }
-function HeartFillIcon() { return (<svg viewBox="0 0 24 24" fill="#FFF"><path d="M20.8 6.6a5 5 0 0 0-7.1 0L12 8.3l-1.7-1.7a5 5 0 0 0-7.1 7.1l8.8 8.8 8.8-8.8a5 5 0 0 0 0-7.1z"/></svg>); }
+
 function CalendarFillIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>); }
 function BagIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><path d="M7 3h10v4a5 5 0 0 1 2 4v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-7a5 5 0 0 1 2-4z"/><path d="M7 7h10M12 11v6M9 14h6"/></svg>); }
 function BulbIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>); }

@@ -87,7 +87,7 @@ calculation so the count shown before confirming is the set actually notified.
 
 Navy `#1C3A5E`, red `#C8102E`, green `#1E7F45` (sufficient/success), amber `#D98A1F` (low/pending),
 typeface Inter. Consistent sidebar navigation with role label under the logo (on desktop, 1025px and wider, the active item is a tab in the page colour joined to the page by an inward curve above and below it, `responsive.css`; the phone menu keeps a white pill), card-based dashboard
-layout, status badges colour-coded by state. The summary cards at the top of every portal (Admin, Blood Bank dashboard and inventory, Hospital, Donor) are gradients in their own palette colour with white text, from `frontend/src/summaryCards.css` (`bl-summary bl-summary--<tone>`), and so are the Admin Dashboard's three stock alert cards (red, amber, wine; green when there is nothing to report, `getAlertCardSummaryColour`) and the Donor Dashboard's three cards beside its recovery panel (Business Rule 42); the text sits on the darker left side so it stays readable (4.5:1, amber included). **Existing components in `/frontend-mockups` already
+layout, status badges colour-coded by state. The summary cards at the top of every portal (Admin, Blood Bank dashboard and inventory, Hospital, Donor) are gradients in their own palette colour with white text, from `frontend/src/summaryCards.css` (`bl-summary bl-summary--<tone>`), and so are the Admin Dashboard's three stock alert cards (red, amber, wine; green when there is nothing to report, `getAlertCardSummaryColour`) and the Donor Dashboard's two cards beside its recovery panel (Business Rule 42); the text sits on the darker left side so it stays readable (4.5:1, amber included). **Existing components in `/frontend-mockups` already
 implement this system — reuse and wire them, don't rebuild from scratch.**
 
 ---
@@ -2073,17 +2073,19 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Frontend (`pages/DonorPortal.jsx`, charts in `components/DonorDashboardCharts.jsx`, styles in `donorDashboard.css`,
       figures and wording in `lib/donorDashboard.js`, tested).** Top to bottom:
       - **Five summary cards** in the portals' colours: Blood Group ("Not recorded" / "Tested when you give" until a bank tests
-        it), Donations ("Since <month year>"), Units Given, Lives Helped (up to 3 per donation) and Next Donation (amber "N days"
-        and the date while recovering, green "Now" when eligible), styled as the Admin Dashboard's `.ad-stat`.
+        it), Donations ("Since <month year>"), **Certificate** (progress to the five-donation certificate, "3 of 5" and "2 more
+        donations" in amber, "Earned" in green; the card opens Certificate, Business Rule 40), Units Given and Next Donation
+        (amber "N days" and the date while recovering, green "Now" when eligible), styled as the Admin Dashboard's `.ad-stat`.
+        There is no "lives helped" figure: a donor cannot know whose life their blood saved (the project owner's decision).
       - **Recovery & Eligibility**, a large panel: a ring (the share of the 90 days passed and the days left, or a green tick
         once eligible), a line of words, a timeline (last donation, today, eligible from), a care tip, and the **Donate** button
         (Business Rule 29's booking form) while eligible with no visit booked ("Visit booked" once one is). A donor who never
         gave sees "You can donate now" and three steps (book, tested, give). Eligibility is the server's `eligibilityStatus`
         and `eligibleSince` (Business Rule 2); the browser only counts the days between, in UTC.
-      - **Three cards beside it**, exactly as wide as the last summary card: **Next Visit** (the booking, with Cancel visit and a
-        short confirmation; Donate when eligible; "You can book from <date>" while recovering), **Appeals Waiting** (red while
-        any is unanswered, with the newest; opens Donation Appeals) and **Milestone** (progress to five donations; opens
-        Certificate, Business Rule 40). A card under 230px wide, or holding a button, drops its icon.
+      - **Two cards beside it**, exactly as wide as the last summary card: **Next Visit** (the booking, with Cancel visit and a
+        short confirmation; Donate when eligible; "You can book from <date>" while recovering) and **Appeals Waiting** (red
+        while any is unanswered, with the newest; opens Donation Appeals). A card under 230px wide, or holding a button, drops
+        its icon.
       - **Four charts, two by two:** **Donation Trend** (donations per month over the last 12 months as the Admin Dashboard's 3D
         columns, with each 90-day recovery shaded behind them); **<group> Across Makeni** (a half-circle dial with the Critical,
         Low and Healthy zones, the city's usable units and how many banks are short, from the endpoint above); **Where You

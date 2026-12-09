@@ -173,8 +173,9 @@ test("the group gauge shows the server's level, the banks short, and never runs 
 
 test("the milestone card counts towards five donations", () => {
   assert.deepEqual(milestoneSummary({ progress: 3, earned: false }),
-    { percent: 60, figure: "3 of 5", note: "2 more to your certificate" });
-  assert.equal(milestoneSummary({ progress: 4, earned: false }).note, "1 more to your certificate");
-  assert.equal(milestoneSummary({ progress: 5, earned: true }).percent, 100);
+    { percent: 60, figure: "3 of 5", note: "2 more donations" });
+  assert.equal(milestoneSummary({ progress: 4, earned: false }).note, "1 more donation");
+  assert.deepEqual(milestoneSummary({ progress: 5, earned: true }),
+    { percent: 100, figure: "Earned", note: "View and print it" });
   assert.equal(milestoneSummary(null).figure, "0 of 5");
 });

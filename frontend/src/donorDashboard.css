@@ -104,7 +104,10 @@
 .dn-root .dd-booked svg { width: 15px; height: 15px; }
 
 /* ===== THE THREE CARDS (summary colours, as the Admin Dashboard's stock alerts) ===== */
-.dn-root .dd-side-cards { grid-column: 5; min-width: 0; min-height: 0; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dn-root .dd-side-cards { grid-column: 5; min-width: 0; min-height: 0; display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* A summary card that opens a page (Milestone → Certificate): the same lift and corner chevron as the side cards. */
+.dn-root .dd-stat--link { cursor: pointer; transition: transform .18s ease, box-shadow .18s ease; }
+.dn-root .dd-stat--link:hover { transform: translateY(-1px); box-shadow: 0 14px 26px -12px var(--summary-glow), 0 3px 8px rgba(17,24,39,.1); }
 /* Each card measures its own width: under 230px (a 1100px window) the icon steps aside for the words, as the Admin
    Dashboard's alert cards do, and so does it on a card holding a button. */
 .dn-root .dd-side-card { container-type: inline-size; }
@@ -270,7 +273,7 @@
   .dn-root.dn-root .dn-stats.dd-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dn-root .dd-overview { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .dn-root .dd-recovery { grid-column: 1; }
-  .dn-root .dd-side-cards { grid-column: 1; grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dn-root .dd-side-cards { grid-column: 1; grid-template-rows: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dn-root .dd-side-card { min-height: 84px; }
 }
 @media (max-width: 900px) {
@@ -298,6 +301,6 @@
   .dn-root .dd-chart-wrap:has(> svg) { min-height: 190px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dn-root .dd-panel, .dn-root .dd-side-card--link, .dn-root .dd-donate { transition: none; }
+  .dn-root .dd-panel, .dn-root .dd-side-card--link, .dn-root .dd-stat--link, .dn-root .dd-donate { transition: none; }
   .dn-root .dd-chart-loading span { animation: none; }
 }
