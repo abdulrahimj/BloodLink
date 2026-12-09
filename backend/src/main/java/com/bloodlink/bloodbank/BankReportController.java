@@ -24,6 +24,7 @@ import com.bloodlink.admin.report.dto.ReportDtos.DonationReport;
 import com.bloodlink.admin.report.dto.ReportDtos.DonorReport;
 import com.bloodlink.admin.report.dto.ReportDtos.RequestReport;
 import com.bloodlink.admin.report.dto.ReportDtos.StockReport;
+import com.bloodlink.admin.report.dto.ReportDtos.WriteOffReport;
 import com.bloodlink.domain.BloodBank;
 import com.bloodlink.security.AuthenticatedUser;
 
@@ -67,6 +68,26 @@ public class BankReportController {
     public DonorReport donors(@PathVariable UUID bloodBankId, @AuthenticationPrincipal AuthenticatedUser principal) {
         ownBank(bloodBankId, principal);
         return reports.donors(bloodBankId, LocalDate.now(ZoneOffset.UTC));
+    }
+
+    @GetMapping("/write-offs")
+    public WriteOffReport writeOffs(@PathVariable UUID bloodBankId,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+        @AuthenticationPrincipal AuthenticatedUser principal) {
+        var bank = ownBank(bloodBankId, principal);
+        return reports.writeOffs(bank.getId(), bank.getName(), range(from, to));
+    }
+
+    @GetMapping("/write-offs/export")
+    public ResponseEntity<byte[]> exportWriteOffs(@PathVariable UUID bloodBankId,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+        @AuthenticationPrincipal AuthenticatedUser principal) {
+        var bank = ownBank(bloodBankId, principal);
+        ReportRange range = range(from, to);
+        return csv(ReportCsv.writeOffs(reports.writeOffs(bank.getId(), bank.getName(), range), bank.getName()),
+            ReportCsv.bankFileName("write-offs", bloodBankId.toString(), range.from(), range.to()));
     }
 
     @GetMapping("/stock/export")

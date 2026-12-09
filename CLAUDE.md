@@ -1087,11 +1087,11 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
 23. **The Admin Console's Reports page is a read-only, citywide summary for ADMIN only — aggregates
     only, never a donor's personal details — and every figure on it is counted by the database.**
     Distinct from the Audit Log (Business Rule 17), which records what administrators did; Reports
-    describes the state of the system. Four sections, each with its own "Download CSV".
+    describes the state of the system. Five sections, each with its own "Download CSV".
     - **Endpoints** (`AdminReportController`, `ReportSummaryService`, package `com.bloodlink.admin.report`),
       all GET, all under SecurityConfig's `/api/admin/**` rule (any other role 403, no token 401):
       `GET /api/admin/reports/summary/stock`, `/summary/requests?from&to`, `/summary/donations?from&to`,
-      `/summary/donors`, and each of the four with `/export` appended for its CSV. The Dashboard's own routes
+      `/summary/write-offs?from&to`, `/summary/donors`, and each of the five with `/export` appended for its CSV. The Dashboard's own routes
       (`/api/admin/reports/donations`, `/donations/total`, `/donor-registrations`, `/requests`, `/users`, and
       `/api/admin/dashboard/**`) are Business Rule 39's. A blood bank's own copy of this page is Business Rule 37.
     - **Counted by the database, never by loading rows** — every figure is a COUNT / SUM / GROUP BY
@@ -1131,6 +1131,36 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Donors:** total `Donor` rows, eligible now, in 90-day recovery (total − eligible), and per
       profile blood group plus "Unknown" for donors not yet typed. Note the total counts donor
       *profiles*, so it can differ from the number of DONOR *accounts* if an account has no profile.
+      `eligibleByBloodType` counts the eligible donors of each group with the same cutoff
+      (`DonorRepository.countEligibleByBloodType`), so the groups add up to the eligible total.
+    - **Further figures (December 2026, step 2 of the redesign)**, all counted by native SQL in one place,
+      `ReportInsightQueries` (`com.bloodlink.admin.report`), which both this page and Business Rule 37 call with a bank id
+      or none:
+      - **Requests:** `medianHoursToFill`, the median of `closed_at − created_at` over FULFILLED requests raised in the
+        range (a median, so one request left open for a month does not swamp the rest; null when none was fulfilled);
+        `urgency` (per ROUTINE / URGENT / EMERGENCY: raised, fulfilled, rejected, the fulfilment rate by Business Rule 23's
+        formula and the median time to fill); `byMonth` (every month: raised by `created_at`, filled by the `closed_at` of
+        FULFILLED requests); `demandByBloodType` (units requested against units received from every bank, by the group
+        requested — **CANCELLED requests are left out**, since their remainder was withdrawn, not left unmet);
+        `byHospital` (every hospital, busiest first: requests, fulfilled, rejected, units asked and received, cancelled
+        ones again left out of the units); `unitsByBank` (citywide only: each bank's units contributed by
+        `contributed_at` in the range — its share; null in a bank's report).
+      - **Donations:** `firstTimeDonations` (a donation with no earlier donation by that donor **at any bank**; two on the
+        same date are told apart by id), `uniqueDonors`, `firstTimeByMonth` (repeat = the month's total minus it) and
+        `appeals` (`AppealSummary`). Nothing records an appeal being sent, only one DONATION_APPEAL row per donor reached,
+        written milliseconds apart; so **rows of one bank and group more than 60 seconds apart start a new appeal**
+        (`APPEAL_GAP_SECONDS`; the Business Rule 12 cooldown keeps real appeals at least 5 hours apart). Reached = rows,
+        accepted = `accepted` rows (Business Rule 25). Appeals with no blood type (some V21 could not attribute, and the
+        demo seed's) count in the totals and in no group.
+      - **Write-offs** (`WriteOffReport`, a fifth section, Business Rule 24's `batch_write_offs` by `written_off_at` in
+        the range): total units and entries, by reason (all five, with the Audit Log's labels), by blood group, by bank
+        (citywide only) and by month.
+      The response records gained these fields at the end; `ReportCsv` writes every one of them (the requests file adds the
+      time to fill, urgency, months, demand, hospitals and bank shares; the donations file first-time and repeat donations,
+      unique donors, first-time by month and the appeals table; the donors file an eligible column; `bloodlink-report-write-offs-<from>-to-<to>.csv`
+      is new). Tested in `ReportsIT` (`requestInsightsGiveFillTimesUrgencyMonthsDemandHospitalsAndBankShares`,
+      `aBanksRequestInsightsCoverOnlyTheRequestsItContributedTo`, `donationInsightsCountFirstTimeDonorsAndAppealsCitywideAndForOneBank`,
+      `writeOffsAreCountedByReasonGroupBankAndMonthAndABankSeesOnlyItsOwn`, `eligibleDonorsPerGroupAddUpToTheEligibleTotal`).
     - **Date range:** `from` / `to`, ISO dates, both inclusive, in UTC (Sierra Leone's own time).
       Default: the 1st of the month five months back until today — six calendar months (the Dashboard's trend
       charts no longer follow it: they show January–December 2026, Business Rule 39).
@@ -1172,6 +1202,19 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
         figures, then a grid of usable units by bank and blood group, each cell tinted and marked Critical / Low / Sufficient,
         with an "All blood banks" row; the stock report's `StockBankRow` gained `groups` for it, and its CSV the same grid)
         and **Donors** (three figures, who can donate today, donors by blood group).
+      - **Step 2 added** (same page, both portals): in Donations, "Who gave" — first-time donors, repeat donations and
+        different donors, first-time (green) against repeat (navy) per month, and **Donation appeals** (sent, reached, said
+        they could donate, and by group when the appeals carry one). In Hospital requests, a fourth figure **Typical time to
+        fill** (`formatHours`, with the emergencies' time under it) in place of the old urgency bars; raised against filled per
+        month; units requested against received by group; a **By urgency** table (requests, a bar for the fulfilment rate, time
+        to fill); a **By hospital** table and, citywide, **Each bank's share** of the units given (`bankShareParts`, a bank's
+        colour following its name, not its rank). A new **Write-offs** section after Stock (units written off, the share that
+        had expired, the main reason, groups affected; by reason in `writeOffReasonColour`'s colours, by group, per month,
+        and citywide by bank). In Donors, registered against eligible today per group, and **Donors against demand**: per
+        group, eligible donors today for each unit requested in the period, thinnest cover first and marked red
+        (`donorsAgainstDemand`, `thinnestCover`). New chart parts in `ReportCharts.jsx`: `GroupedColumns` (two series side
+        by side, with a legend and a table), `MetricTable`, `ShareBar`, `DotLabel`. Pairs drawn side by side were checked
+        for colour-blind separation (green beside red was not, so repeat donations are navy).
       - **The charts** are drawn by hand in SVG and HTML (no chart library): thin marks with rounded ends, hairline grids,
         values beside the marks, a tooltip on hover and keyboard focus (the trend steps month by month with Left / Right),
         and a **Chart / Table** switch on every chart, so no figure depends on colour or hover. Colours are the app's, the
@@ -1259,7 +1302,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       only, whose first six JSON fields are unchanged (`InventoryApiContractIT` pins them).
     - **Known limits:** usable stock falls at midnight UTC with no event, so no low-stock alert fires for
       an expiry (staff hear about expiring and expired batches from Business Rule 26's daily notices, which
-      judge no threshold; a written-off figure in Admin Reports is future work, deliberately not built); stock edited directly in the database raises no
+      judge no threshold; units written off are reported in the Reports page's Write-offs section, Business Rule 23); stock edited directly in the database raises no
       alert (as before). The batch list shows batches with units left only, so a batch emptied by issues or
       write-offs can no longer be opened from the Inventory page (its history is still in the API).
     - **Frontend (Stage 4).** The Inventory table shows, per group, the server's figures only — usable units,
@@ -1848,10 +1891,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       refreshed live (it is read when the page opens or a filter changes); a bank that only *saw* a request (neither gave nor
       declined) has no record of it once it closes.
 
-37. **A blood bank's staff have their own Reports page: Business Rule 23's four sections, limited to their own bank.**
+37. **A blood bank's staff have their own Reports page: Business Rule 23's sections, limited to their own bank.**
     Added December 2026. No migration. `BankReportController` / `BankReportSummaryService` (package `com.bloodlink.bloodbank`).
     - **Endpoints**, all GET: `GET /api/blood-banks/{bloodBankId}/reports/summary/stock`, `/requests?from&to`,
-      `/donations?from&to`, `/donors`, and each with `/export` appended for its CSV. Same response shapes as Business Rule 23
+      `/donations?from&to`, `/write-offs?from&to`, `/donors`, and each with `/export` appended for its CSV. Same response shapes as Business Rule 23
       (`ReportDtos`), same date range rules (`ReportRange`: default six months, a 400 naming the field, never corrected), same
       CSV rules (`ReportCsv`, with a "Scope" row), named `bloodlink-report-bank-<bankId>-<section>-<from>-to-<to>.csv` (or
       `-<date>.csv` for Stock and Donors).
@@ -1868,6 +1911,11 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       Donations — recorded at this bank in the range, per month and per tested group. Donors — its roster (Business Rule 21:
       donors with a donation here): total, eligible now, in recovery, per profile group plus "Unknown". Aggregates only, no
       personal donor data, as Business Rule 23.
+      Business Rule 23's further figures follow the same scope: time to fill, urgency, months, demand and hospitals over the
+      requests it contributed to or declined (units received still count every bank's, so the hospital's real cover shows),
+      with no bank share; first-time donors and appeals among donations recorded at, and appeals sent by, this bank (a
+      first-time donor is still one whose first donation anywhere was here); write-offs of its own batches only; eligible
+      donors per group over its roster (`DonorRepository.countBankRosterEligibleByBloodType`).
     - **Frontend:** the bank sidebar's inert "Blood Logistics" button is now **Reports** on every bank page, opening
       `pages/BloodBankReports.jsx`, which renders the admin page `AdminReports.jsx` with `bankId` set (one component, worded
       "this blood bank" when scoped; calls in `api/bankReports.js`).

@@ -1,15 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  getStockReport, getRequestReport, getDonationReport, getDonorReport, downloadReportCsv,
+  getStockReport, getRequestReport, getDonationReport, getDonorReport, getWriteOffReport, downloadReportCsv,
 } from "../api/admin.js";
-import { getBankStockReport, getBankRequestReport, getBankDonationReport, getBankDonorReport, downloadBankReportCsv } from "../api/bankReports.js";
+import {
+  getBankStockReport, getBankRequestReport, getBankDonationReport, getBankDonorReport, getBankWriteOffReport,
+  downloadBankReportCsv,
+} from "../api/bankReports.js";
 import {
   validateReportRange, formatRate, urgencyLabel, isReportEmpty, countNoun, shareOf, REPORT_PRESETS, rangeForPreset,
   presetForRange, previousRange, formatRangeShort, describeChange, describePointsChange, unitsSupplied,
 } from "../lib/reports.js";
-import { REPORT_COLOURS, requestOutcomeSegments } from "../lib/reportCharts.js";
 import {
-  ChartBlock, LegendItem, TrendChart, ColumnChart, BarList, SegmentBar, StockGrid, Sparkline, REPORT_CHART_STYLES,
+  REPORT_COLOURS, requestOutcomeSegments, formatHours, bankShareParts, writeOffReasonColour, topWriteOffReason,
+  donorsAgainstDemand, thinnestCover,
+} from "../lib/reportCharts.js";
+import {
+  ChartBlock, LegendItem, TrendChart, ColumnChart, BarList, SegmentBar, StockGrid, Sparkline, GroupedColumns,
+  MetricTable, ShareBar, DotLabel, REPORT_CHART_STYLES,
 } from "../components/ReportCharts.jsx";
 import { formatFullDate } from "../lib/dates.js";
 
@@ -18,8 +25,9 @@ import { formatFullDate } from "../lib/dates.js";
 
    Layout, top to bottom: a toolbar that stays at the top while the page scrolls (period shortcuts, a custom range,
    "Compare with previous period", Print); four headline figures for the period, each with its change against the
-   previous period of the same length; then Donations (supply), Hospital requests (demand), Stock and Donors, each
-   a card with its own Download CSV, loading, error and empty states. Every chart has a table view
+   previous period of the same length; then Donations (supply, first-time donors, appeals), Hospital requests
+   (demand: time to fill, months, blood groups, urgency, hospitals, each bank's share), Stock, Write-offs and Donors
+   (with eligible donors against demand), each a card with its own Download CSV, loading, error and empty states. Every chart has a table view
    (components/ReportCharts.jsx). Print / Save as PDF prints this page alone (the print styles below). */
 
 const ICON = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
@@ -74,6 +82,7 @@ export default function AdminReports({ bankId = null }) {
   const loadDonors = useCallback(() => bankScoped ? getBankDonorReport(bankId) : getDonorReport(), [bankScoped, bankId]);
   const loadRequests = useCallback(() => bankScoped ? getBankRequestReport(bankId, range) : getRequestReport(range), [bankScoped, bankId, range]);
   const loadDonations = useCallback(() => bankScoped ? getBankDonationReport(bankId, range) : getDonationReport(range), [bankScoped, bankId, range]);
+  const loadWriteOffs = useCallback(() => bankScoped ? getBankWriteOffReport(bankId, range) : getWriteOffReport(range), [bankScoped, bankId, range]);
   // The previous period's figures, only while comparing; the same two reports for the earlier dates.
   const loadPrevRequests = useCallback(() => !compare ? Promise.resolve(null)
     : bankScoped ? getBankRequestReport(bankId, prevRange) : getRequestReport(prevRange), [compare, bankScoped, bankId, prevRange]);
@@ -84,6 +93,7 @@ export default function AdminReports({ bankId = null }) {
   const [requests, reloadRequests] = useSection(loadRequests);
   const [donations, reloadDonations] = useSection(loadDonations);
   const [donors, reloadDonors] = useSection(loadDonors);
+  const [writeOffs, reloadWriteOffs] = useSection(loadWriteOffs);
   const [prevRequests] = useSection(loadPrevRequests);
   const [prevDonations] = useSection(loadPrevDonations);
 
@@ -244,13 +254,22 @@ export default function AdminReports({ bankId = null }) {
         {(data) => <StockBody data={data} bankScoped={bankScoped} />}
       </Section>
 
+      {/* ---------- write-offs ---------- */}
+      <Section
+        section="write-offs" title="Write-offs" icon={<BinIcon />} range={range} bankId={bankId}
+        sub={`Units discarded ${bankScoped ? "at this blood bank" : "at every blood bank"}, ${formatRangeShort(range)}`}
+        state={writeOffs} onRetry={reloadWriteOffs} emptyText="No units were written off in this period."
+      >
+        {(data) => <WriteOffsBody data={data} bankScoped={bankScoped} />}
+      </Section>
+
       {/* ---------- donors ---------- */}
       <Section
         section="donors" title="Donors" icon={<PeopleIcon />} bankId={bankId}
         sub={bankScoped ? "Donors who have given here, as of today · counts only" : "Every registered donor, as of today · counts only, no personal details"}
         state={donors} onRetry={reloadDonors} emptyText="No donors registered yet."
       >
-        {(data) => <DonorsBody data={data} />}
+        {(data) => <DonorsBody data={data} requests={requests.data} range={range} />}
       </Section>
     </div>
   );
@@ -388,11 +407,15 @@ const countColumns = (first, noun = "Count") => [{ key: "label", label: first },
 
 // ---------- section bodies ----------
 
-/** Donations: the monthly trend (against the previous period when comparing), then by blood group and by bank. */
+/**
+ * Donations: the monthly trend (against the previous period when comparing); by blood group and by bank; then who
+ * gave (first-time donors, month by month) and the donation appeals that asked them to.
+ */
 function DonationsBody({ data, previous, bankScoped }) {
   const byBank = [...data.byBank].sort((a, b) => b.count - a.count);
   const comparing = previous != null && previous.byMonth.length > 1 && data.byMonth.length > 1;
   const busiest = data.byMonth.reduce((best, m) => (m.count > (best?.count ?? -1) ? m : best), null);
+  const repeat = Math.max(0, data.total - data.firstTimeDonations);
   const trendTable = {
     columns: [
       { key: "label", label: "Month" }, { key: "count", label: "Donations", numeric: true },
@@ -403,6 +426,10 @@ function DonationsBody({ data, previous, bankScoped }) {
       ...(comparing ? { prevLabel: previous.byMonth[i]?.label ?? "—", prevCount: previous.byMonth[i]?.count ?? "—" } : {}),
     })),
   };
+  const firstTimeRows = data.byMonth.map((m, i) => {
+    const first = data.firstTimeByMonth[i]?.count ?? 0;
+    return { key: m.month, label: m.label, values: [first, Math.max(0, m.count - first)] };
+  });
   return (
     <>
       <ChartBlock
@@ -434,16 +461,106 @@ function DonationsBody({ data, previous, bankScoped }) {
           </ChartBlock>
         )}
       </div>
+
+      <h3 className="ar-subhead">Who gave</h3>
+      <div className="ar-minis ar-minis--3">
+        <MiniStat
+          value={fmt(data.firstTimeDonations)} label="First-time donors" tone="green"
+          note={`${shareOf(data.firstTimeDonations, data.total)} of donations were someone's first`}
+        />
+        <MiniStat value={fmt(repeat)} label="Repeat donations" tone="navy" note={`${shareOf(repeat, data.total)} from returning donors`} />
+        <MiniStat
+          value={fmt(data.uniqueDonors)} label="Different donors" tone="red"
+          note={data.uniqueDonors ? `${(data.total / data.uniqueDonors).toFixed(1)} donations each, on average` : "Nobody gave in this period"}
+        />
+      </div>
+      <ChartBlock
+        title="First-time and repeat donations per month"
+        sub={bankScoped
+          ? "First-time means the donor's first donation anywhere, recorded at this bank"
+          : "First-time means the donor's first donation at any blood bank"}
+        legend={<>
+          <LegendItem colour={REPORT_COLOURS.green} label="First-time donors" />
+          <LegendItem colour={REPORT_COLOURS.navy} label="Repeat donations" />
+        </>}
+        table={{
+          columns: [{ key: "label", label: "Month" }, { key: "first", label: "First-time", numeric: true }, { key: "repeat", label: "Repeat", numeric: true }],
+          rows: firstTimeRows.map((r) => ({ label: r.label, first: r.values[0], repeat: r.values[1] })),
+        }}
+      >
+        <GroupedColumns
+          rows={firstTimeRows} monthly label="First-time and repeat donations per month"
+          series={[
+            { key: "first", label: "First-time donors", colour: REPORT_COLOURS.green },
+            { key: "repeat", label: "Repeat donations", colour: REPORT_COLOURS.navy },
+          ]}
+        />
+      </ChartBlock>
+
+      {data.appeals && <AppealsBlock appeals={data.appeals} bankScoped={bankScoped} />}
     </>
   );
 }
 
-/** Requests: how they ended (one bar of outcomes), then units supplied by blood group and requests by urgency. */
+/** Donation appeals sent in the period: how many, how many donors they reached, and how many said they could give. */
+function AppealsBlock({ appeals, bankScoped }) {
+  const rows = appeals.byBloodType.map((g) => ({ key: g.bloodType, label: g.bloodType, values: [g.donorsReached, g.donorsAccepted] }));
+  const rate = appeals.donorsReached ? appeals.donorsAccepted / appeals.donorsReached : null;
+  // Appeals the system could not attribute to a group (some old ones) count in the totals only.
+  const grouped = appeals.byBloodType.some((g) => g.donorsReached > 0);
+  return (
+    <ChartBlock
+      title="Donation appeals"
+      sub={appeals.appealsSent === 0
+        ? `No appeals were sent ${bankScoped ? "by this bank " : ""}in this period.`
+        : `${countNoun(appeals.appealsSent, "appeal")} reached ${countNoun(appeals.donorsReached, "donor")}; ${fmt(appeals.donorsAccepted)} said they could donate (${shareOf(appeals.donorsAccepted, appeals.donorsReached)})`}
+      legend={grouped ? <>
+        <LegendItem colour={REPORT_COLOURS.navy} label="Donors reached" />
+        <LegendItem colour={REPORT_COLOURS.green} label="Said they could donate" />
+      </> : null}
+      table={grouped ? {
+        columns: [
+          { key: "label", label: "Blood group" }, { key: "sent", label: "Appeals", numeric: true },
+          { key: "reached", label: "Donors reached", numeric: true }, { key: "accepted", label: "Said they could donate", numeric: true },
+        ],
+        rows: appeals.byBloodType.map((g) => ({ label: g.bloodType, sent: g.appealsSent, reached: g.donorsReached, accepted: g.donorsAccepted })),
+      } : null}
+    >
+      {appeals.appealsSent > 0 && (
+        <>
+          <div className="ar-inline-stats">
+            <span><b>{fmt(appeals.appealsSent)}</b> appeals sent</span>
+            <span><b>{fmt(appeals.donorsReached)}</b> donors reached</span>
+            <span><b>{formatRate(rate)}</b> said they could donate</span>
+          </div>
+          {grouped ? <GroupedColumns
+            rows={rows} height={180} label="Donors reached and donors who said they could donate, by blood group"
+            series={[
+              { key: "reached", label: "Donors reached", colour: REPORT_COLOURS.navy },
+              { key: "accepted", label: "Said they could donate", colour: REPORT_COLOURS.green },
+            ]}
+          /> : <p className="ar-muted ar-note">These appeals have no blood group recorded, so they are counted in the totals only.</p>}
+        </>
+      )}
+    </ChartBlock>
+  );
+}
+
+const URGENCY_COLOUR = { ROUTINE: REPORT_COLOURS.navy, URGENT: REPORT_COLOURS.amber, EMERGENCY: REPORT_COLOURS.red };
+
+/**
+ * Requests: four figures (the typical time to fill among them); raised against filled, month by month; how they
+ * ended; units asked for against units received by blood group; urgency with its rate and time; then every hospital,
+ * and citywide each bank's share of the units given.
+ */
 function RequestsBody({ data, bankScoped }) {
   const outcomes = requestOutcomeSegments(data.byStatus);
-  const urgencyColour = { ROUTINE: REPORT_COLOURS.navy, URGENT: REPORT_COLOURS.amber, EMERGENCY: REPORT_COLOURS.red };
-  const urgencyRows = data.byUrgency.map((row) => ({ ...row, key: row.label, label: urgencyLabel(row.label) }));
-  const supplied = unitsSupplied(data);
+  const emergency = data.urgency?.find((u) => u.urgency === "EMERGENCY");
+  const shares = bankShareParts(data.unitsByBank);
+  const sharesTotal = shares.reduce((sum, p) => sum + p.value, 0);
+  const monthRows = (data.byMonth ?? []).map((m) => ({ key: m.month, label: m.label, values: [m.raised, m.fulfilled] }));
+  const demandRows = (data.demandByBloodType ?? []).map((d) => ({ key: d.bloodType, label: d.bloodType, values: [d.unitsRequested, d.unitsReceived] }));
+  const demandTotals = (data.demandByBloodType ?? []).reduce((t, d) => ({ asked: t.asked + d.unitsRequested, got: t.got + d.unitsReceived }), { asked: 0, got: 0 });
   return (
     <>
       <div className="ar-minis">
@@ -452,9 +569,36 @@ function RequestsBody({ data, bankScoped }) {
           value={formatRate(data.fulfilmentRate)} muted={data.fulfilmentRate == null} label="Fulfilment rate" tone="green"
           note={data.decided === 0 ? "None fulfilled or rejected yet" : `Fulfilled out of ${countNoun(data.decided, "decided request")}`}
         />
-        <MiniStat value={fmt(supplied)} label={bankScoped ? "Units this bank supplied" : "Units supplied"} tone="red" note="Counted on the day they were given" />
+        <MiniStat
+          value={formatHours(data.medianHoursToFill)} muted={data.medianHoursToFill == null} label="Typical time to fill" tone="red"
+          note={emergency?.medianHoursToFill != null ? `Emergencies: ${formatHours(emergency.medianHoursToFill)}` : "Half were filled faster than this"}
+        />
         <MiniStat value={fmt(data.filledByMoreThanOneBank)} label="Filled by more than one bank" tone="blue" note="Units from two or more banks" />
       </div>
+
+      {monthRows.length > 0 && (
+        <ChartBlock
+          title="Requests raised and filled, per month"
+          sub="Raised counts the day a request was made; filled, the day its last unit arrived"
+          legend={<>
+            <LegendItem colour={REPORT_COLOURS.navy} label="Raised" />
+            <LegendItem colour={REPORT_COLOURS.green} label="Filled" />
+          </>}
+          table={{
+            columns: [{ key: "label", label: "Month" }, { key: "raised", label: "Raised", numeric: true }, { key: "filled", label: "Filled", numeric: true }],
+            rows: monthRows.map((r) => ({ label: r.label, raised: r.values[0], filled: r.values[1] })),
+          }}
+        >
+          <GroupedColumns
+            rows={monthRows} monthly label="Requests raised and filled per month"
+            series={[
+              { key: "raised", label: "Raised", colour: REPORT_COLOURS.navy },
+              { key: "filled", label: "Filled", colour: REPORT_COLOURS.green },
+            ]}
+          />
+        </ChartBlock>
+      )}
+
       <ChartBlock
         title="How the requests ended"
         sub="Still open requests are pending or partly filled; cancelled ones were withdrawn by the hospital"
@@ -462,19 +606,88 @@ function RequestsBody({ data, bankScoped }) {
       >
         <SegmentBar parts={outcomes} noun="request" label="How the requests ended" />
       </ChartBlock>
+
       <div className="ar-row-2">
         <ChartBlock
-          title="Units supplied by blood group" sub={bankScoped ? "Units this bank gave, by the day it gave them" : "Units banks gave, by the day they gave them"}
-          table={{ columns: countColumns("Blood group", "Units"), rows: data.byBloodType }}
+          title="Units requested and received, by blood group"
+          sub={demandTotals.asked
+            ? `${fmt(demandTotals.got)} of ${fmt(demandTotals.asked)} units received (${shareOf(demandTotals.got, demandTotals.asked)}) · cancelled requests left out`
+            : "Cancelled requests left out"}
+          legend={<>
+            <LegendItem colour={REPORT_COLOURS.navy} label="Requested" />
+            <LegendItem colour={REPORT_COLOURS.green} label="Received, from every bank" />
+          </>}
+          table={{
+            columns: [
+              { key: "label", label: "Blood group" }, { key: "asked", label: "Requested", numeric: true },
+              { key: "got", label: "Received", numeric: true }, { key: "short", label: "Still short", numeric: true },
+            ],
+            rows: (data.demandByBloodType ?? []).map((d) => ({
+              label: d.bloodType, asked: d.unitsRequested, got: d.unitsReceived, short: Math.max(0, d.unitsRequested - d.unitsReceived),
+            })),
+          }}
         >
-          <ColumnChart rows={data.byBloodType} colour={REPORT_COLOURS.navy} noun="unit" />
+          <GroupedColumns
+            rows={demandRows} label="Units requested and received by blood group"
+            series={[
+              { key: "asked", label: "Requested", colour: REPORT_COLOURS.navy },
+              { key: "got", label: "Received", colour: REPORT_COLOURS.green },
+            ]}
+          />
         </ChartBlock>
+        <ChartBlock title="By urgency" sub="How urgent the hospitals said each request was, and how each was answered">
+          <MetricTable
+            label="Requests by urgency"
+            rows={(data.urgency ?? []).map((u) => ({ ...u, key: u.urgency }))}
+            columns={[
+              { key: "urgency", label: "Urgency", render: (u) => <DotLabel colour={URGENCY_COLOUR[u.urgency]}>{urgencyLabel(u.urgency)}</DotLabel> },
+              { key: "raised", label: "Requests", numeric: true },
+              {
+                key: "rate", label: "Fulfilled", numeric: true,
+                render: (u) => <ShareBar fraction={u.fulfilmentRate} text={u.fulfilmentRate == null ? "—" : `${Math.round(u.fulfilmentRate * 100)}%`} />,
+              },
+              { key: "time", label: "Typical time to fill", numeric: true, render: (u) => <span className={u.medianHoursToFill == null ? "ar-muted" : ""}>{formatHours(u.medianHoursToFill)}</span> },
+            ]}
+          />
+        </ChartBlock>
+      </div>
+
+      <div className={shares.length ? "ar-row-2 ar-row-2--wide-first" : "ar-row-1"}>
         <ChartBlock
-          title="By urgency" sub="How urgent the hospitals said each request was"
-          table={{ columns: countColumns("Urgency", "Requests"), rows: urgencyRows }}
+          title="By hospital"
+          sub={bankScoped ? "Requests this bank supplied or declined, by the hospital that raised them" : "Every hospital, busiest first · units leave out cancelled requests"}
         >
-          <BarList rows={urgencyRows} colourOf={(row) => urgencyColour[row.key]} noun="request" />
+          <MetricTable
+            label="Requests by hospital"
+            rows={(data.byHospital ?? []).map((h) => ({ ...h, key: h.hospitalName }))}
+            columns={[
+              { key: "hospitalName", label: "Hospital" },
+              { key: "requests", label: "Requests", numeric: true },
+              { key: "fulfilled", label: "Fulfilled", numeric: true },
+              { key: "rejected", label: "Rejected", numeric: true },
+              { key: "unitsRequested", label: "Units asked", numeric: true },
+              {
+                key: "received", label: "Units received", numeric: true,
+                render: (h) => (
+                  <ShareBar
+                    fraction={h.unitsRequested ? h.unitsReceived / h.unitsRequested : null}
+                    text={h.unitsRequested ? `${fmt(h.unitsReceived)} · ${shareOf(h.unitsReceived, h.unitsRequested)}` : fmt(h.unitsReceived)}
+                  />
+                ),
+              },
+            ]}
+          />
         </ChartBlock>
+        {shares.length > 0 && (
+          <ChartBlock
+            title="Each bank's share" sub={`Of the ${countNoun(sharesTotal, "unit")} given to hospitals in this period`}
+            table={{ columns: countColumns("Blood bank", "Units"), rows: shares.map((p) => ({ label: p.label, count: p.value })) }}
+          >
+            {sharesTotal > 0
+              ? <SegmentBar parts={shares} noun="unit" label="Each bank's share of the units given" />
+              : <p className="ar-muted ar-note">No units were given in this period.</p>}
+          </ChartBlock>
+        )}
       </div>
     </>
   );
@@ -513,10 +726,73 @@ function StockBody({ data, bankScoped }) {
   );
 }
 
-/** Donors: three figures, who can donate now, and the donor base by blood group. */
-function DonorsBody({ data }) {
+/**
+ * Write-offs: units discarded in the period (Business Rule 24): four figures, why (by reason), which groups, which
+ * months, and citywide which banks. Expired units are the avoidable kind, so their share is called out.
+ */
+function WriteOffsBody({ data, bankScoped }) {
+  const expired = data.byReason.find((r) => r.reason === "EXPIRED")?.units ?? 0;
+  const top = topWriteOffReason(data);
+  const reasons = data.byReason.map((r) => ({ key: r.reason, label: r.label, count: r.units }));
+  const banks = [...data.byBank].sort((a, b) => b.count - a.count);
+  return (
+    <>
+      <div className="ar-minis">
+        <MiniStat value={fmt(data.totalUnits)} label="Units written off" tone="red" note={`In ${countNoun(data.entries, "write-off")}`} />
+        <MiniStat value={shareOf(expired, data.totalUnits)} label="Had expired" tone="amber" note={`${countNoun(expired, "unit")} not used in time`} />
+        <MiniStat value={top ? top.label : "—"} label="Main reason" tone="navy" note={top ? `${countNoun(top.units, "unit")}, ${shareOf(top.units, data.totalUnits)}` : ""} />
+        <MiniStat
+          value={fmt(data.byBloodType.filter((g) => g.count > 0).length)} label="Blood groups affected" tone="blue"
+          note={data.byBloodType.filter((g) => g.count > 0).map((g) => g.label).join(", ")}
+        />
+      </div>
+      <div className="ar-row-2">
+        <ChartBlock
+          title="Why units were written off" sub="The reason staff recorded with each write-off"
+          table={{ columns: [...countColumns("Reason", "Units"), { key: "entries", label: "Write-offs", numeric: true }],
+            rows: data.byReason.map((r) => ({ label: r.label, count: r.units, entries: r.entries })) }}
+        >
+          <BarList rows={reasons} colourOf={(row) => writeOffReasonColour(row.key)} noun="unit" />
+        </ChartBlock>
+        <ChartBlock
+          title="By blood group" sub="The group of each batch written off"
+          table={{ columns: countColumns("Blood group", "Units"), rows: data.byBloodType }}
+        >
+          <ColumnChart rows={data.byBloodType} colour={REPORT_COLOURS.red} noun="unit" />
+        </ChartBlock>
+      </div>
+      <div className={bankScoped ? "ar-row-1" : "ar-row-2 ar-row-2--wide-first"}>
+        <ChartBlock
+          title="Units written off per month" sub="By the day the units were written off"
+          table={{ columns: countColumns("Month", "Units"), rows: data.byMonth }}
+        >
+          <TrendChart points={data.byMonth} colour={REPORT_COLOURS.amber} noun="unit" label="Units written off per month" height={200} />
+        </ChartBlock>
+        {!bankScoped && (
+          <ChartBlock
+            title="By blood bank" sub="Where the units were discarded"
+            table={{ columns: countColumns("Blood bank", "Units"), rows: banks }}
+          >
+            <BarList rows={banks} colour={REPORT_COLOURS.navy} noun="unit" wideLabels />
+          </ChartBlock>
+        )}
+      </div>
+    </>
+  );
+}
+
+/**
+ * Donors: three figures, who can donate now, the donor base by blood group (with who can give today), and the
+ * eligible donors set against the units hospitals asked for in the period.
+ */
+function DonorsBody({ data, requests, range }) {
   const groups = data.byBloodType.filter((r) => r.label !== "Unknown" || r.count > 0);
   const unknown = data.byBloodType.find((r) => r.label === "Unknown")?.count ?? 0;
+  const eligibleOf = new Map((data.eligibleByBloodType ?? []).map((r) => [r.label, r.count]));
+  const groupRows = groups.map((g) => ({ key: g.label, label: g.label, values: [g.count, eligibleOf.get(g.label) ?? 0] }));
+  const demand = donorsAgainstDemand(data, requests);
+  const thinnest = thinnestCover(demand);
+  const maxCover = Math.max(1, ...demand.map((d) => d.cover ?? 0));
   return (
     <>
       <div className="ar-minis ar-minis--3">
@@ -524,24 +800,68 @@ function DonorsBody({ data }) {
         <MiniStat value={fmt(data.eligible)} label="Eligible to donate now" tone="green" note={`${shareOf(data.eligible, data.total)} of donors`} />
         <MiniStat value={fmt(data.inRecovery)} label="In 90-day recovery" tone="amber" note={`${shareOf(data.inRecovery, data.total)} of donors`} />
       </div>
-      <div className="ar-row-1">
+      <ChartBlock
+        title="Who can donate today" sub="A donor recovers for 90 days after each donation"
+        table={{ columns: countColumns("Donors", "Count"), rows: [{ label: "Eligible now", count: data.eligible }, { label: "In recovery", count: data.inRecovery }] }}
+      >
+        <SegmentBar
+          noun="donor" label="Who can donate today"
+          parts={[
+            { key: "eligible", label: "Eligible now", value: data.eligible, colour: REPORT_COLOURS.green },
+            { key: "recovery", label: "In recovery", value: data.inRecovery, colour: REPORT_COLOURS.amber },
+          ]}
+        />
+      </ChartBlock>
+      <div className="ar-row-2">
         <ChartBlock
-          title="Who can donate today" sub="A donor recovers for 90 days after each donation"
-          table={{ columns: countColumns("Donors", "Count"), rows: [{ label: "Eligible now", count: data.eligible }, { label: "In recovery", count: data.inRecovery }] }}
+          title="Donors by blood group" sub="The group on each donor's profile, set by a blood bank's test"
+          legend={<>
+            <LegendItem colour={REPORT_COLOURS.navy} label="Registered" />
+            <LegendItem colour={REPORT_COLOURS.green} label="Eligible today" />
+          </>}
+          table={{
+            columns: [{ key: "label", label: "Blood group" }, { key: "all", label: "Donors", numeric: true }, { key: "eligible", label: "Eligible today", numeric: true }],
+            rows: groupRows.map((r) => ({ label: r.label, all: r.values[0], eligible: r.values[1] })),
+          }}
         >
-          <SegmentBar
-            noun="donor" label="Who can donate today"
-            parts={[
-              { key: "eligible", label: "Eligible now", value: data.eligible, colour: REPORT_COLOURS.green },
-              { key: "recovery", label: "In recovery", value: data.inRecovery, colour: REPORT_COLOURS.amber },
+          <GroupedColumns
+            rows={groupRows} label="Donors by blood group, and how many are eligible today"
+            series={[
+              { key: "all", label: "Registered", colour: REPORT_COLOURS.navy },
+              { key: "eligible", label: "Eligible today", colour: REPORT_COLOURS.green },
             ]}
           />
         </ChartBlock>
         <ChartBlock
-          title="Donors by blood group" sub="The group on each donor's profile, set by a blood bank's test"
-          table={{ columns: countColumns("Blood group", "Donors"), rows: groups }}
+          title="Donors against demand"
+          sub={requests == null
+            ? "Shown once the requests for this period have loaded"
+            : thinnest
+              ? `Eligible donors today for each unit hospitals asked for in ${formatRangeShort(range)}; thinnest first`
+              : `No units were requested in ${formatRangeShort(range)}`}
         >
-          <ColumnChart rows={groups} colour={REPORT_COLOURS.navy} noun="donor" height={170} />
+          {requests && (
+            <MetricTable
+              label="Eligible donors against units requested, by blood group"
+              rows={[...demand].sort((a, b) => (a.cover ?? Infinity) - (b.cover ?? Infinity) || a.label.localeCompare(b.label))
+                .map((d) => ({ ...d, key: d.label }))}
+              columns={[
+                { key: "label", label: "Blood group" },
+                { key: "eligible", label: "Eligible today", numeric: true },
+                { key: "requested", label: "Units asked", numeric: true },
+                {
+                  key: "cover", label: "Donors per unit", numeric: true,
+                  render: (d) => (
+                    <ShareBar
+                      fraction={d.cover == null ? null : d.cover / maxCover}
+                      colour={d.label === thinnest?.label ? REPORT_COLOURS.red : REPORT_COLOURS.green}
+                      text={d.cover == null ? "—" : d.cover.toLocaleString("en-GB")}
+                    />
+                  ),
+                },
+              ]}
+            />
+          )}
         </ChartBlock>
       </div>
     </>
@@ -558,6 +878,7 @@ function DropIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M12 3s
 function ClipboardIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3" /></svg>); }
 function HeartIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>); }
 function PeopleIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8" /></svg>); }
+function BinIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>); }
 function TruckIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="18" r="2" /><circle cx="17.5" cy="18" r="2" /></svg>); }
 function CheckCircleIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="12" cy="12" r="9" /><path d="m8 12.5 3 3 5-6" /></svg>); }
 
@@ -700,6 +1021,17 @@ const STYLES = `
 
   .ar-row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 1.2vw, 16px); }
   .ar-row-1 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  /* a wide table beside a narrower chart */
+  .ar-row-2--wide-first { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  .ar-subhead {
+    margin: 6px 0 -2px; font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: #667085;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .ar-subhead::after { content: ""; flex: 1 1 auto; height: 1px; background: #EAECF0; }
+  .ar-inline-stats { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 13px; color: #475467; }
+  .ar-inline-stats b { font-size: 18px; font-weight: 800; color: #101828; margin-right: 4px; font-variant-numeric: tabular-nums; }
+  .ar-muted { color: #98A2B3; }
+  .ar-note { margin: 0; font-size: 13px; }
 
   /* small figures inside a section */
   .ar-minis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(10px, 1vw, 14px); }

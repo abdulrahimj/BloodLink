@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bloodlink.admin.report.ReportInsightQueries;
 import com.bloodlink.admin.report.ReportRange;
 import com.bloodlink.admin.report.dto.ReportDtos.CountRow;
 import com.bloodlink.admin.report.dto.ReportDtos.DonationReport;
@@ -24,6 +25,7 @@ import com.bloodlink.admin.report.dto.ReportDtos.RequestReport;
 import com.bloodlink.admin.report.dto.ReportDtos.StockBankRow;
 import com.bloodlink.admin.report.dto.ReportDtos.StockGroupRow;
 import com.bloodlink.admin.report.dto.ReportDtos.StockReport;
+import com.bloodlink.admin.report.dto.ReportDtos.WriteOffReport;
 import com.bloodlink.domain.Donor;
 import com.bloodlink.domain.enums.BloodType;
 import com.bloodlink.domain.enums.RequestStatus;
@@ -46,16 +48,18 @@ public class BankReportSummaryService {
     private final DonationRepository donations;
     private final DonorRepository donors;
     private final StockPolicy stockPolicy;
+    private final ReportInsightQueries insights;
 
     BankReportSummaryService(BloodInventoryBatchRepository batches, BloodRequestRepository requests,
                              BloodRequestContributionRepository contributions, DonationRepository donations,
-                             DonorRepository donors, StockPolicy stockPolicy) {
+                             DonorRepository donors, StockPolicy stockPolicy, ReportInsightQueries insights) {
         this.batches = batches;
         this.requests = requests;
         this.contributions = contributions;
         this.donations = donations;
         this.donors = donors;
         this.stockPolicy = stockPolicy;
+        this.insights = insights;
     }
 
     public LocalDate stockDate() { return stockPolicy.today(); }
@@ -86,13 +90,16 @@ public class BankReportSummaryService {
             .stream().collect(Collectors.toMap(BloodRequestRepository.UrgencyCount::getUrgency, BloodRequestRepository.UrgencyCount::getTotal));
         long fulfilled = statusCounts.getOrDefault(RequestStatus.FULFILLED, 0L);
         long decided = fulfilled + statusCounts.getOrDefault(RequestStatus.REJECTED, 0L);
+        ReportInsightQueries.RequestInsights extra = insights.requests(bankId, range);
         return new RequestReport(range.from(), range.to(), statusCounts.values().stream().mapToLong(Long::longValue).sum(),
             zeroFilled(RequestStatus.values(), RequestStatus::name, statusCounts), decided,
             decided == 0 ? null : (double) fulfilled / decided,
             requests.countBankReportMultiBank(bankId, range.startInstant(), range.endInstantExclusive()),
             bloodTypes(contributions.sumUnitsForBankByBloodTypeInRange(
                 bankId, range.startInstant(), range.endInstantExclusive()), false),
-            zeroFilled(UrgencyLevel.values(), UrgencyLevel::name, urgencyCounts));
+            zeroFilled(UrgencyLevel.values(), UrgencyLevel::name, urgencyCounts),
+            extra.medianHoursToFill(), extra.urgency(), extra.byMonth(), extra.demandByBloodType(), extra.byHospital(),
+            extra.unitsByBank());
     }
 
     @Transactional(readOnly = true)
@@ -102,15 +109,25 @@ public class BankReportSummaryService {
         List<MonthRow> months = range.months().stream().map(month -> new MonthRow(month.toString(),
             month.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH) + " " + month.getYear(), perMonth.getOrDefault(month, 0L))).toList();
         long total = donations.countByBloodBankIdAndDonationDateBetween(bankId, range.from(), range.to());
+        ReportInsightQueries.DonationInsights extra = insights.donations(bankId, range);
         return new DonationReport(range.from(), range.to(), total, months,
-            List.of(new CountRow(bankName, total)), bloodTypes(donations.countPerBloodTypeAtBankBetween(bankId, range.from(), range.to()), false));
+            List.of(new CountRow(bankName, total)), bloodTypes(donations.countPerBloodTypeAtBankBetween(bankId, range.from(), range.to()), false),
+            extra.firstTimeDonations(), extra.uniqueDonors(), extra.firstTimeByMonth(), insights.appeals(bankId, range));
+    }
+
+    /** Units written off at this bank in the range (Business Rule 24). */
+    @Transactional(readOnly = true)
+    public WriteOffReport writeOffs(UUID bankId, String bankName, ReportRange range) {
+        return insights.writeOffs(bankId, List.of(bankName), range);
     }
 
     @Transactional(readOnly = true)
     public DonorReport donors(UUID bankId, LocalDate today) {
         long total = donors.countBankRoster(bankId);
-        long eligible = donors.countBankRosterEligible(bankId, Donor.eligibilityCutoff(today));
-        return new DonorReport(total, eligible, total - eligible, bloodTypes(donors.countBankRosterByBloodType(bankId), true));
+        LocalDate cutoff = Donor.eligibilityCutoff(today);
+        long eligible = donors.countBankRosterEligible(bankId, cutoff);
+        return new DonorReport(total, eligible, total - eligible, bloodTypes(donors.countBankRosterByBloodType(bankId), true),
+            bloodTypes(donors.countBankRosterEligibleByBloodType(bankId, cutoff), true));
     }
 
     private static Map<BloodType, Long> byBloodType(List<BloodTypeCount> rows) {

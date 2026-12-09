@@ -57,6 +57,7 @@ class ReportSummaryServiceTest {
     @Mock private DonationRepository donationRepository;
     @Mock private DonorRepository donorRepository;
 
+    @Mock private ReportInsightQueries insights;
     @InjectMocks private ReportSummaryService service;
 
     // ---------- stock ----------
@@ -172,6 +173,7 @@ class ReportSummaryServiceTest {
         when(requestRepository.countByUrgencyCreatedBetween(any(), any())).thenReturn(List.of());
         when(contributionRepository.sumUnitsByBloodTypeInRange(range.startInstant(), range.endInstantExclusive()))
             .thenReturn(List.of(typeCount(BloodType.A_POSITIVE, 7), typeCount(BloodType.O_NEGATIVE, 2)));
+        when(insights.requests(null, range)).thenReturn(noRequestInsights());
 
         RequestReport report = service.requests(range);
 
@@ -200,6 +202,7 @@ class ReportSummaryServiceTest {
         when(requestRepository.countByStatusCreatedBetween(any(), any())).thenReturn(List.of());
         when(requestRepository.countByUrgencyCreatedBetween(any(), any())).thenReturn(List.of());
         when(contributionRepository.sumUnitsByBloodTypeInRange(any(), any())).thenReturn(List.of());
+        when(insights.requests(null, range)).thenReturn(noRequestInsights());
 
         RequestReport report = service.requests(range);
 
@@ -217,6 +220,7 @@ class ReportSummaryServiceTest {
             monthCount(LocalDate.of(2026, 1, 1), 4), monthCount(LocalDate.of(2026, 3, 1), 2)));
         when(donationRepository.countPerBankBetween(range.from(), range.to())).thenReturn(List.of());
         when(donationRepository.countPerBloodTypeBetween(range.from(), range.to())).thenReturn(List.of());
+        when(insights.donations(null, range)).thenReturn(new ReportInsightQueries.DonationInsights(0, 0, List.of()));
 
         DonationReport report = service.donations(range);
 
@@ -249,15 +253,21 @@ class ReportSummaryServiceTest {
         for (Class<?> type : ReportDtos.class.getDeclaredClasses()) {
             for (RecordComponent component : type.getRecordComponents()) {
                 String field = component.getName().toLowerCase(Locale.ROOT);
-                // bankName is a facility's name, not a person's.
-                if (field.equals("bankname")) continue;
+                // bankName and hospitalName are a facility's name, not a person's.
+                if (field.equals("bankname") || field.equals("hospitalname")) continue;
                 assertThat(forbidden).as(type.getSimpleName() + "." + component.getName())
                     .noneMatch(field::contains);
             }
         }
-        // CountRow, StockGroupRow, StockBankRow, StockReport, RequestReport, MonthRow,
-        // DonationReport, DonorReport — all scanned above; a new one must be too.
-        assertThat(Arrays.stream(ReportDtos.class.getDeclaredClasses()).filter(Class::isRecord)).hasSize(8);
+        // CountRow, StockGroupRow, StockBankRow, StockReport, RequestReport, UrgencyRow, RequestMonthRow, DemandRow,
+        // HospitalRow, MonthRow, DonationReport, AppealSummary, AppealGroupRow, DonorReport, WriteOffReport,
+        // WriteOffReasonRow — all scanned above; a new one must be too.
+        assertThat(Arrays.stream(ReportDtos.class.getDeclaredClasses()).filter(Class::isRecord)).hasSize(16);
+    }
+
+    /** The request section's extra figures, empty: these tests are about the figures counted beside them. */
+    private static ReportInsightQueries.RequestInsights noRequestInsights() {
+        return new ReportInsightQueries.RequestInsights(null, List.of(), List.of(), List.of(), List.of(), null);
     }
 
     // ---------- projection stand-ins ----------

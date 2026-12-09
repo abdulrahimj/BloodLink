@@ -100,6 +100,7 @@ export function isReportEmpty(section, report) {
     case "requests": return report.total === 0;
     case "donations": return report.total === 0;
     case "donors": return report.total === 0;
+    case "write-offs": return report.totalUnits === 0;
     default: return false;
   }
 }

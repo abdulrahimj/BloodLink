@@ -135,3 +135,8 @@ test("units supplied are the units contributed, summed over blood groups", () =>
   assert.equal(unitsSupplied({ byBloodType: [{ label: "O+", count: 4 }, { label: "A-", count: 3 }] }), 7);
   assert.equal(unitsSupplied(null), null);
 });
+
+test("a write-off report with nothing written off is empty", () => {
+  assert.equal(isReportEmpty("write-offs", { totalUnits: 0 }), true);
+  assert.equal(isReportEmpty("write-offs", { totalUnits: 3 }), false);
+});

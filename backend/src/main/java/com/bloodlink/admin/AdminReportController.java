@@ -26,6 +26,7 @@ import com.bloodlink.admin.report.dto.ReportDtos.DonationReport;
 import com.bloodlink.admin.report.dto.ReportDtos.DonorReport;
 import com.bloodlink.admin.report.dto.ReportDtos.RequestReport;
 import com.bloodlink.admin.report.dto.ReportDtos.StockReport;
+import com.bloodlink.admin.report.dto.ReportDtos.WriteOffReport;
 
 /**
  * "View Reports & Analytics": GET-only, citywide aggregates for administrators,
@@ -105,6 +106,25 @@ public class AdminReportController {
     @GetMapping("/summary/donors")
     public DonorReport donorSummary() {
         return reportSummaryService.donors(LocalDate.now());
+    }
+
+    /** Section 5: units written off at every bank in the range. */
+    @GetMapping("/summary/write-offs")
+    public WriteOffReport writeOffSummary(
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
+    ) {
+        return reportSummaryService.writeOffs(range(from, to));
+    }
+
+    @GetMapping("/summary/write-offs/export")
+    public ResponseEntity<byte[]> exportWriteOffs(
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
+    ) {
+        ReportRange range = range(from, to);
+        return csv(ReportCsv.writeOffs(reportSummaryService.writeOffs(range), null),
+            ReportCsv.fileName("write-offs", range.from(), range.to()));
     }
 
     @GetMapping("/summary/stock/export")

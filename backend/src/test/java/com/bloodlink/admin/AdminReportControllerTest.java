@@ -69,7 +69,7 @@ class AdminReportControllerTest {
     void anExportIsANamedUtf8CsvAttachmentForTheRangeAsked() throws Exception {
         LocalDate from = LocalDate.of(2026, 1, 1);
         LocalDate to = LocalDate.of(2026, 1, 31);
-        when(reportSummaryService.donations(any())).thenReturn(new DonationReport(from, to, 0, List.of(), List.of(), List.of()));
+        when(reportSummaryService.donations(any())).thenReturn(new DonationReport(from, to, 0, List.of(), List.of(), List.of(), 0, 0, List.of(), null));
 
         mockMvc.perform(get("/api/admin/reports/summary/donations/export").param("from", "2026-01-01").param("to", "2026-01-31"))
             .andExpect(status().isOk())

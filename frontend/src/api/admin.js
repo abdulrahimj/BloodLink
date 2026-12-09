@@ -139,11 +139,17 @@ export function getDonorReport() {
   return apiRequest('/api/admin/reports/summary/donors');
 }
 
+/** GET /api/admin/reports/summary/write-offs — units written off within the range, by reason, group, bank, month. */
+export function getWriteOffReport(range) {
+  return apiRequest(`/api/admin/reports/summary/write-offs${rangeQuery(range)}`);
+}
+
 /**
  * GET .../summary/{section}/export: the section's CSV from the server; resolves to { blob, fileName }.
+ * Requests, donations and write-offs cover the period; stock and donors are as of today.
  */
 export function downloadReportCsv(section, range) {
-  const query = section === 'requests' || section === 'donations' ? rangeQuery(range) : '';
+  const query = ['requests', 'donations', 'write-offs'].includes(section) ? rangeQuery(range) : '';
   return apiDownload(`/api/admin/reports/summary/${section}/export${query}`);
 }
 

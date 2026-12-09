@@ -52,8 +52,30 @@ public final class ReportDtos {
         Double fulfilmentRate,
         long filledByMoreThanOneBank,
         List<CountRow> byBloodType,
-        List<CountRow> byUrgency
+        List<CountRow> byUrgency,
+        Double medianHoursToFill,
+        List<UrgencyRow> urgency,
+        List<RequestMonthRow> byMonth,
+        List<DemandRow> demandByBloodType,
+        List<HospitalRow> byHospital,
+        List<CountRow> unitsByBank
     ) {}
+
+    /** One urgency level's requests raised in the range: how they ended, the fulfilment rate (null when none was
+     *  decided) and the median hours from being raised to being filled (null when none was filled). */
+    public record UrgencyRow(String urgency, long raised, long fulfilled, long rejected, Double fulfilmentRate,
+                             Double medianHoursToFill) {}
+
+    /** One calendar month: requests raised in it (by created_at) and requests filled in it (by closed_at). */
+    public record RequestMonthRow(String month, String label, long raised, long fulfilled) {}
+
+    /** One blood group's demand: units asked for by the requests raised in the range that were not cancelled, and
+     *  the units those requests have received from every bank. */
+    public record DemandRow(String bloodType, long unitsRequested, long unitsReceived) {}
+
+    /** One hospital's requests raised in the range: how many, how they ended, and units (cancelled ones left out). */
+    public record HospitalRow(String hospitalName, long requests, long fulfilled, long rejected, long unitsRequested,
+                              long unitsReceived) {}
 
     /** One calendar month: "2026-10", "Oct 2026", and its donation count. */
     public record MonthRow(String month, String label, long count) {}
@@ -65,14 +87,40 @@ public final class ReportDtos {
         long total,
         List<MonthRow> byMonth,
         List<CountRow> byBank,
-        List<CountRow> byBloodType
+        List<CountRow> byBloodType,
+        long firstTimeDonations,
+        long uniqueDonors,
+        List<MonthRow> firstTimeByMonth,
+        AppealSummary appeals
     ) {}
 
-    /** Section 4. {@code eligible + inRecovery == total}. */
+    /** Donation appeals sent in the range: appeals, donors they reached, donors who said they could donate. */
+    public record AppealSummary(long appealsSent, long donorsReached, long donorsAccepted, List<AppealGroupRow> byBloodType) {}
+
+    /** One blood group's appeals. */
+    public record AppealGroupRow(String bloodType, long appealsSent, long donorsReached, long donorsAccepted) {}
+
+    /** Section 4. {@code eligible + inRecovery == total}; {@code eligibleByBloodType} follows {@code byBloodType}'s rows. */
     public record DonorReport(
         long total,
         long eligible,
         long inRecovery,
-        List<CountRow> byBloodType
+        List<CountRow> byBloodType,
+        List<CountRow> eligibleByBloodType
     ) {}
+
+    /** Section 5: units written off in the range (Business Rule 24), by reason, blood group, bank and month. */
+    public record WriteOffReport(
+        LocalDate from,
+        LocalDate to,
+        long totalUnits,
+        long entries,
+        List<WriteOffReasonRow> byReason,
+        List<CountRow> byBloodType,
+        List<CountRow> byBank,
+        List<MonthRow> byMonth
+    ) {}
+
+    /** One reason ("EXPIRED", "Expired"): units written off for it and how many write-offs that took. */
+    public record WriteOffReasonRow(String reason, String label, long units, long entries) {}
 }

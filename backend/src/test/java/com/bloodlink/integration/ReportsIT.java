@@ -33,7 +33,14 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bloodlink.admin.dto.MonthlyDonorRegistrationTotal;
 import com.bloodlink.admin.dto.DashboardStockAlertsResponse;
 import com.bloodlink.admin.dto.DashboardStockResponse;
+import com.bloodlink.admin.report.dto.ReportDtos.AppealGroupRow;
 import com.bloodlink.admin.report.dto.ReportDtos.CountRow;
+import com.bloodlink.admin.report.dto.ReportDtos.DemandRow;
+import com.bloodlink.admin.report.dto.ReportDtos.HospitalRow;
+import com.bloodlink.admin.report.dto.ReportDtos.RequestMonthRow;
+import com.bloodlink.admin.report.dto.ReportDtos.UrgencyRow;
+import com.bloodlink.admin.report.dto.ReportDtos.WriteOffReasonRow;
+import com.bloodlink.admin.report.dto.ReportDtos.WriteOffReport;
 import com.bloodlink.admin.report.dto.ReportDtos.DonationReport;
 import com.bloodlink.admin.report.dto.ReportDtos.DonorReport;
 import com.bloodlink.admin.report.dto.ReportDtos.RequestReport;
@@ -42,19 +49,24 @@ import com.bloodlink.admin.report.dto.ReportDtos.StockReport;
 import com.bloodlink.auth.dto.AuthResponse;
 import com.bloodlink.auth.dto.LoginRequest;
 import com.bloodlink.common.PhoneNumber;
+import com.bloodlink.domain.BatchWriteOff;
 import com.bloodlink.domain.BloodBank;
 import com.bloodlink.domain.BloodInventoryBatch;
 import com.bloodlink.domain.BloodRequest;
 import com.bloodlink.domain.BloodRequestContribution;
 import com.bloodlink.domain.Donation;
 import com.bloodlink.domain.Donor;
+import com.bloodlink.domain.Notification;
 import com.bloodlink.domain.User;
 import com.bloodlink.domain.enums.BloodType;
 import com.bloodlink.domain.enums.Gender;
+import com.bloodlink.domain.enums.NotificationType;
 import com.bloodlink.domain.enums.RequestStatus;
 import com.bloodlink.domain.enums.Role;
 import com.bloodlink.domain.enums.StockStatus;
 import com.bloodlink.domain.enums.UrgencyLevel;
+import com.bloodlink.domain.enums.WriteOffReason;
+import com.bloodlink.repository.BatchWriteOffRepository;
 import com.bloodlink.repository.BloodBankRepository;
 import com.bloodlink.repository.BloodInventoryBatchRepository;
 import com.bloodlink.repository.BloodRequestContributionRepository;
@@ -62,6 +74,7 @@ import com.bloodlink.repository.BloodRequestRepository;
 import com.bloodlink.repository.DonationRepository;
 import com.bloodlink.repository.DonorRepository;
 import com.bloodlink.repository.HospitalRepository;
+import com.bloodlink.repository.NotificationRepository;
 import com.bloodlink.repository.UserRepository;
 import com.bloodlink.stock.StockPolicy;
 
@@ -96,6 +109,8 @@ class ReportsIT {
     @Autowired private BloodInventoryBatchRepository batchRepository;
     @Autowired private BloodRequestRepository requestRepository;
     @Autowired private BloodRequestContributionRepository contributionRepository;
+    @Autowired private NotificationRepository notificationRepository;
+    @Autowired private BatchWriteOffRepository batchWriteOffRepository;
 
     private String mark;
     private String adminToken;
@@ -571,6 +586,241 @@ class ReportsIT {
     }
 
     // ---------- seed helpers ----------
+
+    // ---------- 5. the deeper figures (step 2 of the Reports redesign) ----------
+
+    /** Seven requests with known answers, in 2001 (nothing else in the test database is dated then). */
+    private record InsightData(BloodBank first, BloodBank second, com.bloodlink.domain.Hospital hospitalOne,
+                               com.bloodlink.domain.Hospital hospitalTwo) {}
+
+    private InsightData insightRequests() {
+        BloodBank first = bank("Insight Bank One " + mark);
+        BloodBank second = bank("Insight Bank Two " + mark);
+        List<com.bloodlink.domain.Hospital> hospitals = hospitalRepository.findAllByOrderByNameAsc();
+        com.bloodlink.domain.Hospital one = hospitals.get(0);
+        com.bloodlink.domain.Hospital two = hospitals.get(1);
+
+        // Filled in 2 hours, by two banks.
+        BloodRequest a = reportRequest(BloodType.O_POSITIVE, UrgencyLevel.EMERGENCY, RequestStatus.PENDING, 4, "2001-03-10T09:00:00Z", one);
+        contribution(a, first, 3, Instant.parse("2001-03-10T10:00:00Z"));
+        contribution(a, second, 1, Instant.parse("2001-03-10T11:00:00Z"));
+        a.close(RequestStatus.FULFILLED, Instant.parse("2001-03-10T11:00:00Z"));
+        // Filled in 6 hours.
+        BloodRequest b = reportRequest(BloodType.O_POSITIVE, UrgencyLevel.EMERGENCY, RequestStatus.PENDING, 4, "2001-03-12T00:00:00Z", one);
+        contribution(b, first, 4, Instant.parse("2001-03-12T06:00:00Z"));
+        b.close(RequestStatus.FULFILLED, Instant.parse("2001-03-12T06:00:00Z"));
+        // Filled in 744 hours (31 days), in May.
+        BloodRequest c = reportRequest(BloodType.A_POSITIVE, UrgencyLevel.ROUTINE, RequestStatus.PENDING, 4, "2001-04-01T00:00:00Z", one);
+        contribution(c, second, 4, Instant.parse("2001-05-02T00:00:00Z"));
+        c.close(RequestStatus.FULFILLED, Instant.parse("2001-05-02T00:00:00Z"));
+        // Rejected.
+        BloodRequest d = reportRequest(BloodType.B_POSITIVE, UrgencyLevel.URGENT, RequestStatus.PENDING, 2, "2001-04-10T00:00:00Z", two);
+        d.close(RequestStatus.REJECTED, Instant.parse("2001-04-11T00:00:00Z"));
+        // Cancelled after 2 units: its units are left out of demand.
+        BloodRequest e = reportRequest(BloodType.O_POSITIVE, UrgencyLevel.ROUTINE, RequestStatus.PARTIALLY_FULFILLED, 5, "2001-06-01T00:00:00Z", two);
+        contribution(e, first, 2, Instant.parse("2001-06-01T01:00:00Z"));
+        e.cancel(com.bloodlink.domain.enums.RequestCancellationReason.NO_LONGER_NEEDED, null,
+            user("Insight Ward Staff " + mark, Role.HOSPITAL_STAFF), Instant.parse("2001-06-02T00:00:00Z"));
+        // Still open.
+        reportRequest(BloodType.O_POSITIVE, UrgencyLevel.URGENT, RequestStatus.PENDING, 3, "2001-07-01T00:00:00Z", two);
+        // Outside the range.
+        BloodRequest g = reportRequest(BloodType.O_POSITIVE, UrgencyLevel.EMERGENCY, RequestStatus.PENDING, 1, "2002-01-01T00:00:00Z", one);
+        contribution(g, first, 1, Instant.parse("2002-01-01T01:00:00Z"));
+        g.close(RequestStatus.FULFILLED, Instant.parse("2002-01-01T01:00:00Z"));
+        flush();
+        return new InsightData(first, second, one, two);
+    }
+
+    @Test
+    void requestInsightsGiveFillTimesUrgencyMonthsDemandHospitalsAndBankShares() throws Exception {
+        InsightData data = insightRequests();
+
+        RequestReport report = page("/api/admin/reports/summary/requests?from=2001-01-01&to=2001-12-31", RequestReport.class);
+
+        // Filled in 2, 6 and 744 hours: the median is 6.
+        assertThat(report.medianHoursToFill()).isEqualTo(6.0);
+        assertThat(report.urgency()).containsExactly(
+            new UrgencyRow("ROUTINE", 2, 1, 0, 1.0, 744.0),
+            new UrgencyRow("URGENT", 2, 0, 1, 0.0, null),
+            new UrgencyRow("EMERGENCY", 2, 2, 0, 1.0, 4.0));
+        assertThat(report.byMonth()).hasSize(12);
+        assertThat(report.byMonth()).filteredOn(m -> m.raised() > 0 || m.fulfilled() > 0).containsExactly(
+            new RequestMonthRow("2001-03", "Mar 2001", 2, 2),
+            new RequestMonthRow("2001-04", "Apr 2001", 2, 0),
+            new RequestMonthRow("2001-05", "May 2001", 0, 1),
+            new RequestMonthRow("2001-06", "Jun 2001", 1, 0),
+            new RequestMonthRow("2001-07", "Jul 2001", 1, 0));
+        // O+: 4 + 4 + 3 asked for (the cancelled 5 left out), 3 + 1 + 4 received.
+        assertThat(report.demandByBloodType()).hasSize(8).contains(
+            new DemandRow("O+", 11, 8), new DemandRow("A+", 4, 4), new DemandRow("B+", 2, 0), new DemandRow("O-", 0, 0));
+        assertThat(report.byHospital()).contains(
+            new HospitalRow(data.hospitalOne().getName(), 3, 3, 0, 12, 12),
+            new HospitalRow(data.hospitalTwo().getName(), 3, 0, 1, 5, 0));
+        // Units given in 2001: the first bank 3 + 4 + 2, the second 1 + 4; every bank listed.
+        assertThat(count(report.unitsByBank(), data.first().getName())).isEqualTo(9);
+        assertThat(count(report.unitsByBank(), data.second().getName())).isEqualTo(5);
+        assertThat(report.unitsByBank()).hasSize(bloodBankRepository.findAllByOrderByNameAsc().size());
+    }
+
+    @Test
+    void aBanksRequestInsightsCoverOnlyTheRequestsItContributedTo() throws Exception {
+        InsightData data = insightRequests();
+        User staff = user("Insight Bank Staff " + mark, Role.BLOOD_BANK_STAFF);
+        staff.setBloodBank(data.first());
+        userRepository.save(staff);
+        flush();
+
+        MvcResult result = mockMvc.perform(get("/api/blood-banks/" + data.first().getId() + "/reports/summary/requests")
+                .param("from", "2001-01-01").param("to", "2001-12-31")
+                .header("Authorization", bearer(signIn(staff))))
+            .andExpect(status().isOk())
+            .andReturn();
+        RequestReport report = objectMapper.readValue(result.getResponse().getContentAsString(), RequestReport.class);
+
+        // The first bank gave to a, b and the cancelled e: filled in 2 and 6 hours.
+        assertThat(report.medianHoursToFill()).isEqualTo(4.0);
+        assertThat(report.urgency()).extracting(UrgencyRow::raised).containsExactly(1L, 0L, 2L);
+        assertThat(report.demandByBloodType()).contains(new DemandRow("O+", 8, 8), new DemandRow("A+", 0, 0));
+        assertThat(report.unitsByBank()).isNull();
+    }
+
+    @Test
+    void donationInsightsCountFirstTimeDonorsAndAppealsCitywideAndForOneBank() throws Exception {
+        BloodBank first = bank("Insight Donation Bank One " + mark);
+        BloodBank second = bank("Insight Donation Bank Two " + mark);
+        Donor x = donor("Insight Donor X " + mark, BloodType.O_POSITIVE, null);
+        Donor y = donor("Insight Donor Y " + mark, BloodType.O_POSITIVE, null);
+        Donor z = donor("Insight Donor Z " + mark, BloodType.A_NEGATIVE, null);
+        donation(x, first, LocalDate.of(2000, 12, 1), BloodType.O_POSITIVE);    // before the range
+        donation(x, first, LocalDate.of(2001, 2, 1), BloodType.O_POSITIVE);     // repeat
+        donation(y, second, LocalDate.of(2001, 2, 10), BloodType.O_POSITIVE);   // first time
+        donation(y, first, LocalDate.of(2001, 5, 10), BloodType.O_POSITIVE);    // repeat, at another bank
+        donation(z, first, LocalDate.of(2001, 3, 5), BloodType.A_NEGATIVE);     // first time
+
+        // Three appeals: two from the first bank for O+ (rows milliseconds apart, then six hours later), one from the
+        // second bank for A-. Two donors said they could donate.
+        appeal(first, BloodType.O_POSITIVE, "2001-03-01T10:00:00.000Z", x.getUser(), true);
+        appeal(first, BloodType.O_POSITIVE, "2001-03-01T10:00:00.010Z", y.getUser(), false);
+        appeal(first, BloodType.O_POSITIVE, "2001-03-01T10:00:00.020Z", z.getUser(), false);
+        appeal(first, BloodType.O_POSITIVE, "2001-03-01T16:00:00.000Z", x.getUser(), false);
+        appeal(first, BloodType.O_POSITIVE, "2001-03-01T16:00:00.005Z", y.getUser(), false);
+        appeal(second, BloodType.A_NEGATIVE, "2001-04-01T09:00:00.000Z", z.getUser(), true);
+        appeal(second, BloodType.A_NEGATIVE, "2002-01-01T09:00:00.000Z", z.getUser(), true);   // outside
+        flush();
+
+        DonationReport city = page("/api/admin/reports/summary/donations?from=2001-01-01&to=2001-12-31", DonationReport.class);
+        assertThat(city.total()).isEqualTo(4);
+        assertThat(city.firstTimeDonations()).isEqualTo(2);
+        assertThat(city.uniqueDonors()).isEqualTo(3);
+        assertThat(city.firstTimeByMonth()).hasSize(12).filteredOn(m -> m.count() > 0)
+            .extracting(m -> m.label() + " " + m.count()).containsExactly("Feb 2001 1", "Mar 2001 1");
+        assertThat(city.appeals().appealsSent()).isEqualTo(3);
+        assertThat(city.appeals().donorsReached()).isEqualTo(6);
+        assertThat(city.appeals().donorsAccepted()).isEqualTo(2);
+        assertThat(city.appeals().byBloodType()).hasSize(8).contains(
+            new AppealGroupRow("O+", 2, 5, 1), new AppealGroupRow("A-", 1, 1, 1), new AppealGroupRow("B+", 0, 0, 0));
+
+        User staff = user("Insight Donation Staff " + mark, Role.BLOOD_BANK_STAFF);
+        staff.setBloodBank(first);
+        userRepository.save(staff);
+        flush();
+        MvcResult result = mockMvc.perform(get("/api/blood-banks/" + first.getId() + "/reports/summary/donations")
+                .param("from", "2001-01-01").param("to", "2001-12-31")
+                .header("Authorization", bearer(signIn(staff))))
+            .andExpect(status().isOk())
+            .andReturn();
+        DonationReport bank = objectMapper.readValue(result.getResponse().getContentAsString(), DonationReport.class);
+        // At the first bank: X's repeat, Y's repeat (her first was elsewhere) and Z's first.
+        assertThat(bank.total()).isEqualTo(3);
+        assertThat(bank.firstTimeDonations()).isEqualTo(1);
+        assertThat(bank.uniqueDonors()).isEqualTo(3);
+        assertThat(bank.appeals().appealsSent()).isEqualTo(2);
+        assertThat(bank.appeals().donorsReached()).isEqualTo(5);
+        assertThat(bank.appeals().donorsAccepted()).isEqualTo(1);
+    }
+
+    @Test
+    void writeOffsAreCountedByReasonGroupBankAndMonthAndABankSeesOnlyItsOwn() throws Exception {
+        BloodBank first = bank("Insight Waste Bank One " + mark);
+        BloodBank second = bank("Insight Waste Bank Two " + mark);
+        User staff = user("Insight Waste Staff " + mark, Role.BLOOD_BANK_STAFF);
+        staff.setBloodBank(first);
+        userRepository.save(staff);
+        BloodInventoryBatch oPositive = stock(first, BloodType.O_POSITIVE, 10, STOCK_TODAY.plusDays(30));
+        BloodInventoryBatch aPositive = stock(second, BloodType.A_POSITIVE, 10, STOCK_TODAY.plusDays(30));
+        writeOff(oPositive, 3, WriteOffReason.EXPIRED, staff, "2001-02-01T09:00:00Z");
+        writeOff(oPositive, 2, WriteOffReason.DAMAGED, staff, "2001-02-15T09:00:00Z");
+        writeOff(aPositive, 4, WriteOffReason.FAILED_TESTING, staff, "2001-03-01T09:00:00Z");
+        writeOff(oPositive, 1, WriteOffReason.EXPIRED, staff, "2002-01-01T00:00:00Z");   // outside
+        flush();
+
+        WriteOffReport city = page("/api/admin/reports/summary/write-offs?from=2001-01-01&to=2001-12-31", WriteOffReport.class);
+        assertThat(city.totalUnits()).isEqualTo(9);
+        assertThat(city.entries()).isEqualTo(3);
+        assertThat(city.byReason()).containsExactly(
+            new WriteOffReasonRow("EXPIRED", "Expired", 3, 1),
+            new WriteOffReasonRow("DAMAGED", "Damaged", 2, 1),
+            new WriteOffReasonRow("FAILED_TESTING", "Failed testing", 4, 1),
+            new WriteOffReasonRow("DATA_ENTRY_ERROR", "Data entry error", 0, 0),
+            new WriteOffReasonRow("OTHER", "Other", 0, 0));
+        assertThat(city.byBloodType()).hasSize(8).contains(new CountRow("O+", 5), new CountRow("A+", 4), new CountRow("B+", 0));
+        assertThat(count(city.byBank(), first.getName())).isEqualTo(5);
+        assertThat(count(city.byBank(), second.getName())).isEqualTo(4);
+        assertThat(city.byMonth()).hasSize(12).filteredOn(m -> m.count() > 0)
+            .extracting(m -> m.label() + " " + m.count()).containsExactly("Feb 2001 5", "Mar 2001 4");
+        assertThat(raw("/api/admin/reports/summary/write-offs/export?from=2001-01-01&to=2001-12-31"))
+            .contains("\"Units written off\",9\r\n").contains("\"Failed testing\",4,1\r\n");
+
+        String staffToken = signIn(staff);
+        MvcResult result = mockMvc.perform(get("/api/blood-banks/" + first.getId() + "/reports/summary/write-offs")
+                .param("from", "2001-01-01").param("to", "2001-12-31")
+                .header("Authorization", bearer(staffToken)))
+            .andExpect(status().isOk())
+            .andReturn();
+        WriteOffReport own = objectMapper.readValue(result.getResponse().getContentAsString(), WriteOffReport.class);
+        assertThat(own.totalUnits()).isEqualTo(5);
+        assertThat(own.byBank()).containsExactly(new CountRow(first.getName(), 5));
+
+        // Another bank's figures, and the citywide ones, are refused.
+        mockMvc.perform(get("/api/blood-banks/" + second.getId() + "/reports/summary/write-offs")
+                .header("Authorization", bearer(staffToken)))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/reports/summary/write-offs").header("Authorization", bearer(staffToken)))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void eligibleDonorsPerGroupAddUpToTheEligibleTotal() throws Exception {
+        donor("Insight Eligible " + mark, BloodType.B_NEGATIVE, null);
+        donor("Insight Recovering " + mark, BloodType.B_NEGATIVE, TODAY.minusDays(10));
+        flush();
+
+        DonorReport report = page("/api/admin/reports/summary/donors", DonorReport.class);
+
+        assertThat(report.eligibleByBloodType()).hasSize(9);
+        assertThat(report.eligibleByBloodType().stream().mapToLong(CountRow::count).sum()).isEqualTo(report.eligible());
+        for (int i = 0; i < 9; i++) {
+            assertThat(report.eligibleByBloodType().get(i).label()).isEqualTo(report.byBloodType().get(i).label());
+            assertThat(report.eligibleByBloodType().get(i).count()).isLessThanOrEqualTo(report.byBloodType().get(i).count());
+        }
+    }
+
+    private void appeal(BloodBank bank, BloodType type, String createdAt, User recipient, boolean accepted) {
+        Notification notification = new Notification();
+        notification.setRecipient(recipient);
+        notification.setSourceBloodBank(bank);
+        notification.setBloodType(type);
+        notification.setType(NotificationType.DONATION_APPEAL);
+        notification.setMessage(bank.getName() + " needs " + type.getLabel() + " donors.");
+        notification.setAccepted(accepted);
+        notification.setCreatedAt(Instant.parse(createdAt));
+        notificationRepository.save(notification);
+    }
+
+    private void writeOff(BloodInventoryBatch batch, int units, WriteOffReason reason, User by, String at) {
+        batch.deductUnits(units);
+        batchWriteOffRepository.save(BatchWriteOff.record(batch, units, reason, null, by, Instant.parse(at)));
+    }
 
     private BloodBank bank(String name) {
         BloodBank bank = new BloodBank();

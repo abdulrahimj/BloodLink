@@ -26,6 +26,7 @@ import com.bloodlink.admin.report.dto.ReportDtos.RequestReport;
 import com.bloodlink.admin.report.dto.ReportDtos.StockBankRow;
 import com.bloodlink.admin.report.dto.ReportDtos.StockGroupRow;
 import com.bloodlink.admin.report.dto.ReportDtos.StockReport;
+import com.bloodlink.admin.report.dto.ReportDtos.WriteOffReport;
 import com.bloodlink.domain.Donor;
 import com.bloodlink.domain.enums.BloodType;
 import com.bloodlink.domain.enums.RequestStatus;
@@ -54,6 +55,7 @@ public class ReportSummaryService {
     private final DonationRepository donationRepository;
     private final DonorRepository donorRepository;
     private final StockPolicy stockPolicy;
+    private final ReportInsightQueries insights;
 
     ReportSummaryService(
         BloodInventoryBatchRepository batchRepository,
@@ -62,7 +64,8 @@ public class ReportSummaryService {
         BloodRequestContributionRepository contributionRepository,
         DonationRepository donationRepository,
         DonorRepository donorRepository,
-        StockPolicy stockPolicy
+        StockPolicy stockPolicy,
+        ReportInsightQueries insights
     ) {
         this.batchRepository = batchRepository;
         this.bloodBankRepository = bloodBankRepository;
@@ -71,6 +74,7 @@ public class ReportSummaryService {
         this.donationRepository = donationRepository;
         this.donorRepository = donorRepository;
         this.stockPolicy = stockPolicy;
+        this.insights = insights;
     }
 
     /**
@@ -201,6 +205,7 @@ public class ReportSummaryService {
 
         long fulfilled = byStatus.getOrDefault(RequestStatus.FULFILLED, 0L);
         long decided = fulfilled + byStatus.getOrDefault(RequestStatus.REJECTED, 0L);
+        ReportInsightQueries.RequestInsights extra = insights.requests(null, range);
 
         return new RequestReport(
             range.from(),
@@ -212,7 +217,13 @@ public class ReportSummaryService {
             requestRepository.countFilledByMoreThanOneBankCreatedBetween(range.startInstant(), range.endInstantExclusive()),
             bloodTypeRows(contributionRepository.sumUnitsByBloodTypeInRange(
                 range.startInstant(), range.endInstantExclusive()), false),
-            zeroFilled(UrgencyLevel.values(), UrgencyLevel::name, byUrgency)
+            zeroFilled(UrgencyLevel.values(), UrgencyLevel::name, byUrgency),
+            extra.medianHoursToFill(),
+            extra.urgency(),
+            extra.byMonth(),
+            extra.demandByBloodType(),
+            extra.byHospital(),
+            extra.unitsByBank()
         );
     }
 
@@ -241,14 +252,26 @@ public class ReportSummaryService {
             .map(row -> new CountRow(row.getLabel(), row.getTotal()))
             .toList();
 
+        ReportInsightQueries.DonationInsights extra = insights.donations(null, range);
         return new DonationReport(
             range.from(),
             range.to(),
             months.stream().mapToLong(MonthRow::count).sum(),
             months,
             perBank,
-            bloodTypeRows(donationRepository.countPerBloodTypeBetween(range.from(), range.to()), false)
+            bloodTypeRows(donationRepository.countPerBloodTypeBetween(range.from(), range.to()), false),
+            extra.firstTimeDonations(),
+            extra.uniqueDonors(),
+            extra.firstTimeByMonth(),
+            insights.appeals(null, range)
         );
+    }
+
+    /** Section 5: units written off at every bank in the range, every bank listed by name. */
+    @Transactional(readOnly = true)
+    public WriteOffReport writeOffs(ReportRange range) {
+        List<String> banks = bloodBankRepository.findAllByOrderByNameAsc().stream().map(bank -> bank.getName()).toList();
+        return insights.writeOffs(null, banks, range);
     }
 
     /**
@@ -258,8 +281,10 @@ public class ReportSummaryService {
     @Transactional(readOnly = true)
     public DonorReport donors(LocalDate today) {
         long total = donorRepository.count();
-        long eligible = donorRepository.countEligibleBefore(Donor.eligibilityCutoff(today));
-        return new DonorReport(total, eligible, total - eligible, bloodTypeRows(donorRepository.countByBloodType(), true));
+        LocalDate cutoff = Donor.eligibilityCutoff(today);
+        long eligible = donorRepository.countEligibleBefore(cutoff);
+        return new DonorReport(total, eligible, total - eligible, bloodTypeRows(donorRepository.countByBloodType(), true),
+            bloodTypeRows(donorRepository.countEligibleByBloodType(cutoff), true));
     }
 
     // ---------- filling the gaps an aggregate leaves ----------

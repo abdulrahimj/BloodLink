@@ -78,3 +78,50 @@ test("the stock grid lists each bank, then an all-banks row citywide but not for
   assert.equal(stockGridRows({ ...stock, banks: [stock.banks[0]] }, true).length, 1);
   assert.equal(describeStockCell("A Bank", { bloodType: "O+", units: 1, status: "CRITICAL" }), "A Bank, O+: 1 unit, Critical");
 });
+
+test("a time to fill reads in minutes, hours or days, and says when there is none", async () => {
+  const { formatHours } = await import("./reportCharts.js");
+  assert.equal(formatHours(null), "No data");
+  assert.equal(formatHours(0), "Under 1 min");
+  assert.equal(formatHours(0.75), "45 min");
+  assert.equal(formatHours(1), "1 hour");
+  assert.equal(formatHours(5.46), "5.5 hours");
+  assert.equal(formatHours(47.9), "47.9 hours");
+  assert.equal(formatHours(60), "2.5 days");
+});
+
+test("bank shares are largest first, but each bank keeps its colour whichever is larger", async () => {
+  const { bankShareParts } = await import("./reportCharts.js");
+  const one = bankShareParts([{ label: "Makeni", count: 3 }, { label: "Holy Spirit", count: 9 }]);
+  const two = bankShareParts([{ label: "Makeni", count: 9 }, { label: "Holy Spirit", count: 3 }]);
+  assert.deepEqual(one.map((p) => p.label), ["Holy Spirit", "Makeni"]);
+  assert.deepEqual(two.map((p) => p.label), ["Makeni", "Holy Spirit"]);
+  assert.equal(one.find((p) => p.label === "Makeni").colour, two.find((p) => p.label === "Makeni").colour);
+  assert.notEqual(one[0].colour, one[1].colour);
+  assert.deepEqual(bankShareParts(null), []);
+});
+
+test("the costliest write-off reason is found, and there is none when nothing was written off", async () => {
+  const { topWriteOffReason, writeOffReasonColour } = await import("./reportCharts.js");
+  const report = { byReason: [{ reason: "EXPIRED", units: 4 }, { reason: "DAMAGED", units: 4 }, { reason: "OTHER", units: 1 }] };
+  assert.equal(topWriteOffReason(report).reason, "EXPIRED");
+  assert.equal(topWriteOffReason({ byReason: [{ reason: "EXPIRED", units: 0 }] }), null);
+  assert.equal(writeOffReasonColour("EXPIRED"), REPORT_COLOURS.amber);
+  assert.equal(writeOffReasonColour("SOMETHING"), REPORT_COLOURS.grey);
+});
+
+test("eligible donors are set against units asked for, group by group, with the thinnest cover found", async () => {
+  const { donorsAgainstDemand, thinnestCover } = await import("./reportCharts.js");
+  const rows = donorsAgainstDemand(
+    { eligibleByBloodType: [{ label: "O+", count: 30 }, { label: "O-", count: 2 }, { label: "Unknown", count: 5 }] },
+    { demandByBloodType: [{ bloodType: "O+", unitsRequested: 12 }, { bloodType: "O-", unitsRequested: 4 }, { bloodType: "A+", unitsRequested: 0 }] },
+  );
+  assert.deepEqual(rows, [
+    { label: "O+", eligible: 30, requested: 12, cover: 2.5 },
+    { label: "O-", eligible: 2, requested: 4, cover: 0.5 },
+    { label: "A+", eligible: 0, requested: 0, cover: null },
+  ]);
+  assert.equal(thinnestCover(rows).label, "O-");
+  assert.equal(thinnestCover([{ label: "A+", cover: null }]), null);
+  assert.deepEqual(donorsAgainstDemand(null, null), []);
+});

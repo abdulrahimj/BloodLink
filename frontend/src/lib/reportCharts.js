@@ -125,3 +125,69 @@ export function describeStockCell(bankName, cell) {
   const units = `${cell.units.toLocaleString("en-GB")} unit${cell.units === 1 ? "" : "s"}`;
   return `${bankName}, ${cell.bloodType}: ${units}, ${describeStockStatus(cell.status).label}`;
 }
+
+// ---------- step 2: the deeper figures ----------
+
+/**
+ * A median time to fill, in hours from the server, in words: "45 min", "1 hour", "5.5 hours", "2.5 days", or
+ * "No data" when nothing was filled. Under two days reads in hours, since a ward thinks in hours.
+ */
+export function formatHours(hours) {
+  if (hours == null || Number.isNaN(hours)) return "No data";
+  if (hours < 1) return hours <= 0 ? "Under 1 min" : `${Math.max(1, Math.round(hours * 60))} min`;
+  if (hours < 48) {
+    const rounded = Math.round(hours * 10) / 10;
+    return `${rounded.toLocaleString("en-GB")} hour${rounded === 1 ? "" : "s"}`;
+  }
+  return `${(Math.round((hours / 24) * 10) / 10).toLocaleString("en-GB")} days`;
+}
+
+/** Colours that follow the bank, never its rank: banks are coloured in alphabetical order, so a period in which
+ *  another bank gave more does not repaint either. */
+const SERIES_ORDER = [REPORT_COLOURS.navy, REPORT_COLOURS.blue, REPORT_COLOURS.amber, REPORT_COLOURS.green, REPORT_COLOURS.red];
+
+/** Each bank's share of the units given, as SegmentBar parts: largest first, colour by name. */
+export function bankShareParts(unitsByBank) {
+  if (!unitsByBank) return [];
+  const byName = [...unitsByBank].map((r) => r.label).sort((a, b) => a.localeCompare(b));
+  return [...unitsByBank]
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+    .map((row) => ({
+      key: row.label, label: row.label, value: row.count,
+      colour: SERIES_ORDER[byName.indexOf(row.label) % SERIES_ORDER.length],
+    }));
+}
+
+/** Why units were written off, each with a fixed colour (labels always beside them). */
+const WRITE_OFF_COLOURS = {
+  EXPIRED: REPORT_COLOURS.amber, DAMAGED: REPORT_COLOURS.red, FAILED_TESTING: REPORT_COLOURS.blue,
+  DATA_ENTRY_ERROR: REPORT_COLOURS.grey, OTHER: REPORT_COLOURS.navy,
+};
+export function writeOffReasonColour(reason) {
+  return WRITE_OFF_COLOURS[reason] ?? REPORT_COLOURS.grey;
+}
+
+/** The reason that cost the most units, or null when nothing was written off. Ties go to the earlier reason. */
+export function topWriteOffReason(report) {
+  return (report?.byReason ?? []).reduce((best, r) => (r.units > (best?.units ?? 0) ? r : best), null);
+}
+
+/**
+ * Eligible donors today against units asked for in the period, per blood group (the eight groups; "Unknown" donors
+ * have no group to match). `cover` is donors per unit requested, null when nothing was asked for.
+ */
+export function donorsAgainstDemand(donorReport, requestReport) {
+  const eligible = new Map((donorReport?.eligibleByBloodType ?? []).map((r) => [r.label, r.count]));
+  return (requestReport?.demandByBloodType ?? []).map((d) => {
+    const donors = eligible.get(d.bloodType) ?? 0;
+    return {
+      label: d.bloodType, eligible: donors, requested: d.unitsRequested,
+      cover: d.unitsRequested ? Math.round((donors / d.unitsRequested) * 10) / 10 : null,
+    };
+  });
+}
+
+/** The blood group with the fewest eligible donors per unit asked for, or null when nothing was asked for. */
+export function thinnestCover(rows) {
+  return rows.filter((r) => r.cover != null).reduce((worst, r) => (worst == null || r.cover < worst.cover ? r : worst), null);
+}

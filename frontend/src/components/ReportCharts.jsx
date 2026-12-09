@@ -357,6 +357,111 @@ export function SegmentBar({ parts, noun, label }) {
   );
 }
 
+/**
+ * Columns in pairs (or alone): for each category one thin column per series, side by side on one baseline and one
+ * scale, e.g. units requested beside units received. Values sit above the columns where there is room; months thin
+ * their labels out ("Oct", then every second month) rather than collide. A tooltip gives every series' value.
+ * rows: [{ key, label, values: [n, ...] }]; series: [{ key, label, colour }] in the same order as values.
+ */
+export function GroupedColumns({ rows, series, height = 200, label, monthly = false }) {
+  const [ref, width] = useWidth();
+  const [tip, setTip] = useState(null);
+  const max = Math.max(0, ...rows.flatMap((r) => r.values));
+  const plotH = height - 46;
+  const slot = width / Math.max(1, rows.length);
+  const showValues = slot >= 30 * series.length + 10;
+  const fullLabels = !monthly || slot >= 64;
+  const step = monthly ? labelStep(rows.length + 1, width, fullLabels ? 64 : 34) : 1;
+
+  function show(event, row) {
+    const frame = ref.current.getBoundingClientRect();
+    const box = event.currentTarget.querySelector(".rc-gcol-bars").getBoundingClientRect();
+    setTip({
+      x: box.left + box.width / 2 - frame.left, y: box.top - frame.top - 26,
+      title: row.label,
+      rows: series.map((s, i) => ({ name: s.label, value: fmt(row.values[i]), colour: s.colour })),
+    });
+  }
+
+  return (
+    <div className="rc-frame" ref={ref}>
+      <div className="rc-cols" style={{ height }} onPointerLeave={() => setTip(null)} role="list" aria-label={label}>
+        {rows.map((row, i) => (
+          <div
+            className="rc-col" key={row.key ?? row.label} tabIndex={0} role="listitem"
+            aria-label={`${row.label}: ${series.map((s, j) => `${s.label} ${fmt(row.values[j])}`).join(", ")}`}
+            onPointerEnter={(e) => show(e, row)} onFocus={(e) => show(e, row)} onBlur={() => setTip(null)}
+          >
+            <span className="rc-gcol-bars">
+              {series.map((s, j) => {
+                const value = row.values[j];
+                return (
+                  <span className="rc-gcol" key={s.key}>
+                    {showValues && <span className={`rc-col-value${value === 0 ? " is-zero" : ""}`}>{fmt(value)}</span>}
+                    <span
+                      className="rc-col-bar rc-gcol-bar"
+                      style={{ height: max ? Math.max(value ? 3 : 0, (value / max) * plotH) : 0, background: s.colour }}
+                    />
+                  </span>
+                );
+              })}
+            </span>
+            {i % step === 0 && <span className="rc-col-label">{fullLabels ? row.label : monthOnly(row.label)}</span>}
+          </div>
+        ))}
+      </div>
+      <Tooltip tip={tip} frameWidth={width} />
+    </div>
+  );
+}
+
+/** A share as a short bar in a table cell, with its words beside it ("75%", "6 of 8"). */
+export function ShareBar({ fraction, colour = REPORT_COLOURS.green, text }) {
+  const width = fraction == null ? 0 : Math.max(0, Math.min(1, fraction)) * 100;
+  return (
+    <span className="rc-share">
+      <span className="rc-share-track" aria-hidden="true">
+        <span className="rc-share-fill" style={{ width: `${width}%`, background: colour }} />
+      </span>
+      <span className={`rc-share-text${fraction == null ? " is-muted" : ""}`}>{text}</span>
+    </span>
+  );
+}
+
+/**
+ * A designed table for figures that read best side by side (a hospital's requests, units and share received; an
+ * urgency's rate and time to fill). It is its own table view, so it needs no Chart / Table switch.
+ * columns: [{ key, label, numeric, render(row) }].
+ */
+export function MetricTable({ columns, rows, label }) {
+  return (
+    <div className="rc-table-wrap rc-mtable-wrap">
+      <table className="rc-table rc-mtable" aria-label={label}>
+        <thead>
+          <tr>{columns.map((c) => <th key={c.key} className={c.numeric ? "rc-num" : ""} scope="col">{c.label}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={row.key ?? i}>
+              {columns.map((c, j) => {
+                const content = c.render ? c.render(row) : typeof row[c.key] === "number" ? fmt(row[c.key]) : row[c.key];
+                return j === 0
+                  ? <th key={c.key} scope="row">{content}</th>
+                  : <td key={c.key} className={c.numeric ? "rc-num" : ""}>{content}</td>;
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** A coloured dot and a name, for a row whose meaning has a colour elsewhere on the page (urgency, reason). */
+export function DotLabel({ colour, children }) {
+  return <span className="rc-dot-label"><i className="rc-key-box" style={{ background: colour }} />{children}</span>;
+}
+
 /** A stock status's mark beside its number, so the status never rests on the tint alone. */
 function StatusMark({ status }) {
   if (status === "CRITICAL") {
@@ -573,6 +678,28 @@ export const REPORT_CHART_STYLES = `
   .rc-table .rc-num { text-align: right; }
 
   .rc-spark { display: block; }
+
+  /* grouped columns: two thin columns per category, 2px apart */
+  .rc-gcol-bars { display: flex; align-items: flex-end; justify-content: center; gap: 2px; width: 100%; }
+  .rc-gcol { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
+  .rc-gcol .rc-col-value { font-size: 11.5px; }
+  .rc-gcol-bar { width: clamp(6px, 1.1vw, 16px); }
+  .rc-col:hover .rc-gcol-bar { filter: brightness(1.15); }
+
+  /* metric tables: rows of figures with a share bar */
+  .rc-mtable th[scope="row"] {
+    text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 650; color: #101828;
+    background: transparent; border-bottom: 1px solid #EAECF0; padding: 10px 12px;
+  }
+  .rc-mtable tbody tr:last-child th { border-bottom: 0; }
+  .rc-mtable td { padding: 10px 12px; }
+  .rc-mtable tbody tr:hover > * { background: #F9FAFB; }
+  .rc-share { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; width: 100%; }
+  .rc-share-track { flex: 0 1 90px; min-width: 40px; height: 8px; border-radius: 4px; background: #EEF0F3; overflow: hidden; }
+  .rc-share-fill { display: block; height: 100%; border-radius: 4px; }
+  .rc-share-text { min-width: 44px; text-align: right; font-weight: 700; color: #101828; }
+  .rc-share-text.is-muted { color: #98A2B3; font-weight: 500; }
+  .rc-dot-label { display: inline-flex; align-items: center; gap: 8px; }
 
   @media (prefers-reduced-motion: reduce) { .rc-col-bar, .rc-hbar-fill, .rc-seg-part { transition: none; } }
 `;
