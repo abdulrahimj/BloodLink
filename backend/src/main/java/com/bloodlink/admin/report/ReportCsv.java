@@ -2,6 +2,7 @@ package com.bloodlink.admin.report;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -97,6 +98,19 @@ public final class ReportCsv {
         csv.blank().row("Blood bank", "Usable units", "Critical groups", "Low groups");
         for (StockBankRow bank : report.banks()) {
             csv.row(bank.bankName(), bank.totalUnits(), bank.criticalGroups(), bank.lowGroups());
+        }
+        // The page's bank-by-group grid: one row per bank, one column per blood group, usable units.
+        if (!report.banks().isEmpty()) {
+            List<Object> header = new ArrayList<>();
+            header.add("Usable units by blood bank and group");
+            report.banks().get(0).groups().forEach(g -> header.add(g.bloodType()));
+            csv.blank().row(header.toArray());
+            for (StockBankRow bank : report.banks()) {
+                List<Object> cells = new ArrayList<>();
+                cells.add(bank.bankName());
+                bank.groups().forEach(g -> cells.add(g.units()));
+                csv.row(cells.toArray());
+            }
         }
         return csv.bytes();
     }

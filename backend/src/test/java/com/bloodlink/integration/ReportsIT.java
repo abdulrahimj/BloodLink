@@ -122,8 +122,11 @@ class ReportsIT {
 
         // Critical = 5: the one row under 15 (A+) plus the 4 groups with no row at all,
         // which are zero units — Critical, exactly as the bank's own page shows them.
-        assertThat(bankRow(report, seeded)).isEqualTo(new StockBankRow(seeded.getName(), 108, 5, 2));
-        assertThat(bankRow(report, empty)).isEqualTo(new StockBankRow(empty.getName(), 0, 8, 0));
+        assertThat(bankSummary(report, seeded)).isEqualTo(seeded.getName() + " 108 5 2");
+        assertThat(bankSummary(report, empty)).isEqualTo(empty.getName() + " 0 8 0");
+        // The bank's eight groups add up to its total.
+        assertThat(bankRow(report, seeded).groups()).hasSize(8);
+        assertThat(bankRow(report, seeded).groups().stream().mapToLong(g -> g.units()).sum()).isEqualTo(108L);
     }
 
     @Test
@@ -219,7 +222,7 @@ class ReportsIT {
         assertThat(units(after, "AB-") - units(before, "AB-")).isEqualTo(40);
         assertThat(after.groups()).hasSize(8);
         // And the bank's own row counts the expired group as the zero it is: Critical.
-        assertThat(bankRow(after, bank)).isEqualTo(new StockBankRow(bank.getName(), 54, 7, 0));
+        assertThat(bankSummary(after, bank)).isEqualTo(bank.getName() + " 54 7 0");
     }
 
     /** A batch expiring today is still stock (usable through its expiry date). */
@@ -691,6 +694,12 @@ class ReportsIT {
         mockMvc.perform(get(path).header("Authorization", bearer(adminToken)))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.fieldErrors." + field).exists());
+    }
+
+    /** A bank row's name and three figures, "Name total critical low", leaving its eight groups to other checks. */
+    private static String bankSummary(StockReport report, BloodBank bank) {
+        StockBankRow row = bankRow(report, bank);
+        return row.bankName() + " " + row.totalUnits() + " " + row.criticalGroups() + " " + row.lowGroups();
     }
 
     private static StockBankRow bankRow(StockReport report, BloodBank bank) {

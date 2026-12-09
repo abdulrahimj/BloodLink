@@ -1,6 +1,7 @@
 package com.bloodlink.admin.report;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -118,9 +119,15 @@ class ReportSummaryServiceTest {
 
         // Groups with no usable stock are zero units, so Critical — as the bank's own
         // page shows: 1 judged Critical + 4 never stocked = 5.
-        assertThat(report.banks()).containsExactly(
-            new StockBankRow("Partly Stocked", 108, 5, 2),
-            new StockBankRow("No Stock Yet", 0, 8, 0));
+        assertThat(report.banks())
+            .extracting(StockBankRow::bankName, StockBankRow::totalUnits, StockBankRow::criticalGroups, StockBankRow::lowGroups)
+            .containsExactly(tuple("Partly Stocked", 108L, 5, 2), tuple("No Stock Yet", 0L, 8, 0));
+        // Each bank lists all eight groups in the usual order, judged one by one, 0 units where it holds none.
+        assertThat(report.banks().get(0).groups()).hasSize(8)
+            .contains(new StockGroupRow("A+", StockStatus.LOW_BELOW + 10, StockStatus.SUFFICIENT),
+                new StockGroupRow("B-", StockStatus.CRITICAL_BELOW - 7, StockStatus.CRITICAL));
+        assertThat(report.banks().get(1).groups()).hasSize(8)
+            .allMatch(g -> g.units() == 0 && g.status() == StockStatus.CRITICAL);
     }
 
     /**

@@ -52,7 +52,7 @@ class ReportCsvTest {
     void theFileStartsWithAUtf8BomAndRowsEndInCrlf() {
         StockReport report = new StockReport(12, 3, 1, 28,
             List.of(new StockGroupRow("A+", 12, StockStatus.CRITICAL)),
-            List.of(new StockBankRow("=Evil Bank", 12, 8, 0)));
+            List.of(new StockBankRow("=Evil Bank", 12, 8, 0, List.of(new StockGroupRow("A+", 12, StockStatus.CRITICAL)))));
 
         byte[] bytes = ReportCsv.stock(report, LocalDate.of(2026, 10, 15));
         String text = new String(bytes, StandardCharsets.UTF_8);
@@ -62,6 +62,8 @@ class ReportCsvTest {
         assertThat(bytes[2]).isEqualTo((byte) 0xBF);
         assertThat(text).contains("\"A+\",12,\"CRITICAL\"\r\n");
         assertThat(text).contains("\"'=Evil Bank\",12,8,0\r\n");
+        // The bank-by-group grid: a header naming each group, then one row of units per bank.
+        assertThat(text).contains("\"Usable units by blood bank and group\",\"A+\"\r\n\"'=Evil Bank\",12\r\n");
         assertThat(text).contains("\"As of\",\"2026-10-15\"\r\n");
         assertThat(text.replace("\r\n", "")).doesNotContain("\n");   // every line break is CRLF
     }

@@ -1152,16 +1152,35 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       owner if exports need to be traceable.
     - **No migration and no index added.** The aggregates scan small tables; the donations index V1
       already has (and V17 kept) is unchanged.
-    - **Frontend** (`frontend/src/pages/AdminReports.jsx`, logic in `lib/reports.js`): opened from the
-      Reports sidebar link (previously inert). Each section loads on its own with its own loading,
-      empty ("No data for this period") and error-with-Try-again state. The range is applied with an
-      Apply button and refetches only Requests and Donations; it is checked in the browser with the
-      server's own three rules first, which saves a request but is not the control. Plain CSS bars and
-      tables — no chart library or other dependency. Since December 2026 it shares the Admin Console tables' look, self-contained in its own
-      `ar-*` styles (the bank portal shows the same page): each section a card with an icon, a header band and Download
-      CSV; figures with a coloured dot; framed blocks; soft status badges; grey placeholders while a section first loads,
-      and a new period keeps the last figures on screen, dimmed, until the new ones arrive. The CSV is fetched with the token
-      (`api/client.js` `apiDownload`) and saved as a file.
+    - **Frontend** (`frontend/src/pages/AdminReports.jsx`, charts in `components/ReportCharts.jsx`, logic in
+      `lib/reports.js` and `lib/reportCharts.js`, both tested): opened from the Reports sidebar link. **Redesigned in
+      December 2026** (the bank portal shows the same page, Business Rule 37). Top to bottom:
+      - **A toolbar that stays at the top while the page scrolls:** period shortcuts (Last 30 days, Last 3 / 6 / 12 months,
+        This year — "months" are calendar months, this one included, as the server's default is — and Custom, which opens
+        From / To with Apply, checked in the browser with the server's three rules first); **Compare with previous period**,
+        on by default; **Print**; and a line naming the dates and the period compared with. Stock and Donors are "as of
+        today" and ignore the period.
+      - **Four headline figures for the period** in the portals' summary-card colours (`summaryCards.css`): Donations
+        collected (with a small monthly trend), Units supplied to hospitals (the sum of "units contributed by blood group"),
+        Requests raised and Fulfilment rate. Each shows its change against **the previous period of the same number of
+        days, ending the day before** (`previousRange`), fetched as the same two reports for those dates: a whole percentage
+        ("▲ 18%"), "Up from 0" rather than an infinite percent, and the rate in percentage points ("▼ 4.2 pts"; "Nothing to
+        compare" when either period decided nothing) — `describeChange`, `describePointsChange`.
+      - **Donations** (monthly trend with the previous period as a grey line month for month, then by blood group and by
+        bank), **Hospital requests** (four figures, one bar of outcomes — Fulfilled, Partly filled, Pending, Rejected,
+        Cancelled, each part's share inside it — then units supplied by blood group and requests by urgency), **Stock** (four
+        figures, then a grid of usable units by bank and blood group, each cell tinted and marked Critical / Low / Sufficient,
+        with an "All blood banks" row; the stock report's `StockBankRow` gained `groups` for it, and its CSV the same grid)
+        and **Donors** (three figures, who can donate today, donors by blood group).
+      - **The charts** are drawn by hand in SVG and HTML (no chart library): thin marks with rounded ends, hairline grids,
+        values beside the marks, a tooltip on hover and keyboard focus (the trend steps month by month with Left / Right),
+        and a **Chart / Table** switch on every chart, so no figure depends on colour or hover. Colours are the app's, the
+        outcome colours checked for colour-blind separation ("Partly filled" is a brighter blue, `#2F6DB5`, for that).
+      - **Print / Save as PDF** prints the report alone on A4 (everything around it removed by the page's print styles), with
+        a printed heading naming the scope, the dates, the comparison and the day printed.
+      Each section still loads on its own, with its own loading, empty and error-with-Try-again state, and a new period keeps
+      the last figures on screen, dimmed, until the new ones arrive. The CSV is fetched with the token (`api/client.js`
+      `apiDownload`) and saved as a file.
 24. **Stock is held batch by batch, each batch with its own expiry date, and only USABLE stock is ever
     counted, shown as available, judged or issued.** Replaces Business Rule 7's one row per (bank,
     group) with a single merged date, which counted expired blood as stock everywhere, gave fresh stock

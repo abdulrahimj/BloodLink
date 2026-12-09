@@ -74,3 +74,64 @@ test("small wording helpers", () => {
   assert.equal(shareOf(0, 0), "—");
   assert.equal(describeRange({ from: "2026-05-01", to: "2026-10-15" }), "1 May 2026 – 15 October 2026");
 });
+
+// ---------- period shortcuts and comparison ----------
+
+import {
+  REPORT_PRESETS, rangeForPreset, presetForRange, previousRange, formatRangeShort, describeChange,
+  describePointsChange, unitsSupplied,
+} from "./reports.js";
+
+const NOW = new Date("2026-12-09T15:00:00Z");
+
+test("each shortcut stands for dates ending today, in whole calendar months where it says months", () => {
+  assert.deepEqual(rangeForPreset("30d", NOW), { from: "2026-11-10", to: "2026-12-09" });
+  assert.deepEqual(rangeForPreset("3m", NOW), { from: "2026-10-01", to: "2026-12-09" });
+  assert.deepEqual(rangeForPreset("6m", NOW), defaultReportRange(NOW));
+  assert.deepEqual(rangeForPreset("12m", NOW), { from: "2026-01-01", to: "2026-12-09" });
+  assert.deepEqual(rangeForPreset("ytd", NOW), { from: "2026-01-01", to: "2026-12-09" });
+  assert.equal(rangeForPreset("custom", NOW), null);
+  assert.equal(REPORT_PRESETS.at(-1).id, "custom");
+});
+
+test("a range is recognised as the first shortcut it matches, or custom", () => {
+  assert.equal(presetForRange(defaultReportRange(NOW), NOW), "6m");
+  assert.equal(presetForRange({ from: "2026-11-10", to: "2026-12-09" }, NOW), "30d");
+  assert.equal(presetForRange({ from: "2026-02-03", to: "2026-03-04" }, NOW), "custom");
+});
+
+test("the previous period has the same number of days and ends the day before", () => {
+  assert.deepEqual(previousRange({ from: "2026-11-10", to: "2026-12-09" }), { from: "2026-10-11", to: "2026-11-09" });
+  assert.deepEqual(previousRange({ from: "2026-03-01", to: "2026-03-01" }), { from: "2026-02-28", to: "2026-02-28" });
+  // Across a year end and a leap day.
+  assert.deepEqual(previousRange({ from: "2024-03-01", to: "2024-03-31" }), { from: "2024-01-30", to: "2024-02-29" });
+});
+
+test("a range is written as briefly as reads clearly", () => {
+  assert.equal(formatRangeShort({ from: "2026-07-01", to: "2026-12-09" }), "1 Jul – 9 Dec 2026");
+  assert.equal(formatRangeShort({ from: "2026-12-01", to: "2026-12-09" }), "1 – 9 Dec 2026");
+  assert.equal(formatRangeShort({ from: "2025-11-12", to: "2026-12-09" }), "12 Nov 2025 – 9 Dec 2026");
+  assert.equal(formatRangeShort({ from: "2026-12-09", to: "2026-12-09" }), "9 Dec 2026");
+});
+
+test("a change is a whole percentage, with no infinite percent when the previous period had none", () => {
+  assert.deepEqual(describeChange(118, 100), { direction: "up", text: "18%" });
+  assert.deepEqual(describeChange(93, 100), { direction: "down", text: "7%" });
+  assert.deepEqual(describeChange(100, 100), { direction: "flat", text: "No change" });
+  assert.deepEqual(describeChange(5, 0), { direction: "up", text: "Up from 0" });
+  assert.deepEqual(describeChange(0, 0), { direction: "flat", text: "No change" });
+  assert.equal(describeChange(5, null), null);
+});
+
+test("a rate's change is in percentage points, and none when either period has no rate", () => {
+  assert.deepEqual(describePointsChange(0.80, 0.758), { direction: "up", text: "4.2 pts" });
+  assert.deepEqual(describePointsChange(0.5, 0.75), { direction: "down", text: "25.0 pts" });
+  assert.deepEqual(describePointsChange(0.5, 0.5), { direction: "flat", text: "No change" });
+  assert.equal(describePointsChange(0.5, null), null);
+  assert.equal(describePointsChange(null, 0.5), null);
+});
+
+test("units supplied are the units contributed, summed over blood groups", () => {
+  assert.equal(unitsSupplied({ byBloodType: [{ label: "O+", count: 4 }, { label: "A-", count: 3 }] }), 7);
+  assert.equal(unitsSupplied(null), null);
+});

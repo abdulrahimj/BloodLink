@@ -20,9 +20,11 @@ public final class ReportDtos {
     /** One blood group's units across every bank, and its status by Business Rule 3. */
     public record StockGroupRow(String bloodType, long units, StockStatus status) {}
 
-    /** One bank's total units and how many of its eight groups are Critical or Low —
-     *  the same per-group judgement its own inventory page makes. */
-    public record StockBankRow(String bankName, long totalUnits, int criticalGroups, int lowGroups) {}
+    /** One bank's total units, how many of its eight groups are Critical or Low — the same per-group judgement its
+     *  own inventory page makes — and the eight groups themselves (every one listed, 0 units when it holds none),
+     *  for the Reports page's bank-by-group stock grid. */
+    public record StockBankRow(String bankName, long totalUnits, int criticalGroups, int lowGroups,
+                               List<StockGroupRow> groups) {}
 
     /** Section 1: usable stock only (Business Rules 23, 24); totalUnits and expiringSoonUnits exclude expired batches.
      * pastExpiryUnits is the expired units awaiting discard, reported separately (the name predates the rule). */

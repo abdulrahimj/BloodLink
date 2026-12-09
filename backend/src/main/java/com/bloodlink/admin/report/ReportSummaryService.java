@@ -3,6 +3,7 @@ package com.bloodlink.admin.report;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.TextStyle;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -100,17 +101,19 @@ public class ReportSummaryService {
                 long bankTotal = 0;
                 int critical = 0;
                 int low = 0;
+                List<StockGroupRow> bankGroups = new ArrayList<>(BloodType.values().length);
                 for (BloodType type : BloodType.values()) {
                     long units = groupUnits.getOrDefault(type, 0L);
                     bankTotal += units;
                     StockStatus status = StockStatus.fromUnits((int) units);
+                    bankGroups.add(new StockGroupRow(type.getLabel(), units, status));
                     if (status == StockStatus.CRITICAL) {
                         critical++;
                     } else if (status == StockStatus.LOW) {
                         low++;
                     }
                 }
-                return new StockBankRow(bank.getName(), bankTotal, critical, low);
+                return new StockBankRow(bank.getName(), bankTotal, critical, low, List.copyOf(bankGroups));
             })
             .toList();
 

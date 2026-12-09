@@ -75,7 +75,7 @@ public class BankReportSummaryService {
         int critical = (int) groups.stream().filter(g -> g.status() == StockStatus.CRITICAL).count();
         int low = (int) groups.stream().filter(g -> g.status() == StockStatus.LOW).count();
         return new StockReport(total, expiring, expired, StockPolicy.EXPIRING_SOON_WINDOW_DAYS,
-            groups, List.of(new StockBankRow(bankName, total, critical, low)));
+            groups, List.of(new StockBankRow(bankName, total, critical, low, groups)));
     }
 
     @Transactional(readOnly = true)
