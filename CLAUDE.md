@@ -87,7 +87,7 @@ calculation so the count shown before confirming is the set actually notified.
 
 Navy `#1C3A5E`, red `#C8102E`, green `#1E7F45` (sufficient/success), amber `#D98A1F` (low/pending),
 typeface Inter. Consistent sidebar navigation with role label under the logo (on desktop, 1025px and wider, the active item is a tab in the page colour joined to the page by an inward curve above and below it, `responsive.css`; the phone menu keeps a white pill), card-based dashboard
-layout, status badges colour-coded by state. The summary cards at the top of every portal (Admin, Blood Bank dashboard and inventory, Hospital, Donor) are gradients in their own palette colour with white text, from `frontend/src/summaryCards.css` (`bl-summary bl-summary--<tone>`), and so are the Admin Dashboard's three stock alert cards (red, amber, wine; green when there is nothing to report, `getAlertCardSummaryColour`); the text sits on the darker left side so it stays readable (4.5:1, amber included). **Existing components in `/frontend-mockups` already
+layout, status badges colour-coded by state. The summary cards at the top of every portal (Admin, Blood Bank dashboard and inventory, Hospital, Donor) are gradients in their own palette colour with white text, from `frontend/src/summaryCards.css` (`bl-summary bl-summary--<tone>`), and so are the Admin Dashboard's three stock alert cards (red, amber, wine; green when there is nothing to report, `getAlertCardSummaryColour`) and the Donor Dashboard's three cards beside its recovery panel (Business Rule 42); the text sits on the darker left side so it stays readable (4.5:1, amber included). **Existing components in `/frontend-mockups` already
 implement this system — reuse and wire them, don't rebuild from scratch.**
 
 ---
@@ -2005,8 +2005,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       waiting appeals first, then accepted ones (`lib/donationAppeals.js`, tested), merges pushes as they arrive, and answers
       with **"I can donate"** (Business Rule 25's acceptance, hidden for an ineligible donor; "Saying you can donate tells the
       blood bank you are willing; it does not book or record a donation."). The sidebar item carries a red unread badge
-      ("99+" over 99), refreshed on a DONATION_APPEAL push, on the 30-second poll and after Mark all read. The dashboard keeps a
-      four-item preview. Tested in `NotificationAppealsIT`.
+      ("99+" over 99), refreshed on a DONATION_APPEAL push, on the 30-second poll and after Mark all read. The dashboard shows the
+      newest appeal and an answers chart rather than a list (Business Rule 42). Tested in `NotificationAppealsIT`.
     - **Certificate:** a five-donation milestone (`lib/donorCertificate.js`, tested; `FIRST_DONATION_MILESTONE = 5`). Before it,
       progress ("3 of 5 donations"); once earned, a certificate with the donor's name and the date of their fifth donation,
       saved with the browser's own Print / Save as PDF. It says it is "a BloodLink milestone recognition, not an official
@@ -2059,6 +2059,46 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Known limits:** a photo removed by an administrator stays in the holder's open page until it re-reads the account (a
       reload, or the next sign-in); photos are stored in the database, fine at this size for a few thousand accounts (256 KB
       at most, about 20 KB typical).
+42. **The Donor Portal's Dashboard is laid out like the Admin Dashboard and shows only the donor's own figures, plus one citywide
+    figure about their own blood group.** Added December 2026, the project owner's decisions. No migration.
+    - **`GET /api/donors/me/group-need`** (`DonorController` → `DonorGroupNeedService`, package `com.bloodlink.donor`) →
+      `DonorGroupNeedResponse` `{ bloodType, usableUnits, status, banksShort, bankCount, criticalBelow, lowBelow }`: the usable
+      units of the donor's **profile** group summed across every bank (`BatchStockService.usableUnitsByBank`, the query the
+      new-request alert uses, so expired units never count, Business Rule 24), its level by `StockStatus.fromUnits` (Business
+      Rule 3: CRITICAL, LOW or SUFFICIENT) and how many banks hold fewer than 40 of it (a bank with none included). **No bank is
+      named**, and nothing per bank is returned. With no group on the profile (Business Rule 28) the four figures are null.
+      DONOR only in effect: SecurityConfig's `/api/donors/**` rule admits DONOR and ADMIN, and an account with no donor profile
+      (an ADMIN) gets the donor endpoints' usual 404; any other role a 403, no token a 401. Read-only; the caller's own donor
+      row, from the token. Tested in `DonorGroupNeedIT`.
+    - **Frontend (`pages/DonorPortal.jsx`, charts in `components/DonorDashboardCharts.jsx`, styles in `donorDashboard.css`,
+      figures and wording in `lib/donorDashboard.js`, tested).** Top to bottom:
+      - **Five summary cards** in the portals' colours: Blood Group ("Not recorded" / "Tested when you give" until a bank tests
+        it), Donations ("Since <month year>"), Units Given, Lives Helped (up to 3 per donation) and Next Donation (amber "N days"
+        and the date while recovering, green "Now" when eligible), styled as the Admin Dashboard's `.ad-stat`.
+      - **Recovery & Eligibility**, a large panel: a ring (the share of the 90 days passed and the days left, or a green tick
+        once eligible), a line of words, a timeline (last donation, today, eligible from), a care tip, and the **Donate** button
+        (Business Rule 29's booking form) while eligible with no visit booked ("Visit booked" once one is). A donor who never
+        gave sees "You can donate now" and three steps (book, tested, give). Eligibility is the server's `eligibilityStatus`
+        and `eligibleSince` (Business Rule 2); the browser only counts the days between, in UTC.
+      - **Three cards beside it**, exactly as wide as the last summary card: **Next Visit** (the booking, with Cancel visit and a
+        short confirmation; Donate when eligible; "You can book from <date>" while recovering), **Appeals Waiting** (red while
+        any is unanswered, with the newest; opens Donation Appeals) and **Milestone** (progress to five donations; opens
+        Certificate, Business Rule 40). A card under 230px wide, or holding a button, drops its icon.
+      - **Four charts, two by two:** **Donation Trend** (donations per month over the last 12 months as the Admin Dashboard's 3D
+        columns, with each 90-day recovery shaded behind them); **<group> Across Makeni** (a half-circle dial with the Critical,
+        Low and Healthy zones, the city's usable units and how many banks are short, from the endpoint above); **Where You
+        Gave** (a donut of donations per bank, each bank keeping its colour by name, more than four folded into "Other"); **Your
+        Answers to Appeals** (received, said yes, said no, not answered, from the appeals' `response`, or the older `accepted`
+        flag). Each has a designed empty state. The dashboard now also reads the full appeal list (`GET
+        /api/notifications/appeals`), and re-reads the city figure on the 30-second poll.
+      - The old dashboard lists (recent donations, appeals with answer forms, the eligibility banner, the booking strip and the
+        milestone strip) are gone; Donation History and Donation Appeals hold those. `ExtrudedBar`, the 3D column, is now shared
+        (`components/ExtrudedBar.jsx`) by both dashboards.
+      - **Fits the window from 1100 × 720** (rows sharing the height: cards, then the panel, then the charts, 2 : 3), scrolls
+        below that, and stacks on tablets and phones; checked in headless Chrome at 1920×1080, 1366×768, 1280×720, 1100×720,
+        820×1180 and 390×844 for a donor who is eligible, recovering, brand new and without a blood group.
+    - **Known limits:** the recovery shading assumes Business Rule 2's 90 days for every donation; the trend counts donations,
+      not units (the tooltip gives both).
 
 ## Pending documentation updates (dissertation chapters — not acted on here)
 
@@ -2128,10 +2168,13 @@ listed so nothing is forgotten when the chapters are next revised.
   (User 1–0..1) and `users.avatar_updated_at`; use cases "set or remove my profile photo" (every role) and "remove an
   account's photo" (administrator); a fifteenth notification type and the AVATAR_REMOVED_BY_ADMIN audit action; the privacy
   narrative: photos re-encoded on the server and seen only by their holder and administrators.
+- **Chapters 3, 4 and 5 — use cases and narrative for the donor dashboard (Business Rule 42).** "View my dashboard" for the
+  donor: recovery countdown, next visit, appeals, milestone, donation trend, where they gave, answers to appeals, and how much
+  of their blood group Makeni holds (citywide only, no bank named).
 
 ## Actors (roles) and what each can do
 
-- **Donor** — view own profile/history/eligibility (the blood group as a blood bank recorded it, Business Rule 28), accept donation appeals while eligible (Business Rule 25), book one donation visit at a time while eligible and cancel it (Business Rule 29), see every appeal they were sent on Donation Appeals with an unread count, and print a five-donation milestone certificate (Business Rule 40)
+- **Donor** — view own profile/history/eligibility (the blood group as a blood bank recorded it, Business Rule 28), accept donation appeals while eligible (Business Rule 25), book one donation visit at a time while eligible and cancel it (Business Rule 29), see every appeal they were sent on Donation Appeals with an unread count, and print a five-donation milestone certificate (Business Rule 40); see on their dashboard their recovery countdown, next visit, appeals waiting, milestone progress, donation trend, where they gave, how they answered appeals, and how much of their own blood group Makeni holds, citywide (Business Rule 42)
 - **Hospital Staff** — submit blood requests, track their hospital's requests including how many units have arrived and from which banks (Business Rule 20), cancel their hospital's open requests with a reason (Business Rule 35), look back over its finished requests on Request history (Business Rule 36), view live inventory across blood banks (read-only; per bank and group on Blood Availability), view a report of its own requests over a date range (Business Rule 38)
 - **Blood Bank/Lab Staff** — manage own bank's inventory, batch by batch (each batch with its own expiry date; view their own bank's batches and each batch's history, and write units off a batch with a reason — Business Rule 24; every stock change — adding, writing off, recording donations, contributing — is theirs alone, Business Rule 8), contribute units to incoming requests or decline them (Business Rule 20), look back over the finished requests their bank contributed to or declined on Request history (Business Rule 36), send donation appeals and be told when a donor accepts one (Business Rule 25), be told daily of their bank's batches 7 days from expiry and of expired batches still to write off (Business Rule 26), view the roster of donors who have given at their own bank and each one's donation history there (Business Rule 21), set or correct any donor's blood group from a test — when recording a donation or by hand with a note (Business Rule 28), see their bank's upcoming booked donation visits and be told when one is booked or cancelled (Business Rule 29), view their own bank's stock, requests, donations and donors reports with CSV export (Business Rule 37)
 - **Administrator** — create staff and administrator accounts (Business Rule 14), add new blood banks and
@@ -2172,7 +2215,7 @@ listed so nothing is forgotten when the chapters are next revised.
     `DonorOptionalEmailIT`, `AdminFacilityCreationIT`, `PartialFulfilmentIT`, `DonorRosterIT`,
     `AdminUserSearchIT`, `ReportsIT`, `BatchStockSchemaIT`, `BatchStockCutoverIT`, `InventoryApiContractIT`,
     `BatchWriteOffIT`, `AdminStockLockoutIT`, `BatchExpiryNotificationIT`, `NotificationRecipientsIT`,
-    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`),
+    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`),
     every one of which is `@Transactional` and rolls back everything it writes,
     so re-running them never leaves residue to clean up.
     Create it once with `createdb bloodlink_test`; Flyway builds the schema on first use like anywhere else.

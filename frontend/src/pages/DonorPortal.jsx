@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { getMyDonorProfile, getMyDonationHistory } from "../api/donors.js";
+import { getMyDonorProfile, getMyDonationHistory, getMyGroupNeed } from "../api/donors.js";
 import { respondToDonationAppeal } from "../api/appeals.js";
 import { getMyDonationAppeals, getUnreadDonationAppealCount } from "../api/notifications.js";
 import { getBloodBanks } from "../api/bloodBanks.js";
@@ -8,14 +8,21 @@ import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
 import AccountMenu from "../components/AccountMenu.jsx";
 import ProfileSettings from "../components/ProfileSettings.jsx";
+import {
+  AppealAnswersChart, BankDonut, ChartEmpty, DonationTrendChart, GroupNeedGauge, RecoveryRing,
+} from "../components/DonorDashboardCharts.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
 import { describeDonorPortalBloodGroup } from "../lib/bloodGroup.js";
 import { getDonationMilestone } from "../lib/donorCertificate.js";
 import { DEVELOPMENT_DONATION_HISTORY_PREVIEW } from "../lib/donorHistoryPreview.js";
+import {
+  appealColumns, appealTally, bankShares, describeGroupNeed, describeRecovery, describeRecoveryText, describeTrend,
+  formatDay, latestAppeal, milestoneSummary, monthlyDonationSeries, nextDonationCard, recoveryBands,
+} from "../lib/donorDashboard.js";
 import { mergeDonationAppeals, sortDonationAppeals } from "../lib/donationAppeals.js";
 import {
-  bookingDateRange, bookingFormProblems, canCancelBooking, describeBookingQuestion, describeBookingWhen,
-  describeCancelQuestion,
+  bookingDateRange, bookingFormProblems, canCancelBooking, describeBookingQuestion, describeCancelQuestion,
+  timeOfDayLabel, utcToday,
 } from "../lib/donationBooking.js";
 
 /* BloodLink — Donor Portal: history, eligibility, booking a donation visit (Business Rule 29) and live appeals from
@@ -35,18 +42,12 @@ function parseIsoDate(isoDate) {
   return new Date(year, month - 1, day);
 }
 
-/** "12 May 2026" — used for the eligibility banner and Certificate panel. */
+/** "12 May 2026" — used for the Certificate panel and Donation History. */
 function formatFullDate(isoDate) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate || "")) return "Date unavailable";
   const d = parseIsoDate(isoDate);
   if (Number.isNaN(d.getTime())) return "Date unavailable";
   return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
-}
-
-/** "12 May" — compact form for the Last Donation stat card. */
-function formatShortDate(isoDate) {
-  const d = parseIsoDate(isoDate);
-  return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
 }
 
 /** "February 2025" — for "Since {month year}" framing. */
@@ -118,11 +119,30 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
 
   // The bell, and the appeals panel below it, are both fed from here: one live
   // socket per screen rather than one per feature.
+  // How much of the donor's own blood group Makeni holds (Business Rule 42): null until read; a failed re-read keeps
+  // the last figures and only a first failure shows the error.
+  const [groupNeed, setGroupNeed] = useState(null);
+  const [groupNeedError, setGroupNeedError] = useState(null);
+  const refreshGroupNeed = useCallback(async () => {
+    try {
+      setGroupNeed(await getMyGroupNeed());
+      setGroupNeedError(null);
+    } catch (err) {
+      setGroupNeed((current) => {
+        if (!current) setGroupNeedError(err.message || "Could not load city stock.");
+        return current;
+      });
+    }
+  }, []);
+
   const { notifications, unreadCount, connected, markAllRead, updateNotification } = useNotifications({
     onNotification: (notification) => {
       if (notification.type === "DONATION_APPEAL") refreshUnreadAppealCount();
     },
-    onPoll: refreshUnreadAppealCount,
+    onPoll: () => {
+      refreshUnreadAppealCount();
+      if (view === "dashboard") refreshGroupNeed();
+    },
   });
   const [acceptingAppealId, setAcceptingAppealId] = useState(null);
   const [appealFeedback, setAppealFeedback] = useState({});
@@ -133,8 +153,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   const [appealsError, setAppealsError] = useState(null);
   const [appealsReloadCount, setAppealsReloadCount] = useState(0);
 
-  // The dashboard keeps a compact preview; the dedicated view loads the complete donor-scoped inbox.
-  const dashboardAppeals = notifications.filter((item) => item.type === "DONATION_APPEAL").slice(0, 4);
   const orderedDonationAppeals = sortDonationAppeals(donationAppeals);
 
   useEffect(() => {
@@ -151,7 +169,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   }, [notifications]);
 
   useEffect(() => {
-    if (view !== "appeals") return undefined;
+    if (view !== "appeals" && view !== "dashboard") return undefined;
 
     let cancelled = false;
     setAppealsLoading(true);
@@ -213,6 +231,10 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
     load();
     return () => { cancelled = true; };
   }, [reloadCount]);
+
+  useEffect(() => {
+    if (view === "dashboard") refreshGroupNeed();
+  }, [view, reloadCount, profile?.bloodType, refreshGroupNeed]);
 
   // The name from the session, shown at once and updated by Profile Settings; the profile's is the fallback.
   const displayName = user?.fullName ?? profile?.fullName ?? "";
@@ -276,14 +298,10 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
     }
   }
 
-  const lastDonation = history[0] ?? null;
   const bloodGroupCard = describeDonorPortalBloodGroup(profile?.bloodType);
-  // The panel's CSS clips overflow rather than scrolling it, so it is capped here at
-  // the same five rows the mockup's fixture happened to have.
   const usesDonationPreview = import.meta.env.DEV && history.length === 0;
   const donationHistoryForDisplay = usesDonationPreview ? DEVELOPMENT_DONATION_HISTORY_PREVIEW : history;
   const sortedHistory = [...donationHistoryForDisplay].sort((a, b) => (b.donationDate || "").localeCompare(a.donationDate || ""));
-  const visibleHistory = sortedHistory.slice(0, 5);
   const [historyMonth, setHistoryMonth] = useState("");
   const [historyYear, setHistoryYear] = useState("");
   const filteredHistory = sortedHistory.filter((item) => {
@@ -291,19 +309,26 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
     return (!historyYear || year === historyYear) && (!historyMonth || month === historyMonth);
   });
   const historyYears = [...new Set(sortedHistory.map((item) => item.donationDate?.slice(0, 4)).filter(Boolean))].sort().reverse();
-  const donationTrends = (() => {
-    const buckets = new Map();
-    sortedHistory.forEach(({ donationDate }) => {
-      const key = /^\d{4}-\d{2}-\d{2}$/.test(donationDate || "") ? donationDate.slice(0, 7) : null;
-      if (key) buckets.set(key, (buckets.get(key) || 0) + 1);
-    });
-    return [...buckets.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-8);
-  })();
   const donationMilestone = getDonationMilestone(history);
+
+  // The dashboard's figures (Business Rule 42), all from lib/donorDashboard.js and judged on the UTC date. Real
+  // donations only: the development preview rows never reach the dashboard.
+  const todayIso = utcToday(today);
+  const recovery = describeRecovery(profile, todayIso);
+  const recoveryText = describeRecoveryText(recovery);
+  const nextDonation = nextDonationCard(recovery);
+  const appeals = appealTally(orderedDonationAppeals);
+  const newestAppeal = latestAppeal(orderedDonationAppeals);
+  const milestone = milestoneSummary(donationMilestone);
+  const trendSeries = monthlyDonationSeries(history, todayIso);
+  const trendBands = recoveryBands(history, trendSeries);
+  const trendTotal = trendSeries.reduce((sum, month) => sum + month.count, 0);
+  const gauge = describeGroupNeed(groupNeed);
+  const shares = bankShares(history);
   const historyViewError = historyError || profileError;
 
   return (
-    <div className={`dn-root${mobileMenuOpen ? " is-menu-open" : ""}`}>
+    <div className={`dn-root${mobileMenuOpen ? " is-menu-open" : ""}${view === "dashboard" ? " is-dashboard" : ""}`}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 
@@ -404,24 +429,24 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
            be drawn with a ::after pseudo-element, and leaving them here would mean
            two sets of bell styles with only one bell. */
         /* ===== STAT CARDS ===== */
-        .dn-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(9px, 1.1vw, 18px); }
+        /* The Admin Dashboard's cards (.ad-stat), so the two portals read as one system (Business Rule 42). */
+        .dn-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, .8vw, 14px); }
+        .dn-stats.dd-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
         .dn-stat {
-          background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
-          padding: clamp(9px, 1.5vh, 16px) clamp(11px, 1.1vw, 18px);
+          background: var(--card-bg); border: 1px solid rgba(28,58,94,.1); border-radius: var(--radius);
+          box-shadow: 0 2px 7px rgba(28,58,94,.055), inset 0 1px 0 rgba(255,255,255,.72);
+          padding: clamp(6px, .9vh, 10px) clamp(9px, .8vw, 14px); min-width: 0;
           display: flex; align-items: center; justify-content: space-between; gap: 10px;
         }
-        .dn-stat-figure { font-size: clamp(22px, 2.3vw, 30px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
-        .dn-stat-label { font-size: clamp(13px, 1vw, 15px); font-weight: 700; margin-top: 1px; }
-        .dn-stat-note { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+        .dn-stat-copy { min-width: 0; }
+        .dn-stat-figure { font-size: clamp(20px, 1.35vw, 26px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .dn-stat-figure.dd-stat-figure--text { font-size: clamp(16px, 1.1vw, 20px); line-height: 1.3; }
+        .dn-stat-label { font-size: clamp(12px, .75vw, 14px); font-weight: 700; line-height: 1.15; margin-top: 1px; }
+        .dn-stat-note { font-size: 11px; color: var(--ink-muted); line-height: 1.2; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .dn-history-summary {
           flex: 0 0 auto; display: grid;
           grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
           gap: clamp(9px, 1.1vw, 18px); width: 100%; max-width: 760px;
-        }
-        .dn-group-notice {
-          flex: 0 0 auto; font-size: clamp(12px, 1.45vh, 13px); font-weight: 600; line-height: 1.45;
-          color: #8A5510; background: #FBF1E3; border-left: 3px solid var(--amber); border-radius: 6px;
-          padding: clamp(7px, 1.1vh, 10px) clamp(10px, 1vw, 14px);
         }
         .dn-stat-icon {
           flex: 0 0 auto;
@@ -433,66 +458,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         .dn-i-navy { background: var(--navy); }
         .dn-i-green { background: var(--green); }
         .dn-i-amber { background: var(--amber); }
-        .dn-tag {
-          display: inline-block; margin-top: 4px;
-          font-size: 12px; font-weight: 700;
-          padding: 2px 8px; border-radius: 20px;
-          background: #FBE9EC; color: var(--red);
-        }
-
-        /* ===== ELIGIBILITY BANNER ===== */
-        .dn-elig {
-          flex: 0 0 auto;
-          background: var(--green); color: #FFF;
-          border-radius: var(--radius); box-shadow: var(--shadow);
-          padding: clamp(9px, 1.5vh, 15px) clamp(12px, 1.2vw, 20px);
-          display: flex; align-items: center; gap: clamp(10px, 1vw, 15px);
-        }
-        .dn-elig { background: transparent; color: var(--green); border: 1px solid rgba(30,127,69,.25); }
-        /* Additive variant, same tokens as the rest of the design system (CLAUDE.md:
-           amber = low/pending) — used only while a real donor is inside the 90-day
-           window, which the static mockup never had to represent. */
-        .dn-elig--ineligible { background: var(--amber); color: #FFF; border-color: transparent; }
-        .dn-elig svg { width: clamp(20px, 3vh, 27px); height: clamp(20px, 3vh, 27px); flex: 0 0 auto; }
-        .dn-elig-main { font-size: clamp(12px, 1.85vh, 16px); font-weight: 700; }
-        .dn-elig-sub { font-size: clamp(12px, 1.35vh, 12px); opacity: .9; margin-top: 1px; }
-        .dn-elig-btn {
-          margin-left: auto; flex: 0 0 auto;
-          background: #FFF; color: var(--green);
-          border: none; border-radius: 7px; cursor: pointer;
-          font-family: inherit; font-weight: 700;
-          font-size: clamp(12px, 1.5vh, 13px);
-          padding: clamp(7px, 1.15vh, 11px) clamp(12px, 1.2vw, 20px);
-        }
-
-        /* ===== DONATION VISIT (Business Rule 29) ===== */
-        .dn-booking {
-          flex: 0 0 auto; background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
-          border-left: 4px solid var(--navy);
-          padding: clamp(8px, 1.3vh, 13px) clamp(12px, 1.2vw, 20px);
-          display: flex; align-items: center; flex-wrap: wrap; gap: clamp(10px, 1vw, 15px);
-        }
-        .dn-booking-icon {
-          flex: 0 0 auto; width: clamp(28px, 4.2vh, 38px); height: clamp(28px, 4.2vh, 38px);
-          border-radius: 50%; background: var(--navy); color: #FFF; display: grid; place-items: center;
-        }
-        .dn-booking-icon svg { width: 55%; height: 55%; }
-        .dn-booking-body { flex: 1 1 200px; min-width: 0; }
-        .dn-booking-main { font-size: clamp(12px, 1.7vh, 15px); font-weight: 700; }
-        .dn-booking-sub { font-size: clamp(12px, 1.35vh, 12px); color: var(--ink-muted); margin-top: 1px; }
-        .dn-booking-err { font-size: 12px; color: var(--red); font-weight: 600; margin-top: 2px; }
-        .dn-booking-confirm {
-          display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-          font-size: clamp(12px, 1.45vh, 12.5px); font-weight: 600; color: #8A5510;
-        }
-        .dn-booking-cancel, .dn-booking-keep {
-          flex: 0 0 auto; border-radius: 6px; cursor: pointer; font-family: inherit; font-weight: 700;
-          font-size: clamp(12px, 1.35vh, 12px); padding: clamp(5px, .85vh, 8px) clamp(10px, .9vw, 14px);
-        }
-        .dn-booking-cancel { background: transparent; color: var(--red); border: 1.5px solid rgba(200,16,46,.4); }
-        .dn-booking-cancel:hover { background: #FBE9EC; }
-        .dn-booking-keep { background: var(--navy); color: #FFF; border: 1.5px solid var(--navy); }
-        .dn-booking-cancel:disabled, .dn-booking-keep:disabled { opacity: .6; cursor: progress; }
+        .dn-i-wine { background: #6B3442; }
 
         .dn-modal-backdrop {
           position: fixed; inset: 0; z-index: 50; background: rgba(17,17,17,.45);
@@ -537,8 +503,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         .dn-modal-secondary { background: #FFF; color: #3A3A3A; border: 1.5px solid var(--line); }
 
         /* ===== PANELS ===== */
-        .dn-panels { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(9px, 1.1vw, 18px); }
-        .dn-col { min-height: 0; display: flex; flex-direction: column; gap: clamp(9px, 1.1vh, 16px); }
         .dn-panel {
           background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
           padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
@@ -608,24 +572,11 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         .dn-filter select { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: #FFF; font: inherit; color: var(--ink); }
         .dn-filter-clear { min-height: 38px; white-space: nowrap; padding: 8px 12px; border: 1px solid var(--line); border-radius: 7px; color: var(--navy); background: #FFF; font: inherit; font-weight: 700; cursor: pointer; }
         .dn-preview-note { margin: 0 0 10px; border-left: 3px solid var(--amber); border-radius: 5px; background: #FBF1E3; color: #80510B; padding: 8px 10px; font-size: 11px; line-height: 1.4; }
-        .dn-chart { margin: 0 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #FBFBFC; }
-        .dn-chart-title { font-size: 14px; font-weight: 800; margin-bottom: 8px; }
-        .dn-chart-bars { min-height: 100px; display: flex; align-items: end; gap: 12px; overflow-x: auto; padding: 8px 2px 0; }
-        .dn-chart-bar { min-width: 40px; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 5px; height: 88px; }
-        .dn-chart-bar i { display: block; width: min(30px, 80%); min-height: 3px; border-radius: 5px 5px 0 0; background: var(--green); }
-        .dn-chart-bar b { font-size: 11px; color: var(--navy); }
-        .dn-chart-bar span { font-size: 10px; color: var(--ink-muted); white-space: nowrap; }
         .dn-cert-badges { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; max-width: 860px; }
         .dn-cert-badge { flex: 1 1 180px; padding: 13px; border: 1px solid var(--line); border-radius: 9px; background: #FFF; }
         .dn-cert-badge strong { display: block; color: var(--navy); font-size: 14px; }
         .dn-cert-badge span { display: block; color: var(--ink-muted); font-size: 12px; margin-top: 4px; }
 
-        .dn-list { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: clamp(4px, .8vh, 9px); }
-        .dn-item {
-          display: flex; align-items: center; gap: clamp(8px, .8vw, 12px);
-          padding: clamp(5px, 1vh, 10px) clamp(7px, .7vw, 11px);
-          border: 1px solid var(--line); border-radius: 8px;
-        }
         .dn-item-badge {
           flex: 0 0 auto;
           width: clamp(28px, 4.2vh, 38px); height: clamp(28px, 4.2vh, 38px);
@@ -634,47 +585,11 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           background: #FBE9EC; color: var(--red);
         }
         .dn-item-badge--navy { background: #E8EDF3; color: var(--navy); }
-        .dn-item-body { flex: 1 1 auto; min-width: 0; }
-        .dn-item-main { font-size: clamp(12px, 1.55vh, 13.5px); font-weight: 700; }
-        .dn-item-sub { font-size: 12px; color: var(--ink-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .dn-pill { flex: 0 0 auto; font-size: 12px; font-weight: 700; padding: 4px clamp(7px, .7vw, 11px); border-radius: 20px; color: #FFF; }
         .dn-p-urgent { background: var(--red); }
         .dn-p-planned { background: var(--green); }
-        .dn-help {
-          flex: 0 0 auto; margin-left: 6px;
-          background: var(--red); color: #FFF; border: none; border-radius: 6px;
-          cursor: pointer; font-family: inherit; font-weight: 700;
-          font-size: 12px;
-          padding: clamp(5px, .85vh, 8px) clamp(8px, .8vw, 13px);
-        }
-        .dn-help:hover { background: var(--red-dark); }
 
         /* ===== CERTIFICATE ===== */
-        .dn-cert {
-          flex: 0 0 auto;
-          background: var(--navy); color: #FFF;
-          border-radius: var(--radius); box-shadow: var(--shadow);
-          padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
-          display: flex; align-items: center; gap: clamp(10px, 1vw, 15px);
-        }
-        .dn-cert-icon {
-          flex: 0 0 auto;
-          width: clamp(32px, 4.8vh, 46px); height: clamp(32px, 4.8vh, 46px);
-          border-radius: 10px; background: rgba(255,255,255,.12);
-          display: grid; place-items: center;
-        }
-        .dn-cert-icon svg { width: 55%; height: 55%; }
-        .dn-cert-main { font-size: clamp(12px, 1.7vh, 15px); font-weight: 700; }
-        .dn-cert-sub { font-size: 12px; color: rgba(255,255,255,.72); margin-top: 2px; }
-        .dn-cert-btn {
-          margin-left: auto; flex: 0 0 auto;
-          background: var(--red); color: #FFF; border: none; border-radius: 7px; cursor: pointer;
-          font-family: inherit; font-weight: 700;
-          font-size: clamp(12px, 1.42vh, 12.5px);
-          padding: clamp(7px, 1.1vh, 11px) clamp(11px, 1.1vw, 17px);
-        }
-        .dn-cert-btn:hover { background: var(--red-dark); }
-
         .dn-cert-page {
           flex: 1 1 auto; min-height: 0; overflow-y: auto;
           display: flex; flex-direction: column; align-items: flex-start; gap: clamp(12px, 2vh, 20px);
@@ -720,7 +635,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         @media (max-width: 760px) {
           .dn-main { overflow-x: hidden; overflow-y: auto; }
           .dn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-          .dn-panels { grid-template-columns: minmax(0, 1fr); flex: 0 0 auto; }
           .dn-history-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "filters" "records"; gap: 14px; }
           .dn-history-filters { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; padding-top: 0; }
           .dn-filter-clear { min-height: 36px; }
@@ -1124,195 +1038,246 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         )}
 
         {view === "dashboard" && !loading && !error && profile && (
-          <>
-            {/* ---- stat cards ---- */}
-            <div className="dn-stats">
-              <div className="dn-stat bl-summary bl-summary--red">
-                <div>
-                  <div className="dn-stat-figure">{bloodGroupCard.figure}</div>
-                  <div className="dn-stat-label">Blood Group</div>
-                  {bloodGroupTag(profile.bloodType) && (
-                    <span className="dn-tag">{bloodGroupTag(profile.bloodType)}</span>
+          <div className="dd-view">
+            {/* ---- five summary cards, as on the Admin Dashboard ---- */}
+            <div className="dn-stats dd-stats">
+              <Stat tone="red" icon={<DropletIcon />} figure={bloodGroupCard.figure} label="Blood Group"
+                    note={profile.bloodType ? (bloodGroupTag(profile.bloodType) ?? "Confirmed by test") : "Tested when you give"}
+                    figureClassName={profile.bloodType ? "" : "dd-stat-figure--text"} />
+              <Stat tone="navy" icon={<GiftIcon />} figure={profile.totalDonations.toLocaleString()} label="Donations"
+                    note={profile.firstDonationDate ? `Since ${formatMonthYear(profile.firstDonationDate)}` : "No donations yet"} />
+              <Stat tone="wine" icon={<BagIcon />} figure={profile.totalUnitsDonated.toLocaleString()} label="Units Given"
+                    note={`${profile.totalUnitsDonated === 1 ? "Unit" : "Units"} of whole blood`} />
+              <Stat tone="green" icon={<HeartFillIcon />} figure={profile.livesImpacted.toLocaleString()} label="Lives Helped"
+                    note="Up to 3 per donation" />
+              <Stat tone={nextDonation.tone} icon={<CalendarFillIcon />} figure={nextDonation.figure} label="Next Donation"
+                    note={nextDonation.note} />
+            </div>
+
+            {/* ---- recovery and eligibility, with the three status cards beside it ---- */}
+            <section className="dd-overview" aria-label="Your recovery and next steps">
+              <div className={`dd-recovery dd-recovery--${recovery.state}`}>
+                <div className="dd-recovery-head">
+                  <h2 className="dd-panel-title">Recovery &amp; Eligibility</h2>
+                  <span className={`dd-pill dd-pill--${recovery.state === "recovering" ? "amber" : "green"}`}>
+                    <i aria-hidden="true" />
+                    {recovery.state === "recovering" ? `Recovering · day ${recovery.day} of 90` : "Eligible to donate"}
+                  </span>
+                </div>
+                <div className="dd-recovery-body">
+                  <RecoveryRing recovery={recovery} />
+                  <div className="dd-recovery-copy">
+                    <div className="dd-recovery-title">{recoveryText.title}</div>
+                    <div className="dd-recovery-detail">{recoveryText.detail}</div>
+                    {recovery.state === "first" ? (
+                      <ol className="dd-steps" aria-label="How your first donation works">
+                        <li><b>1</b>Book a visit</li>
+                        <li><b>2</b>Your blood group is tested</li>
+                        <li><b>3</b>You give one unit</li>
+                      </ol>
+                    ) : (
+                      <RecoveryTimeline recovery={recovery} />
+                    )}
+                    <div className="dd-tip"><BulbIcon />{recoveryText.tip}</div>
+                  </div>
+                  {/* Eligible donors only, and only one open visit at a time (Business Rule 29); the server checks both. */}
+                  {recovery.state !== "recovering" && (
+                    <div className="dd-recovery-action">
+                      {booking ? (
+                        <span className="dd-booked"><CheckSmallIcon />Visit booked</span>
+                      ) : (
+                        <button type="button" className="dd-donate" onClick={() => setBookingFormOpen(true)}>
+                          <DropletIcon />Donate
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
-                <div className="dn-stat-icon dn-i-red"><DropletIcon /></div>
               </div>
 
-              <Stat tone="navy" icon={<GiftIcon />} figure={profile.totalDonations}
-                    label="Total Donations"
-                    note={profile.firstDonationDate ? `Since ${formatMonthYear(profile.firstDonationDate)}` : "No donations yet"} />
-              <Stat tone="green" icon={<HeartFillIcon />} figure={profile.livesImpacted}
-                    label="Lives Impacted" note="Up to 3 per donation" />
-              <Stat tone="amber" icon={<CalendarFillIcon />}
-                    figure={profile.lastDonationDate ? formatShortDate(profile.lastDonationDate) : "—"}
-                    label="Last Donation"
-                    note={lastDonation ? lastDonation.bloodBankName : "Not yet donated"} />
-            </div>
-
-            {/* No group on file yet: how it gets added (Business Rule 28). */}
-            {bloodGroupCard.notice && <div className="dn-group-notice" role="note">{bloodGroupCard.notice}</div>}
-
-            {/* ---- eligibility ---- */}
-            <div className={`dn-elig${isEligible ? "" : " dn-elig--ineligible"}`}>
-              {/* ClockIcon's stroke is currentColor, which inherits the white text
-                  color set on .dn-elig / .dn-elig--ineligible — no override needed. */}
-              {isEligible ? <CheckCircleIcon /> : <ClockIcon />}
-              <div>
-                <div className="dn-elig-main">
-                  {isEligible ? "You are eligible to donate" : "You are not yet eligible to donate"}
-                </div>
-                <div className="dn-elig-sub">
-                  {isEligible
-                    ? `Eligible since ${formatFullDate(profile.eligibleSince)}${profile.lastDonationDate ? " · 90 days have passed since your last donation" : ""}`
-                    : `Eligible again from ${formatFullDate(profile.eligibleSince)} · 90 days must pass since your last donation`}
-                </div>
-              </div>
-              {/* Eligible donors only, and only one open visit at a time (Business Rule 29); the server checks both. */}
-              {isEligible && !booking && (
-                  <button type="button" className="dn-elig-btn" onClick={() => setBookingFormOpen(true)}>
-                  Donate
-                </button>
-              )}
-            </div>
-
-            {booking && (
-              <div className="dn-booking">
-                <div className="dn-booking-icon"><CalendarIcon /></div>
-                <div className="dn-booking-body">
-                  <div className="dn-booking-main">Your donation visit · {booking.bloodBankName}</div>
-                  <div className="dn-booking-sub">{describeBookingWhen(booking)}</div>
-                  {cancelStep.error && <div className="dn-booking-err" role="alert">{cancelStep.error}</div>}
-                </div>
-                {cancelStep.confirming ? (
-                  <div className="dn-booking-confirm" role="alert">
-                    <span>{describeCancelQuestion(booking)}</span>
-                    <button type="button" className="dn-booking-keep" disabled={cancelStep.busy}
-                            onClick={() => setCancelStep({ confirming: false, busy: false, error: null })}>
-                      Keep it
-                    </button>
-                    <button type="button" className="dn-booking-cancel" disabled={cancelStep.busy}
-                            onClick={confirmCancelBooking}>
-                      {cancelStep.busy ? "Cancelling…" : "Yes, cancel"}
-                    </button>
-                  </div>
-                ) : canCancelBooking(booking) && (
-                  <button type="button" className="dn-booking-cancel"
-                          onClick={() => setCancelStep({ confirming: true, busy: false, error: null })}>
-                    Cancel
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* ---- panels ---- */}
-            <div className="dn-panels">
-              <div className="dn-col">
-                <div className="dn-panel" style={{ flex: "1 1 auto" }}>
-                  <div className="dn-panel-head">
-                    <div className="dn-panel-title">Donation History</div>
-                    <div className="dn-panel-link">View All</div>
-                  </div>
-                  <div className="dn-chart" aria-label="Donation trend by month">
-                    <div className="dn-chart-title">Donation history by month</div>
-                    {usesDonationPreview && <div className="dn-preview-note" role="status">Development preview data · not saved or included in donor totals.</div>}
-                    {donationTrends.length ? (
-                      <div className="dn-chart-bars" role="img" aria-label={donationTrends.map(([month, count]) => `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}: ${count} donation${count === 1 ? "" : "s"}`).join(", ")}>
-                        {donationTrends.map(([month, count]) => <div className="dn-chart-bar" key={month} title={`${count} donation${count === 1 ? "" : "s"}`}><b>{count}</b><i style={{ height: `${Math.max(5, count / Math.max(...donationTrends.map(([, value]) => value)) * 52)}px` }} /><span>{MONTH_NAMES[Number(month.slice(5, 7)) - 1].slice(0, 3)} ’{month.slice(2, 4)}</span></div>)}
-                      </div>
-                    ) : <div className="dn-empty">Your donation chart will appear after your first recorded donation.</div>}
-                  </div>
-                  <div className="dn-list">
-                    {visibleHistory.length === 0 && (
-                      <div className="dn-empty">No donations on record yet.</div>
-                    )}
-                    {visibleHistory.map((h, i) => (
-                      <div className="dn-item" key={i}>
-                        {/* The group tested at this donation (Business Rule 4), not the profile value. */}
-                        <div className="dn-item-badge dn-item-badge--navy">{h.bloodType}</div>
-                        <div className="dn-item-body">
-                          <div className="dn-item-main">{formatFullDate(h.donationDate)}</div>
-                          <div className="dn-item-sub">
-                            {/* "Whole Blood" is the only donation type the schema
-                                records — there is no per-donation type field. */}
-                            Whole Blood · {h.unitsDonated} unit{h.unitsDonated === 1 ? "" : "s"} · {h.bloodBankName}
-                          </div>
+              <aside className="dd-side-cards" aria-label="Your next visit, appeals and milestone">
+                {/* Next visit (Business Rule 29): the booking with Cancel, or Donate while eligible. */}
+                <article className={`dd-side-card bl-summary bl-summary--navy${booking || isEligible ? " dd-side-card--action" : ""}`}
+                         aria-labelledby="dd-card-visit">
+                  <div className="dd-side-copy">
+                    {/* While asking to cancel, the question takes the card's whole space; the heading stays for screen readers. */}
+                    <div className={`dd-side-top${cancelStep.confirming && booking ? " is-hidden" : ""}`}>
+                      {booking && <span className="dd-side-value">{formatDay(booking.bookingDate).slice(0, -5)}</span>}
+                      <h3 id="dd-card-visit">Next Visit</h3>
+                    </div>
+                    {cancelStep.confirming && booking ? (
+                      <div className="dd-side-confirm" role="alert" aria-label={describeCancelQuestion(booking)}>
+                        <span>Cancel your {formatDay(booking.bookingDate).slice(0, -5)} visit?</span>
+                        <div>
+                          <button type="button" disabled={cancelStep.busy}
+                                  onClick={() => setCancelStep({ confirming: false, busy: false, error: null })}>Keep it</button>
+                          <button type="button" className="is-danger" disabled={cancelStep.busy} onClick={confirmCancelBooking}>
+                            {cancelStep.busy ? "Cancelling…" : "Yes, cancel"}
+                          </button>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="dn-col">
-                <div className="dn-panel" style={{ flex: "1 1 auto" }}>
-                  <div className="dn-panel-head">
-                    <div className="dn-panel-title">Donation Appeals</div>
-                    <div className="dn-panel-link">Recent requests</div>
-                  </div>
-                  {/* Real appeals from blood banks (Business Rule 1); the badge shows the donor's own group,
-                      not one parsed from the message. */}
-                  <div className="dn-list">
-                    {dashboardAppeals.length === 0 && (
-                      <div className="dn-empty">
-                        No appeals right now. Blood banks will appeal here when
-                        your group is needed.
-                      </div>
+                    ) : booking ? (
+                      <>
+                        <div className="dd-side-sub">{timeOfDayLabel(booking.timeOfDay)} · {booking.bloodBankName}</div>
+                        {cancelStep.error && <div className="dd-side-error" role="alert">{cancelStep.error}</div>}
+                        {canCancelBooking(booking) && (
+                          <button type="button" className="dd-side-button"
+                                  onClick={() => setCancelStep({ confirming: true, busy: false, error: null })}>
+                            Cancel visit
+                          </button>
+                        )}
+                      </>
+                    ) : isEligible ? (
+                      <>
+                        <div className="dd-side-sub">No visit booked yet</div>
+                        <button type="button" className="dd-side-button" onClick={() => setBookingFormOpen(true)}>Donate</button>
+                      </>
+                    ) : (
+                      <div className="dd-side-sub">You can book from {formatDay(recovery.eligibleFrom)}</div>
                     )}
-                    {dashboardAppeals.map((appeal) => (
-                      <div className="dn-item" key={appeal.id}>
-                        <div className="dn-item-badge">{appeal.bloodType || profile.bloodType || "?"}</div>
-                        <div className="dn-item-body">
-                          <div className="dn-item-main">{appeal.message}</div>
-                          <div className="dn-item-sub">{formatAppealTime(appeal.createdAt)}</div>
-                        </div>
-                        {/* Appeals no longer reach donors in recovery (Business Rule 2); this hides Respond
-                            if the donor has donated since an appeal arrived. Accepted appeals show a pill (Rule 25). */}
-                        {appeal.accepted || appeal.response ? (
-                          <div className="dn-item-sub"><strong>{appeal.response || "ACCEPTED"}</strong>{appeal.responseReason ? ` · ${appeal.responseReason}` : ""}</div>
-                        ) : (
-                          <div className="dn-appeal-actions" style={{ flex: "1 1 100%" }}>
-                            {!isEligible && <span className="dn-appeal-note">You are not currently eligible to accept this appeal. You can still decline it.</span>}
-                            {!appealChoices[appeal.id] ? (
-                              <>
-                                <button type="button" className="dn-appeal-action" disabled={acceptingAppealId !== null || !isEligible} onClick={() => setAppealChoices((current) => ({ ...current, [appeal.id]: "ACCEPTED" }))}>Accept</button>
-                                <button type="button" className="dn-appeal-action dn-appeal-action--decline" disabled={acceptingAppealId !== null} onClick={() => setAppealChoices((current) => ({ ...current, [appeal.id]: "DECLINED" }))}>Decline</button>
-                              </>
-                            ) : (
-                              <>
-                                <label className="dn-appeal-note" htmlFor={`dash-appeal-reason-${appeal.id}`}>Reason for {appealChoices[appeal.id] === "ACCEPTED" ? "accepting" : "declining"} (5–500 characters)</label>
-                                <textarea id={`dash-appeal-reason-${appeal.id}`} className="dn-appeal-reason" minLength={5} maxLength={500}
-                                  value={appealReasons[appeal.id] || ""} onChange={(event) => setAppealReasons((current) => ({ ...current, [appeal.id]: event.target.value }))} autoFocus />
-                                <button type="button" className="dn-appeal-action" disabled={acceptingAppealId !== null || (appealChoices[appeal.id] === "ACCEPTED" && !isEligible)} onClick={() => respondToAppeal(appeal, appealChoices[appeal.id])}>{acceptingAppealId === appeal.id ? "Sending…" : "Submit response"}</button>
-                                <button type="button" className="dn-appeal-action dn-appeal-action--decline" disabled={acceptingAppealId !== null} onClick={() => setAppealChoices((current) => ({ ...current, [appeal.id]: null }))}>Cancel</button>
-                              </>
-                            )}
-                          </div>
-                        )}
-                        {appealFeedback[appeal.id] && (
-                          <div role="status" className="dn-item-sub" style={{ color: appeal.accepted ? "var(--green)" : "var(--red)" }}>
-                            {appealFeedback[appeal.id]}
-                          </div>
-                        )}
-                      </div>
-                    ))}
                   </div>
-                </div>
+                  <div className="dd-side-icon" aria-hidden="true"><CalendarFillIcon /></div>
+                </article>
 
-                <div className="dn-cert">
-                  <div className="dn-cert-icon"><AwardFillIcon /></div>
-                  <div>
-                    <div className="dn-cert-main">Five-Donation Milestone</div>
-                    <div className="dn-cert-sub">
-                      {donationMilestone.earned ? "Milestone certificate earned" : `${donationMilestone.progress} of 5 donations`}
+                {/* Appeals from blood banks (Business Rules 1 and 25); the page holds the answers. */}
+                <article className={`dd-side-card dd-side-card--link bl-summary bl-summary--${appeals.unanswered > 0 ? "red" : "green"}`}
+                         aria-labelledby="dd-card-appeals">
+                  <div className="dd-side-copy">
+                    <div className="dd-side-top">
+                      <span className="dd-side-value">{appeals.unanswered}</span>
+                      <h3 id="dd-card-appeals">{appeals.unanswered === 1 ? "Appeal Waiting" : "Appeals Waiting"}</h3>
+                    </div>
+                    <div className="dd-side-sub">
+                      {newestAppeal
+                        ? `Latest: ${newestAppeal.bloodType ?? "Blood"} · ${newestAppeal.bloodBankName ?? "a blood bank"} · ${formatAppealTime(newestAppeal.createdAt)}`
+                        : "None so far"}
                     </div>
                   </div>
-                  <button type="button" className="dn-cert-btn" onClick={() => navigateToView("certificate")}>
-                    {donationMilestone.earned ? "View certificate" : "View progress"}
-                  </button>
+                  <div className="dd-side-icon" aria-hidden="true"><MegaphoneIcon /></div>
+                  <button type="button" className="dd-side-link" aria-label="Open Donation Appeals" onClick={() => navigateToView("appeals")} />
+                  <span className="dd-side-chevron" aria-hidden="true">›</span>
+                </article>
+
+                {/* The five-donation certificate (Business Rule 40). */}
+                <article className={`dd-side-card dd-side-card--link bl-summary bl-summary--${donationMilestone.earned ? "green" : "amber"}`}
+                         aria-labelledby="dd-card-milestone">
+                  <div className="dd-side-copy">
+                    <div className="dd-side-top">
+                      <span className="dd-side-value">{milestone.figure}</span>
+                      <h3 id="dd-card-milestone">Milestone</h3>
+                    </div>
+                    <div className="dd-side-track" role="progressbar" aria-label="Progress to your certificate"
+                         aria-valuemin={0} aria-valuemax={100} aria-valuenow={milestone.percent}>
+                      <i style={{ width: `${milestone.percent}%` }} />
+                    </div>
+                    <div className="dd-side-sub">{milestone.note}</div>
+                  </div>
+                  <div className="dd-side-icon" aria-hidden="true"><AwardFillIcon /></div>
+                  <button type="button" className="dd-side-link" aria-label="Open your certificate" onClick={() => navigateToView("certificate")} />
+                  <span className="dd-side-chevron" aria-hidden="true">›</span>
+                </article>
+              </aside>
+            </section>
+
+            {/* ---- four charts, two by two ---- */}
+            <div className="dd-charts">
+              <section className="dd-panel" aria-labelledby="dd-chart-trend">
+                <div className="dd-panel-head">
+                  <h2 className="dd-panel-title" id="dd-chart-trend">Donation Trend</h2>
+                  <div className="dd-panel-note">
+                    {trendTotal > 0 && trendBands.length > 0 && <><i className="dd-key dd-key--recovery" aria-hidden="true" />Recovery period ·</>}
+                    {trendTotal > 0 && trendBands.length > 0 ? " last 12 months" : "Last 12 months"}
+                  </div>
                 </div>
-              </div>
+                <div className="dd-chart-wrap">
+                  {trendTotal > 0 ? (
+                    <DonationTrendChart series={trendSeries} bands={trendBands} label={describeTrend(trendSeries)} />
+                  ) : (
+                    <ChartEmpty icon={<ChartIcon />} title="No donations in the last 12 months"
+                                text={history.length ? "Your earlier donations are on Donation History." : "Each donation you give will appear here, month by month."}
+                                action={history.length ? <button type="button" className="dd-empty-action" onClick={() => navigateToView("history")}>View history</button> : null} />
+                  )}
+                </div>
+              </section>
+
+              <section className="dd-panel" aria-labelledby="dd-chart-need">
+                <div className="dd-panel-head">
+                  <h2 className="dd-panel-title" id="dd-chart-need">
+                    {gauge.state === "ready" ? `${gauge.bloodType} Across Makeni` : "Your Blood Group in Makeni"}
+                  </h2>
+                  <div className="dd-panel-note">Usable units now</div>
+                </div>
+                <div className="dd-chart-wrap">
+                  {groupNeedError ? (
+                    <ChartEmpty icon={<DropletOutlineIcon />} title="Couldn't load city stock" text={groupNeedError}
+                                action={<button type="button" className="dd-empty-action" onClick={refreshGroupNeed}>Try again</button>} />
+                  ) : !groupNeed ? (
+                    <div className="dd-chart-loading" aria-label="Loading city stock"><span /></div>
+                  ) : gauge.state === "unknown" ? (
+                    <ChartEmpty icon={<DropletOutlineIcon />} title="Blood group not recorded yet"
+                                text="A blood bank tests it at your first donation. Then you'll see how much of your group Makeni holds." />
+                  ) : (
+                    <div className="dd-gauge-row">
+                      <GroupNeedGauge gauge={gauge} />
+                      <div className="dd-gauge-copy">
+                        <span className={`dd-level dd-level--${gauge.level}`}>{gauge.label}</span>
+                        <div className="dd-gauge-headline">{gauge.headline}</div>
+                        <div className="dd-gauge-note">{gauge.banksNote}</div>
+                        <div className="dd-gauge-scale" aria-hidden="true">
+                          <span><i className="dd-key dd-key--critical" />Critical &lt;{gauge.criticalBelow}</span>
+                          <span><i className="dd-key dd-key--low" />Low &lt;{gauge.lowBelow}</span>
+                          <span><i className="dd-key dd-key--healthy" />Healthy</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              <section className="dd-panel" aria-labelledby="dd-chart-banks">
+                <div className="dd-panel-head">
+                  <h2 className="dd-panel-title" id="dd-chart-banks">Where You Gave</h2>
+                  <button type="button" className="dd-panel-link" onClick={() => navigateToView("history")}>View history</button>
+                </div>
+                <div className="dd-chart-wrap">
+                  {shares.total > 0 ? (
+                    <div className="dd-donut-row">
+                      <BankDonut shares={shares} />
+                      <div className="dd-legend">
+                        {shares.slices.map((slice) => (
+                          <div key={slice.name}>
+                            <i style={{ background: slice.colour }} aria-hidden="true" />
+                            <span className="dd-legend-name">{slice.name}</span>
+                            <em>{slice.count} · {slice.pct}%</em>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <ChartEmpty icon={<BankIcon />} title="No donations yet"
+                                text="The blood banks you give at will be shown here." />
+                  )}
+                </div>
+              </section>
+
+              <section className="dd-panel" aria-labelledby="dd-chart-appeals">
+                <div className="dd-panel-head">
+                  <h2 className="dd-panel-title" id="dd-chart-appeals">Your Answers to Appeals</h2>
+                  <button type="button" className="dd-panel-link" onClick={() => navigateToView("appeals")}>View appeals</button>
+                </div>
+                <div className="dd-chart-wrap">
+                  {appeals.received > 0 ? (
+                    <AppealAnswersChart columns={appealColumns(appeals)} />
+                  ) : (
+                    <ChartEmpty icon={<MegaphoneOutlineIcon />} title="No appeals yet"
+                                text={profile.bloodType
+                                  ? `When a blood bank is short of ${profile.bloodType} and you can donate, its appeal arrives here.`
+                                  : "Once your blood group is recorded, blood banks short of it can appeal to you."} />
+                  )}
+                </div>
+              </section>
             </div>
-          </>
+          </div>
         )}
       </main>
 
@@ -1433,15 +1398,40 @@ function BookingDialog({ onClose, onBooked, onRefused }) {
 }
 
 /* ================= PIECES ================= */
-function Stat({ tone, icon, figure, label, note }) {
+/** A summary card, as on the Admin Dashboard: figure, label and note on the card's own colour, the icon on the right. */
+function Stat({ tone, icon, figure, label, note, figureClassName = "" }) {
   return (
     <div className={`dn-stat bl-summary bl-summary--${tone}`}>
-      <div>
-        <div className="dn-stat-figure">{figure}</div>
+      <div className="dn-stat-copy">
+        <div className={`dn-stat-figure ${figureClassName}`.trim()}>{figure}</div>
         <div className="dn-stat-label">{label}</div>
         <div className="dn-stat-note">{note}</div>
       </div>
       <div className={`dn-stat-icon dn-i-${tone}`}>{icon}</div>
+    </div>
+  );
+}
+
+/**
+ * The recovery panel's timeline: last donation on the left, the day recovery ends on the right, and today's marker
+ * between them while recovering (or on the right once recovery is over).
+ */
+function RecoveryTimeline({ recovery }) {
+  const recovering = recovery.state === "recovering";
+  const todayAt = recovering ? Math.min(100, Math.max(0, recovery.progress * 100)) : 100;
+  return (
+    <div className={`dd-timeline${recovering ? "" : " is-done"}`}>
+      <div className="dd-timeline-track" aria-hidden="true">
+        <i style={{ width: `${todayAt}%` }} />
+        <b style={{ left: `${todayAt}%` }} />
+      </div>
+      <div className="dd-timeline-labels">
+        <span><small>Last donation</small>{formatDay(recovery.lastDonationDate)}</span>
+        {recovering && <span className="is-today"><small>Today</small>Day {recovery.day}</span>}
+        <span className="is-end">
+          <small>{recovering ? "Eligible from" : "Eligible since"}</small>{formatDay(recovery.eligibleFrom)}
+        </span>
+      </div>
     </div>
   );
 }
@@ -1459,5 +1449,11 @@ function DropletIcon() { return (<svg viewBox="0 0 24 24" fill="#FFF"><path d="M
 function GiftIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 13h18M12 9v12M12 9S9.5 3 7 5.5 12 9 12 9zM12 9s2.5-6 5-3.5S12 9 12 9z"/></svg>); }
 function HeartFillIcon() { return (<svg viewBox="0 0 24 24" fill="#FFF"><path d="M20.8 6.6a5 5 0 0 0-7.1 0L12 8.3l-1.7-1.7a5 5 0 0 0-7.1 7.1l8.8 8.8 8.8-8.8a5 5 0 0 0 0-7.1z"/></svg>); }
 function CalendarFillIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>); }
-function CheckCircleIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W} strokeWidth="2.2"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5 11 16l6-7"/></svg>); }
+function BagIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><path d="M7 3h10v4a5 5 0 0 1 2 4v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-7a5 5 0 0 1 2-4z"/><path d="M7 7h10M12 11v6M9 14h6"/></svg>); }
+function BulbIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>); }
+function CheckSmallIcon() { return (<svg viewBox="0 0 24 24" {...ICON} strokeWidth="2.6" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>); }
+function MegaphoneIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M17 9a4 4 0 0 1 0 6M7 14l1 6h3l-1-5"/></svg>); }
+function MegaphoneOutlineIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M17 9a4 4 0 0 1 0 6M7 14l1 6h3l-1-5"/></svg>); }
+function ChartIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>); }
+function BankIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M3 21h18M4 21V9l8-5 8 5v12M9 21v-6h6v6"/></svg>); }
 function AwardFillIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W} strokeWidth="1.9"><circle cx="12" cy="9" r="6"/><path d="M8.2 14.3 7 22l5-2.6L17 22l-1.2-7.7"/></svg>); }

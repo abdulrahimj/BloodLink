@@ -5,6 +5,7 @@ import './index.css';
 import './responsive.css';
 import './summaryCards.css';
 import './avatars.css';
+import './donorDashboard.css';
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>

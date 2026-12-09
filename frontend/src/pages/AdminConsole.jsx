@@ -39,6 +39,7 @@ import {
   clampPageToAvailable, isAuditLogEmpty, describeAuditLogPage,
 } from "../lib/auditLogPaging.js";
 import { refreshesAdminStock } from "../lib/adminStockPanel.js";
+import ExtrudedBar from "../components/ExtrudedBar.jsx";
 
 /* BloodLink — Admin Console: Dashboard (stats and charts), User Accounts (search, create, and a Manage box per account),
    Audit Log, Blood Banks/Hospitals, Reports and Settings, switched from the sidebar. */
@@ -3378,22 +3379,8 @@ function Stat({ tone, icon, figure, label, note }) {
 
 /* ================= CHARTS ================= */
 
-/**
- * The vertical scale follows the data (rounded up to a multiple of 4, minimum 4)
- * so small real numbers aren't drawn as slivers.
- */
-function ExtrudedBar({ x, y, baseY, width, depth = 5, front, top, side }) {
-  if (baseY <= y || width <= 0) return null;
-
-  return (
-    <g aria-hidden="true">
-      <path d={`M ${x} ${y} H ${x + width} V ${baseY} H ${x} Z`} fill={front} />
-      <path d={`M ${x + width} ${y} l ${depth} -${depth} v ${baseY - y} l -${depth} ${depth} Z`} fill={side} />
-      <path d={`M ${x} ${y} l ${depth} -${depth} h ${width} l -${depth} ${depth} Z`} fill={top} />
-      <path d={`M ${x} ${baseY} H ${x + width}`} fill="none" stroke="rgba(255,255,255,.28)" strokeWidth="1" />
-    </g>
-  );
-}
+/* The charts' vertical scale follows the data (rounded up to a multiple of 4, minimum 4) so small real numbers
+   aren't drawn as slivers. Their 3D columns are the shared ExtrudedBar (components/ExtrudedBar.jsx). */
 
 /** Donor registrations use dimensional columns with a common, rounded scale. */
 function TrendChart({ data }) {

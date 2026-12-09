@@ -44,3 +44,11 @@ export function correctDonorBloodGroup(donorId, { bloodType, note }) {
     body: { bloodType, note },
   });
 }
+
+/**
+ * GET /api/donors/me/group-need: how much of the donor's own blood group Makeni's banks hold now, citywide, with its
+ * level and how many banks are short (Business Rule 42). Every figure is null when no group is recorded.
+ */
+export function getMyGroupNeed() {
+  return apiRequest('/api/donors/me/group-need');
+}

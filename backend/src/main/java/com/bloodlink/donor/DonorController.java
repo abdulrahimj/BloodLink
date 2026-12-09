@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bloodlink.donor.dto.DonationHistoryItem;
+import com.bloodlink.donor.dto.DonorGroupNeedResponse;
 import com.bloodlink.donor.dto.DonorProfileResponse;
 import com.bloodlink.security.AuthenticatedUser;
 
@@ -19,9 +20,11 @@ import com.bloodlink.security.AuthenticatedUser;
 public class DonorController {
 
     private final DonorService donorService;
+    private final DonorGroupNeedService groupNeedService;
 
-    DonorController(DonorService donorService) {
+    DonorController(DonorService donorService, DonorGroupNeedService groupNeedService) {
         this.donorService = donorService;
+        this.groupNeedService = groupNeedService;
     }
 
     /** Dashboard summary: profile, eligibility, and donation totals. */
@@ -34,5 +37,11 @@ public class DonorController {
     @GetMapping("/me/donations")
     public List<DonationHistoryItem> myDonations(@AuthenticationPrincipal AuthenticatedUser principal) {
         return donorService.getMyDonationHistory(principal.getId());
+    }
+
+    /** How much of the donor's own blood group Makeni holds now, as one citywide figure (Business Rule 42). */
+    @GetMapping("/me/group-need")
+    public DonorGroupNeedResponse myGroupNeed(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return groupNeedService.forDonor(principal.getId());
     }
 }

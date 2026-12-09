@@ -1,0 +1,303 @@
+/*
+ * The Donor Dashboard (Business Rule 42), laid out as the Admin Dashboard is: a row of five summary cards, a large
+ * panel with three stacked summary-coloured cards beside it, then four charts two by two. From 1100 × 720 up it fits
+ * the window without scrolling; below that it scrolls, and tablets and phones stack it. Charts are drawn by
+ * components/DonorDashboardCharts.jsx; the page's own tokens (--navy, --radius, …) come from DonorPortal.jsx.
+ */
+
+.dn-root .dd-view {
+  --dd-gap: clamp(8px, .8vw, 14px);
+  flex: 1 1 auto; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; gap: clamp(8px, .9vh, 12px);
+  overflow-y: auto; overflow-x: hidden; padding: 0 2px 2px 0;
+}
+.dn-root .dd-stats { gap: var(--dd-gap); }
+
+/* ===== OVERVIEW: recovery panel + three cards, the cards exactly as wide as the last summary card ===== */
+.dn-root .dd-overview {
+  flex: 0 0 auto; min-height: 250px;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--dd-gap);
+}
+.dn-root .dd-recovery {
+  grid-column: 1 / span 4; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column; gap: clamp(6px, 1vh, 12px);
+  padding: clamp(9px, 1.3vh, 16px) clamp(12px, 1.3vw, 22px);
+  border: 1px solid rgba(28,58,94,.08); border-radius: var(--radius);
+  background: linear-gradient(115deg, #FFF 52%, #FDF4E7 100%);
+  box-shadow: 0 2px 4px rgba(17,24,39,.035), 0 10px 24px rgba(28,58,94,.075), inset 0 1px 0 rgba(255,255,255,.9);
+  position: relative; overflow: hidden;
+}
+.dn-root .dd-recovery::before {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--amber);
+}
+.dn-root .dd-recovery--eligible,
+.dn-root .dd-recovery--first { background: linear-gradient(115deg, #FFF 52%, #EAF5EE 100%); }
+.dn-root .dd-recovery--eligible::before,
+.dn-root .dd-recovery--first::before { background: var(--green); }
+
+.dn-root .dd-recovery-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dn-root .dd-panel-title { margin: 0; font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
+.dn-root .dd-pill {
+  display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto;
+  font-size: 12px; font-weight: 700; padding: 4px 11px; border-radius: 999px; white-space: nowrap;
+}
+.dn-root .dd-pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.dn-root .dd-pill--amber { background: #FBF1E3; color: #80500A; }
+.dn-root .dd-pill--green { background: #E6F3EA; color: #17643A; }
+
+.dn-root .dd-recovery-body {
+  flex: 1 1 auto; min-height: 0;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: clamp(14px, 1.8vw, 30px);
+}
+.dn-root .dd-ring { display: block; height: clamp(104px, 17vh, 150px); width: auto; aspect-ratio: 1 / 1; }
+.dn-root .dd-recovery-copy { min-width: 0; display: flex; flex-direction: column; gap: clamp(5px, .9vh, 9px); }
+.dn-root .dd-recovery-title { font-size: clamp(18px, 1.55vw, 28px); font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
+.dn-root .dd-recovery-detail { font-size: clamp(12.5px, .85vw, 15.5px); color: #475467; line-height: 1.4; }
+
+/* Last donation → today → eligible again. */
+.dn-root .dd-timeline { max-width: 640px; margin-top: 2px; }
+.dn-root .dd-timeline-track { position: relative; height: 8px; border-radius: 999px; background: #EEE6DA; }
+.dn-root .dd-timeline-track i {
+  position: absolute; inset: 0 auto 0 0; border-radius: inherit;
+  background: linear-gradient(90deg, #F2B865, #BD7714);
+}
+.dn-root .dd-timeline-track b {
+  position: absolute; top: 50%; width: 15px; height: 15px; transform: translate(-50%, -50%);
+  border-radius: 50%; background: #FFF; border: 3px solid #BD7714; box-shadow: 0 1px 4px rgba(17,24,39,.2);
+}
+.dn-root .dd-timeline.is-done .dd-timeline-track { background: #DCEFE3; }
+.dn-root .dd-timeline.is-done .dd-timeline-track i { background: linear-gradient(90deg, #5FB383, #17643A); }
+.dn-root .dd-timeline.is-done .dd-timeline-track b { border-color: #17643A; }
+.dn-root .dd-timeline-labels { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.dn-root .dd-timeline-labels span { display: flex; flex-direction: column; font-size: 12px; font-weight: 700; color: #344054; white-space: nowrap; }
+.dn-root .dd-timeline-labels small { font-size: 10.5px; font-weight: 600; color: #8792A0; text-transform: uppercase; letter-spacing: .04em; }
+.dn-root .dd-timeline-labels .is-today { align-items: center; color: #80500A; }
+.dn-root .dd-timeline-labels .is-end { align-items: flex-end; }
+
+/* A first-time donor's three steps. */
+.dn-root .dd-steps { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.dn-root .dd-steps li { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: #344054; }
+.dn-root .dd-steps b {
+  width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--navy); color: #FFF; font-size: 11px;
+}
+
+.dn-root .dd-tip { display: flex; align-items: flex-start; gap: 7px; font-size: 12px; color: #667085; line-height: 1.4; }
+.dn-root .dd-tip svg { flex: 0 0 auto; width: 15px; height: 15px; color: var(--amber); margin-top: 1px; }
+
+.dn-root .dd-recovery-action { align-self: center; }
+.dn-root .dd-donate {
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  font: inherit; font-size: clamp(14px, 1vw, 16px); font-weight: 800; letter-spacing: .01em; color: #FFF;
+  padding: clamp(10px, 1.4vh, 13px) clamp(20px, 1.8vw, 30px); border: 0; border-radius: 999px;
+  background: linear-gradient(120deg, #A50E26, #D42540);
+  box-shadow: 0 10px 22px -10px rgba(200,16,46,.65), 0 2px 6px rgba(17,24,39,.1);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.dn-root .dd-donate svg { width: 17px; height: 17px; }
+.dn-root .dd-donate:hover { transform: translateY(-1px); box-shadow: 0 14px 26px -10px rgba(200,16,46,.7), 0 3px 8px rgba(17,24,39,.12); }
+.dn-root .dd-donate:focus-visible { outline: 3px solid rgba(200,16,46,.35); outline-offset: 3px; }
+.dn-root .dd-booked {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #17643A;
+  background: #E6F3EA; padding: 8px 14px; border-radius: 999px;
+}
+.dn-root .dd-booked svg { width: 15px; height: 15px; }
+
+/* ===== THE THREE CARDS (summary colours, as the Admin Dashboard's stock alerts) ===== */
+.dn-root .dd-side-cards { grid-column: 5; min-width: 0; min-height: 0; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* Each card measures its own width: under 230px (a 1100px window) the icon steps aside for the words, as the Admin
+   Dashboard's alert cards do, and so does it on a card holding a button. */
+.dn-root .dd-side-card { container-type: inline-size; }
+.dn-root .dd-side-card {
+  position: relative; min-width: 0; min-height: 64px; display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; border-radius: var(--radius); overflow: hidden;
+}
+.dn-root .dd-side-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+/* The figure and title share a line; a title that does not fit moves under the figure whole, never cut short. */
+.dn-root .dd-side-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 7px; min-width: 0; }
+.dn-root .dd-side-value { flex: 0 0 auto; font-size: 21px; font-weight: 800; line-height: 1; letter-spacing: -.02em; white-space: nowrap; }
+.dn-root .dd-side-top h3 {
+  flex: 0 0 auto; max-width: 100%; margin: 0; font-size: 11px; font-weight: 750; letter-spacing: .045em;
+  text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dn-root .dd-side-sub {
+  font-size: 11.5px; font-weight: 600; line-height: 1.25; color: rgba(255,255,255,.9);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.dn-root .dd-side-error { font-size: 11px; font-weight: 700; }
+.dn-root .dd-side-icon {
+  flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255,255,255,.18); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35);
+}
+.dn-root .dd-side-icon svg { width: 19px; height: 19px; }
+.dn-root .dd-side-button,
+.dn-root .dd-side-confirm button {
+  position: relative; z-index: 2; align-self: flex-start; cursor: pointer;
+  font: inherit; font-size: 11.5px; font-weight: 750; color: var(--navy);
+  padding: 3px 11px; border: 0; border-radius: 999px; background: #FFF;
+}
+.dn-root .dd-side-button:hover, .dn-root .dd-side-confirm button:hover { background: #EEF2F7; }
+.dn-root .dd-side-button:focus-visible, .dn-root .dd-side-confirm button:focus-visible { outline: 2px solid #FFF; outline-offset: 2px; }
+.dn-root .dd-side-top.is-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.dn-root .dd-side-confirm { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 700; line-height: 1.25; }
+.dn-root .dd-side-confirm div { display: flex; gap: 6px; }
+.dn-root .dd-side-confirm button.is-danger { color: #A50E26; }
+.dn-root .dd-side-confirm button:disabled { opacity: .7; cursor: progress; }
+.dn-root .dd-side-track { height: 5px; border-radius: 999px; background: rgba(255,255,255,.28); overflow: hidden; }
+.dn-root .dd-side-track i { display: block; height: 100%; border-radius: inherit; background: #FFF; }
+/* A whole card that opens a page: a transparent button over it, the chevron as its cue. */
+.dn-root .dd-side-card--link { cursor: pointer; transition: transform .18s ease, box-shadow .18s ease; }
+.dn-root .dd-side-card--link:hover { transform: translateY(-1px); box-shadow: 0 14px 26px -12px var(--summary-glow), 0 3px 8px rgba(17,24,39,.1); }
+.dn-root .dd-side-link { position: absolute; inset: 0; z-index: 1; border: 0; background: transparent; cursor: pointer; border-radius: inherit; }
+.dn-root .dd-side-link:focus-visible { outline: 2px solid #FFF; outline-offset: -4px; }
+.dn-root .dd-side-chevron { position: absolute; right: 7px; top: 4px; font-size: 16px; line-height: 1; opacity: .8; }
+.dn-root .dd-side-card--link .dd-side-icon { margin-right: 6px; }
+/* Last in this section so they win over the rules above. */
+.dn-root .dd-side-card--action .dd-side-icon { display: none; }
+@container (max-width: 229px) {
+  .dn-root .dd-side-icon { display: none; }
+  .dn-root .dd-side-card--link .dd-side-copy { padding-right: 8px; }
+}
+
+/* ===== CHARTS: two by two, as .ad-charts ===== */
+.dn-root .dd-charts {
+  flex: 0 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(240px, auto)); gap: var(--dd-gap);
+}
+.dn-root .dd-panel {
+  min-width: 0; min-height: 0; display: flex; flex-direction: column;
+  padding: clamp(7px, .9vh, 10px) clamp(10px, 1.2vw, 18px);
+  background: var(--card-bg); border-radius: var(--radius); border: 1px solid rgba(28,58,94,.08);
+  box-shadow: 0 2px 4px rgba(17,24,39,.035), 0 10px 24px rgba(28,58,94,.075), inset 0 1px 0 rgba(255,255,255,.9);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.dn-root .dd-panel:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(17,24,39,.045), 0 16px 30px rgba(28,58,94,.11), inset 0 1px 0 rgba(255,255,255,.9);
+}
+.dn-root .dd-panel-head { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: clamp(4px, .7vh, 7px); }
+.dn-root .dd-panel-note { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #8792A0; white-space: nowrap; }
+.dn-root .dd-panel-link {
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--red); cursor: pointer;
+  background: none; border: 0; padding: 0; white-space: nowrap;
+}
+.dn-root .dd-panel-link:hover { text-decoration: underline; }
+.dn-root .dd-panel-link:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; border-radius: 3px; }
+.dn-root .dd-chart-wrap { flex: 1 1 auto; position: relative; min-height: clamp(150px, 18vh, 200px); }
+.dn-root .dd-chart-wrap > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dn-root .dd-bar { cursor: default; }
+.dn-root .dd-bar:hover > g { filter: brightness(1.08); }
+
+.dn-root .dd-key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.dn-root .dd-key--recovery { background: repeating-linear-gradient(45deg, #FBF1E3 0 2px, #F1D9B5 2px 4px); box-shadow: inset 0 0 0 1px #EBCB9C; }
+.dn-root .dd-key--critical { background: #C8102E; }
+.dn-root .dd-key--low { background: #D98A1F; }
+.dn-root .dd-key--healthy { background: #1E7F45; }
+
+/* The gauge beside its words. */
+.dn-root .dd-gauge-row { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: clamp(10px, 1.4vw, 24px); }
+.dn-root .dd-gauge-row svg { flex: 0 1 auto; height: 100%; width: auto; aspect-ratio: 240 / 140; max-width: 58%; }
+.dn-root .dd-gauge-copy { min-width: 0; max-width: 46%; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.dn-root .dd-level { font-size: 12px; font-weight: 800; padding: 3px 11px; border-radius: 999px; letter-spacing: .02em; }
+.dn-root .dd-level--critical { background: #FDECEF; color: #A50E26; }
+.dn-root .dd-level--low { background: #FBF1E3; color: #80500A; }
+.dn-root .dd-level--healthy { background: #E6F3EA; color: #17643A; }
+.dn-root .dd-gauge-headline { font-size: clamp(14px, 1vw, 16px); font-weight: 800; line-height: 1.25; letter-spacing: -.01em; }
+.dn-root .dd-gauge-note { font-size: 12.5px; color: #667085; line-height: 1.35; }
+.dn-root .dd-gauge-scale { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; font-size: 11px; font-weight: 600; color: #8792A0; }
+.dn-root .dd-gauge-scale span { display: inline-flex; align-items: center; gap: 4px; }
+.dn-root .dd-gauge-scale .dd-key { width: 8px; height: 8px; }
+
+/* The bank donut and its legend, as .ad-donut-row. */
+.dn-root .dd-donut-row { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: clamp(12px, 1.6vw, 28px); }
+.dn-root .dd-donut-row svg { flex: 0 1 auto; height: 100%; width: auto; aspect-ratio: 1 / 1; max-width: 50%; }
+.dn-root .dd-legend { min-width: 0; display: flex; flex-direction: column; gap: clamp(5px, .9vh, 10px); }
+.dn-root .dd-legend div { display: grid; grid-template-columns: 11px minmax(0, 1fr); column-gap: 8px; align-items: center; font-size: 13px; font-weight: 600; }
+.dn-root .dd-legend i { width: 11px; height: 11px; border-radius: 3px; }
+.dn-root .dd-legend-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #344054; }
+.dn-root .dd-legend em { grid-column: 2; font-style: normal; font-size: 12px; font-weight: 600; color: #8792A0; }
+
+/* Empty, loading. */
+.dn-root .dd-empty {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 5px; text-align: center; padding: 6px 14px;
+}
+.dn-root .dd-empty-icon {
+  width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 2px;
+  background: #F1F4F8; color: var(--navy); box-shadow: inset 0 0 0 1px rgba(28,58,94,.08);
+}
+.dn-root .dd-empty-icon svg { width: 20px; height: 20px; }
+.dn-root .dd-empty-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+.dn-root .dd-empty-text { max-width: 320px; font-size: 12.5px; line-height: 1.4; color: #667085; }
+.dn-root .dd-empty-action {
+  margin-top: 4px; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--navy);
+  padding: 6px 14px; border: 1.5px solid rgba(28,58,94,.25); border-radius: 999px; background: #FFF;
+}
+.dn-root .dd-empty-action:hover { background: #F1F4F8; }
+.dn-root .dd-chart-loading { position: absolute; inset: 0; display: grid; place-items: center; }
+.dn-root .dd-chart-loading span {
+  width: 60%; height: 70%; border-radius: 10px;
+  background: linear-gradient(90deg, #EEF1F4 25%, #F7F8FA 50%, #EEF1F4 75%); background-size: 200% 100%;
+  animation: dd-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes dd-shimmer { to { background-position: -200% 0; } }
+
+/* ===== FITS THE WINDOW from 1100 × 720: rows share the height, nothing scrolls ===== */
+@media (min-width: 1100px) and (min-height: 720px) {
+  .dn-root.is-dashboard .dn-main { padding: clamp(8px, 1.2vh, 14px) clamp(12px, 1.4vw, 24px); gap: clamp(6px, .8vh, 10px); }
+  .dn-root.is-dashboard .dn-title { font-size: clamp(20px, 1.7vw, 24px); }
+  .dn-root.is-dashboard .dn-sub { font-size: clamp(11px, .8vw, 13px); }
+  .dn-root .dd-view { display: grid; grid-template-rows: auto minmax(0, 2fr) minmax(0, 3fr); gap: clamp(6px, .8vh, 10px); overflow: hidden; }
+  .dn-root .dd-overview { min-height: 0; }
+  /* The ring grows with the panel's height (up to 210px), so a large screen is not left with a small ring. */
+  .dn-root .dd-recovery-body { grid-template-rows: minmax(0, 1fr); }
+  .dn-root .dd-ring { height: 100%; max-height: 210px; min-height: 0; }
+  .dn-root .dd-charts { min-height: 0; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .dn-root .dd-panel { overflow: hidden; }
+  .dn-root .dd-chart-wrap { min-height: 0; }
+}
+/* Short laptop windows: the recovery panel keeps its words, the ring shrinks. */
+@media (min-width: 1100px) and (min-height: 720px) and (max-height: 820px) {
+  .dn-root .dd-tip { display: none; }
+  .dn-root .dd-side-card { padding: 6px 10px; min-height: 0; }
+}
+
+/* ===== TABLETS AND PHONES ===== */
+@media (max-width: 1024px) {
+  .dn-root .dd-view { overflow: visible; }
+  .dn-root.dn-root .dn-stats.dd-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dn-root .dd-overview { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .dn-root .dd-recovery { grid-column: 1; }
+  .dn-root .dd-side-cards { grid-column: 1; grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dn-root .dd-side-card { min-height: 84px; }
+}
+@media (max-width: 900px) {
+  .dn-root .dd-charts { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: minmax(240px, auto); }
+}
+@media (max-width: 760px) {
+  .dn-root.dn-root .dn-stats.dd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dn-root.dn-root .dn-stats.dd-stats > :last-child { grid-column: 1 / -1; }
+  .dn-root .dd-side-cards { grid-template-columns: minmax(0, 1fr); }
+  .dn-root .dd-recovery-body { grid-template-columns: auto minmax(0, 1fr); }
+  .dn-root .dd-recovery-action { grid-column: 1 / -1; }
+  .dn-root .dd-donate { width: 100%; justify-content: center; }
+}
+@media (max-width: 560px) {
+  .dn-root .dd-recovery-head { flex-wrap: wrap; }
+  .dn-root .dd-recovery-body { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .dn-root .dd-ring { height: 112px; }
+  .dn-root .dd-timeline-labels span { font-size: 11px; }
+  .dn-root .dd-gauge-row, .dn-root .dd-donut-row { flex-direction: column; gap: 8px; padding: 4px 0; }
+  .dn-root .dd-gauge-row svg, .dn-root .dd-donut-row svg { height: auto; width: min(240px, 80%); max-width: none; }
+  .dn-root .dd-donut-row svg { width: min(150px, 50%); }
+  .dn-root .dd-gauge-copy { max-width: 100%; align-items: center; text-align: center; }
+  .dn-root .dd-gauge-row, .dn-root .dd-donut-row, .dn-root .dd-empty { position: static; }
+  .dn-root .dd-charts { grid-auto-rows: auto; }
+  .dn-root .dd-chart-wrap:has(> svg) { min-height: 190px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dn-root .dd-panel, .dn-root .dd-side-card--link, .dn-root .dd-donate { transition: none; }
+  .dn-root .dd-chart-loading span { animation: none; }
+}
