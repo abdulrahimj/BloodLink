@@ -695,8 +695,12 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       (`PATCH /api/users/me/password`).
     - **Not editable by the account holder, for any role — ADMIN included:** `phone` (the login
       credential, Business Rule 13), `role`, `blood_bank_id` / `hospital_id` (Business Rules 8, 9) and
-      `status`. The screen shows them read-only (the phone grouped for reading, `lib/phoneDisplay.js`, the role as a
-      tinted pill); each card has a header band and a footer band holding its button. A request that carries any of them — or any property
+      `status`. The screen shows the phone and facility read-only (the phone grouped for reading,
+      `lib/phoneDisplay.js`); the role is not repeated, since the sidebar shows it under the logo. **Layout
+      (December 2026):** one row per section (Your details; Sign-in phone number, or Sign-in and workplace; Password),
+      its title and explanation on the left and its form on the right, fields side by side, each form's outcome in
+      its footer beside the button, and the password checklist under the Password text, so the screen fits a laptop
+      window (1100×720 and up, checked to 1920×1080) without scrolling; under 960px the rows stack and scroll. A request that carries any of them — or any property
       the endpoint does not accept — is **refused whole with a 400 naming the field**, never partly
       applied and never silently ignored with a 200. The payload records capture unrecognised
       properties with `@JsonAnySetter` precisely so they can be refused, because the JSON mapper would
@@ -713,9 +717,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       subject** ("Phone changed from … to … by the account holder in Profile Settings."). Tokens name the
       account by id, so every session keeps working and only the next sign-in uses the new number; an
       account that must change its password (Business Rule 27) is refused by the gate first. **Frontend:**
-      Profile Settings shows administrators a "Sign-in phone number" card under the facts card (the number
-      now, the new one, the current password, Change number; "Recorded in the Audit Log."), and the facts
-      card no longer lists their phone as unchangeable; other roles see no change. Checks and wording in
+      Profile Settings shows administrators a "Sign-in phone number" section (the number now as a chip under its
+      text; the new one and the current password; Change number; "Recorded in the Audit Log."); other roles see
+      their phone read-only. Checks and wording in
       `lib/phoneChange.js` (tested).
     - **A password change must prove the current password**, checked with `PasswordEncoder.matches`
       against the stored BCrypt hash — the same comparison login uses. A session left open on a shared
