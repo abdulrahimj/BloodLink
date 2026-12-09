@@ -50,10 +50,10 @@ function formatFullDate(isoDate) {
   return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-/** "February 2025" — for "Since {month year}" framing. */
+/** "Feb 2025" — for the Donations card's "Since {month year}", short so it fits the card at 1100px. */
 function formatMonthYear(isoDate) {
   const d = parseIsoDate(isoDate);
-  return `${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
+  return `${MONTH_NAMES[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`;
 }
 
 /** "September 5 2026" — matches the mockup's header date, computed for real. */
@@ -1162,103 +1162,88 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
               </aside>
             </section>
 
-            {/* ---- four charts, two by two ---- */}
+            {/* ---- four charts, two by two, each in a ChartPanel ---- */}
             <div className="dd-charts">
-              <section className="dd-panel" aria-labelledby="dd-chart-trend">
-                <div className="dd-panel-head">
-                  <h2 className="dd-panel-title" id="dd-chart-trend">Donation Trend</h2>
-                  <div className="dd-panel-note">
-                    {trendTotal > 0 && trendBands.length > 0 && <><i className="dd-key dd-key--recovery" aria-hidden="true" />Recovery period ·</>}
-                    {trendTotal > 0 && trendBands.length > 0 ? " last 12 months" : "Last 12 months"}
+              <ChartPanel id="dd-chart-trend" tone="red" icon={<ChartIcon />} title="Donation Trend"
+                          subtitle="Donations per month, last 12 months"
+                          aside={trendTotal > 0 && trendBands.length > 0 && (
+                            <span className="dd-chip"><i className="dd-key dd-key--recovery" aria-hidden="true" />Recovery period</span>
+                          )}>
+                {trendTotal > 0 ? (
+                  <DonationTrendChart series={trendSeries} bands={trendBands} label={describeTrend(trendSeries)} />
+                ) : (
+                  <ChartEmpty icon={<ChartIcon />} title="No donations in the last 12 months"
+                              text={history.length ? "Your earlier donations are on Donation History." : "Each donation you give will appear here, month by month."}
+                              action={history.length ? <button type="button" className="dd-empty-action" onClick={() => navigateToView("history")}>View history</button> : null} />
+                )}
+              </ChartPanel>
+
+              {/* The card takes the colour of the level it shows: green, amber or red (navy before a group is known). */}
+              <ChartPanel id="dd-chart-need" tone={gauge.state === "ready" ? { critical: "red", low: "amber", healthy: "green" }[gauge.level] : "navy"}
+                          icon={<DropletOutlineIcon />}
+                          title={gauge.state === "ready" ? `${gauge.bloodType} Across Makeni` : "Your Blood Group in Makeni"}
+                          subtitle="Usable units held by Makeni's blood banks"
+                          aside={gauge.state === "ready" && !groupNeedError && (
+                            <span className="dd-chip dd-chip--live" title="Read again every 30 seconds"><i className="dd-live-dot" aria-hidden="true" />Live</span>
+                          )}>
+                {groupNeedError ? (
+                  <ChartEmpty icon={<DropletOutlineIcon />} title="Couldn't load city stock" text={groupNeedError}
+                              action={<button type="button" className="dd-empty-action" onClick={refreshGroupNeed}>Try again</button>} />
+                ) : !groupNeed ? (
+                  <div className="dd-chart-loading" aria-label="Loading city stock"><span /></div>
+                ) : gauge.state === "unknown" ? (
+                  <ChartEmpty icon={<DropletOutlineIcon />} title="Blood group not recorded yet"
+                              text="A blood bank tests it at your first donation. Then you'll see how much of your group Makeni holds." />
+                ) : (
+                  <div className="dd-gauge-row">
+                    <GroupNeedGauge gauge={gauge} />
+                    <div className="dd-gauge-copy">
+                      <span className={`dd-level dd-level--${gauge.level}`}>{gauge.label}</span>
+                      <div className="dd-gauge-headline">{gauge.headline}</div>
+                      <div className="dd-gauge-scale" aria-hidden="true">
+                        <span><i className="dd-key dd-key--critical" />Critical &lt;{gauge.criticalBelow}</span>
+                        <span><i className="dd-key dd-key--low" />Low &lt;{gauge.lowBelow}</span>
+                        <span><i className="dd-key dd-key--healthy" />Healthy</span>
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="dd-chart-wrap">
-                  {trendTotal > 0 ? (
-                    <DonationTrendChart series={trendSeries} bands={trendBands} label={describeTrend(trendSeries)} />
-                  ) : (
-                    <ChartEmpty icon={<ChartIcon />} title="No donations in the last 12 months"
-                                text={history.length ? "Your earlier donations are on Donation History." : "Each donation you give will appear here, month by month."}
-                                action={history.length ? <button type="button" className="dd-empty-action" onClick={() => navigateToView("history")}>View history</button> : null} />
-                  )}
-                </div>
-              </section>
+                )}
+              </ChartPanel>
 
-              <section className="dd-panel" aria-labelledby="dd-chart-need">
-                <div className="dd-panel-head">
-                  <h2 className="dd-panel-title" id="dd-chart-need">
-                    {gauge.state === "ready" ? `${gauge.bloodType} Across Makeni` : "Your Blood Group in Makeni"}
-                  </h2>
-                  <div className="dd-panel-note">Usable units now</div>
-                </div>
-                <div className="dd-chart-wrap">
-                  {groupNeedError ? (
-                    <ChartEmpty icon={<DropletOutlineIcon />} title="Couldn't load city stock" text={groupNeedError}
-                                action={<button type="button" className="dd-empty-action" onClick={refreshGroupNeed}>Try again</button>} />
-                  ) : !groupNeed ? (
-                    <div className="dd-chart-loading" aria-label="Loading city stock"><span /></div>
-                  ) : gauge.state === "unknown" ? (
-                    <ChartEmpty icon={<DropletOutlineIcon />} title="Blood group not recorded yet"
-                                text="A blood bank tests it at your first donation. Then you'll see how much of your group Makeni holds." />
-                  ) : (
-                    <div className="dd-gauge-row">
-                      <GroupNeedGauge gauge={gauge} />
-                      <div className="dd-gauge-copy">
-                        <span className={`dd-level dd-level--${gauge.level}`}>{gauge.label}</span>
-                        <div className="dd-gauge-headline">{gauge.headline}</div>
-                        <div className="dd-gauge-note">{gauge.banksNote}</div>
-                        <div className="dd-gauge-scale" aria-hidden="true">
-                          <span><i className="dd-key dd-key--critical" />Critical &lt;{gauge.criticalBelow}</span>
-                          <span><i className="dd-key dd-key--low" />Low &lt;{gauge.lowBelow}</span>
-                          <span><i className="dd-key dd-key--healthy" />Healthy</span>
+              <ChartPanel id="dd-chart-banks" tone="navy" icon={<BankIcon />} title="Where You Gave"
+                          subtitle="Your donations by blood bank"
+                          aside={<PanelLink onClick={() => navigateToView("history")}>View history</PanelLink>}>
+                {shares.total > 0 ? (
+                  <div className="dd-donut-row">
+                    <BankDonut shares={shares} />
+                    <div className="dd-legend">
+                      {shares.slices.map((slice) => (
+                        <div key={slice.name}>
+                          <i style={{ background: slice.colour }} aria-hidden="true" />
+                          <span className="dd-legend-name">{slice.name}</span>
+                          <em>{slice.count} · {slice.pct}%</em>
                         </div>
-                      </div>
+                      ))}
                     </div>
-                  )}
-                </div>
-              </section>
+                  </div>
+                ) : (
+                  <ChartEmpty icon={<BankIcon />} title="No donations yet"
+                              text="The blood banks you give at will be shown here." />
+                )}
+              </ChartPanel>
 
-              <section className="dd-panel" aria-labelledby="dd-chart-banks">
-                <div className="dd-panel-head">
-                  <h2 className="dd-panel-title" id="dd-chart-banks">Where You Gave</h2>
-                  <button type="button" className="dd-panel-link" onClick={() => navigateToView("history")}>View history</button>
-                </div>
-                <div className="dd-chart-wrap">
-                  {shares.total > 0 ? (
-                    <div className="dd-donut-row">
-                      <BankDonut shares={shares} />
-                      <div className="dd-legend">
-                        {shares.slices.map((slice) => (
-                          <div key={slice.name}>
-                            <i style={{ background: slice.colour }} aria-hidden="true" />
-                            <span className="dd-legend-name">{slice.name}</span>
-                            <em>{slice.count} · {slice.pct}%</em>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ) : (
-                    <ChartEmpty icon={<BankIcon />} title="No donations yet"
-                                text="The blood banks you give at will be shown here." />
-                  )}
-                </div>
-              </section>
-
-              <section className="dd-panel" aria-labelledby="dd-chart-appeals">
-                <div className="dd-panel-head">
-                  <h2 className="dd-panel-title" id="dd-chart-appeals">Your Answers to Appeals</h2>
-                  <button type="button" className="dd-panel-link" onClick={() => navigateToView("appeals")}>View appeals</button>
-                </div>
-                <div className="dd-chart-wrap">
-                  {appeals.received > 0 ? (
-                    <AppealAnswersChart columns={appealColumns(appeals)} />
-                  ) : (
-                    <ChartEmpty icon={<MegaphoneOutlineIcon />} title="No appeals yet"
-                                text={profile.bloodType
-                                  ? `When a blood bank is short of ${profile.bloodType} and you can donate, its appeal arrives here.`
-                                  : "Once your blood group is recorded, blood banks short of it can appeal to you."} />
-                  )}
-                </div>
-              </section>
+              <ChartPanel id="dd-chart-appeals" tone="wine" icon={<MegaphoneOutlineIcon />} title="Your Answers to Appeals"
+                          subtitle="How you answered blood banks' appeals"
+                          aside={<PanelLink onClick={() => navigateToView("appeals")}>View appeals</PanelLink>}>
+                {appeals.received > 0 ? (
+                  <AppealAnswersChart columns={appealColumns(appeals)} />
+                ) : (
+                  <ChartEmpty icon={<MegaphoneOutlineIcon />} title="No appeals yet"
+                              text={profile.bloodType
+                                ? `When a blood bank is short of ${profile.bloodType} and you can donate, its appeal arrives here.`
+                                : "Once your blood group is recorded, blood banks short of it can appeal to you."} />
+                )}
+              </ChartPanel>
             </div>
           </div>
         )}
@@ -1401,6 +1386,36 @@ function Stat({ tone, icon, figure, label, note, figureClassName = "", onOpen, o
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * One of the dashboard's four chart cards: a tinted icon tile, the title with a one-line explanation under it, an
+ * optional chip or link on the right, then the chart. The tone (red, green, amber, navy, wine) colours the icon, the
+ * small accent on the top edge and the soft wash in the corner.
+ */
+function ChartPanel({ id, tone, icon, title, subtitle, aside, children }) {
+  return (
+    <section className={`dd-panel dd-panel--${tone}`} aria-labelledby={id}>
+      <header className="dd-panel-head">
+        <span className="dd-panel-icon" aria-hidden="true">{icon}</span>
+        <div className="dd-panel-heading">
+          <h2 className="dd-panel-title" id={id}>{title}</h2>
+          {subtitle && <p className="dd-panel-sub">{subtitle}</p>}
+        </div>
+        {aside && <div className="dd-panel-aside">{aside}</div>}
+      </header>
+      <div className="dd-chart-wrap">{children}</div>
+    </section>
+  );
+}
+
+/** A chart card's link to its page ("View history ›"), drawn as a small pill. */
+function PanelLink({ onClick, children }) {
+  return (
+    <button type="button" className="dd-panel-link" onClick={onClick}>
+      {children}<span aria-hidden="true">›</span>
+    </button>
   );
 }
 

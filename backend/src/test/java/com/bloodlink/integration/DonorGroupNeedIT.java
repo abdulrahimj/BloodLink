@@ -58,16 +58,14 @@ class DonorGroupNeedIT {
     @Autowired private JwtService jwtService;
 
     @Test
-    void aDonorSeesTheirGroupsUsableUnitsCitywideAndHowManyBanksAreShort() throws Exception {
+    void aDonorSeesTheirGroupsUsableUnitsCitywide() throws Exception {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         BloodBank bank = bank();
         String token = jwtService.issueToken(donor(BloodType.B_NEGATIVE).getUser());
 
         JsonNode before = read(token);
         assertThat(before.get("bloodType").asText()).isEqualTo("B-");
-        assertThat(before.get("bankCount").asInt()).isEqualTo(bloodBankRepository.count());
         int baseUnits = before.get("usableUnits").asInt();
-        int baseShort = before.get("banksShort").asInt();
 
         // 20 usable units at the new bank, plus expired units and another group that must not count.
         batchRepository.save(BloodInventoryBatch.manual(bank, BloodType.B_NEGATIVE, 20, today.plusDays(10)));
@@ -77,18 +75,18 @@ class DonorGroupNeedIT {
         JsonNode some = read(token);
         assertThat(some.get("usableUnits").asInt()).isEqualTo(baseUnits + 20);
         assertThat(some.get("status").asText()).isEqualTo(StockStatus.fromUnits(baseUnits + 20).name());
-        // Still under 40 at the new bank, so it is still short.
-        assertThat(some.get("banksShort").asInt()).isEqualTo(baseShort);
         assertThat(some.get("criticalBelow").asInt()).isEqualTo(15);
         assertThat(some.get("lowBelow").asInt()).isEqualTo(40);
 
-        // 40 or more at the new bank: one fewer bank short of the group.
+        // A batch expiring today is still usable (the expiry date is the last usable day).
         batchRepository.save(BloodInventoryBatch.manual(bank, BloodType.B_NEGATIVE, 25, today));
         JsonNode stocked = read(token);
         assertThat(stocked.get("usableUnits").asInt()).isEqualTo(baseUnits + 45);
-        assertThat(stocked.get("banksShort").asInt()).isEqualTo(baseShort - 1);
-        // No bank is named anywhere in the answer.
+        assertThat(stocked.get("status").asText()).isEqualTo(StockStatus.fromUnits(baseUnits + 45).name());
+        // Nothing per bank: no bank is named, and no bank count or share is returned.
         assertThat(stocked.toString()).doesNotContain(bank.getName()).doesNotContain(bank.getId().toString());
+        assertThat(stocked.has("banksShort")).isFalse();
+        assertThat(stocked.has("bankCount")).isFalse();
     }
 
     @Test
@@ -97,7 +95,6 @@ class DonorGroupNeedIT {
         assertThat(answer.get("bloodType").isNull()).isTrue();
         assertThat(answer.get("usableUnits").isNull()).isTrue();
         assertThat(answer.get("status").isNull()).isTrue();
-        assertThat(answer.get("banksShort").isNull()).isTrue();
     }
 
     @Test
@@ -118,7 +115,7 @@ class DonorGroupNeedIT {
     private JsonNode read(String token) throws Exception {
         String body = mockMvc.perform(get("/api/donors/me/group-need").header("Authorization", "Bearer " + token))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.bankCount").isNumber())
+            .andExpect(jsonPath("$.lowBelow").isNumber())
             .andReturn().getResponse().getContentAsString();
         return JSON.readTree(body);
     }

@@ -144,28 +144,24 @@ test("bank shares rank by donations, keep each bank's colour by name, and fold e
   assert.deepEqual(bankShares([]), { total: 0, slices: [] });
 });
 
-test("the group gauge shows the server's level, the banks short, and never runs off its dial", () => {
-  const low = describeGroupNeed({ bloodType: "B+", usableUnits: 27, status: "LOW", banksShort: 2, bankCount: 2,
-    criticalBelow: 15, lowBelow: 40 });
+test("the group gauge shows the server's level, one citywide figure, and never runs off its dial", () => {
+  const low = describeGroupNeed({ bloodType: "B+", usableUnits: 27, status: "LOW", criticalBelow: 15, lowBelow: 40 });
   assert.equal(low.state, "ready");
   assert.equal(low.label, "Low");
   assert.equal(low.headline, "B+ stock is running low");
-  assert.equal(low.banksNote, "2 of 2 blood banks are short of B+");
+  assert.equal("banksNote" in low, false);
   assert.equal(low.scaleMax, 80);
   assert.equal(low.marker, 27 / 80);
   assert.deepEqual(low.zones.map((z) => z.level), ["critical", "low", "healthy"]);
 
-  const plenty = describeGroupNeed({ bloodType: "O+", usableUnits: 230, status: "SUFFICIENT", banksShort: 0,
-    bankCount: 2, criticalBelow: 15, lowBelow: 40 });
+  const plenty = describeGroupNeed({ bloodType: "O+", usableUnits: 230, status: "SUFFICIENT", criticalBelow: 15, lowBelow: 40 });
   assert.equal(plenty.label, "Healthy");
   assert.equal(plenty.scaleMax, 300);
   assert.ok(plenty.marker < 1);
-  assert.equal(plenty.banksNote, "Every blood bank has enough O+");
+  assert.equal(plenty.headline, "O+ stock is healthy right now");
 
-  const critical = describeGroupNeed({ bloodType: "AB-", usableUnits: 3, status: "CRITICAL", banksShort: 1,
-    bankCount: 3, criticalBelow: 15, lowBelow: 40 });
+  const critical = describeGroupNeed({ bloodType: "AB-", usableUnits: 3, status: "CRITICAL", criticalBelow: 15, lowBelow: 40 });
   assert.equal(critical.headline, "Makeni urgently needs AB- donors");
-  assert.equal(critical.banksNote, "1 of 3 blood banks is short of AB-");
 
   assert.deepEqual(describeGroupNeed({ bloodType: null, usableUnits: null }), { state: "unknown" });
   assert.deepEqual(describeGroupNeed(null), { state: "unknown" });

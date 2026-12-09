@@ -253,7 +253,7 @@ export function bankShares(history, maxSlices = MAX_BANK_SLICES) {
 /**
  * The "your blood group across Makeni" gauge, from GET /api/donors/me/group-need. The scale runs from 0 to twice the
  * Low threshold, or further when the city holds more, so the marker never leaves the dial; the zones are Business
- * Rule 3's Critical / Low / Healthy, judged on the server.
+ * Rule 3's Critical / Low / Healthy, judged on the server. One citywide figure only: nothing is said about any one bank.
  */
 export function describeGroupNeed(need) {
   if (!need || !need.bloodType || need.usableUnits === null || need.usableUnits === undefined) {
@@ -269,11 +269,6 @@ export function describeGroupNeed(need) {
     low: `${need.bloodType} stock is running low`,
     healthy: `${need.bloodType} stock is healthy right now`,
   }[level];
-  const banksShort = Number(need.banksShort) || 0;
-  const bankCount = Number(need.bankCount) || 0;
-  const banksNote = banksShort === 0
-    ? `Every blood bank has enough ${need.bloodType}`
-    : `${banksShort} of ${plural(bankCount, "blood bank")} ${banksShort === 1 ? "is" : "are"} short of ${need.bloodType}`;
   return {
     state: "ready",
     bloodType: need.bloodType,
@@ -281,7 +276,6 @@ export function describeGroupNeed(need) {
     level,
     label: { critical: "Critical", low: "Low", healthy: "Healthy" }[level],
     headline,
-    banksNote,
     scaleMax,
     marker: Math.min(1, units / scaleMax),
     zones: [

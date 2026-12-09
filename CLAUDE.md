@@ -2062,11 +2062,12 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
 42. **The Donor Portal's Dashboard is laid out like the Admin Dashboard and shows only the donor's own figures, plus one citywide
     figure about their own blood group.** Added December 2026, the project owner's decisions. No migration.
     - **`GET /api/donors/me/group-need`** (`DonorController` → `DonorGroupNeedService`, package `com.bloodlink.donor`) →
-      `DonorGroupNeedResponse` `{ bloodType, usableUnits, status, banksShort, bankCount, criticalBelow, lowBelow }`: the usable
-      units of the donor's **profile** group summed across every bank (`BatchStockService.usableUnitsByBank`, the query the
-      new-request alert uses, so expired units never count, Business Rule 24), its level by `StockStatus.fromUnits` (Business
-      Rule 3: CRITICAL, LOW or SUFFICIENT) and how many banks hold fewer than 40 of it (a bank with none included). **No bank is
-      named**, and nothing per bank is returned. With no group on the profile (Business Rule 28) the four figures are null.
+      `DonorGroupNeedResponse` `{ bloodType, usableUnits, status, criticalBelow, lowBelow }`: the usable units of the donor's
+      **profile** group summed across every bank (`BatchStockService.usableUnitsByBank`, the query the new-request alert uses,
+      so expired units never count, Business Rule 24) and its level by `StockStatus.fromUnits` (Business Rule 3: CRITICAL, LOW
+      or SUFFICIENT). **One citywide figure only: no bank is named and nothing per bank is returned** (a count of banks short
+      of the group was removed in December 2026, the project owner's decision: it could read "2 of 2 banks are short" under a
+      Healthy city total). With no group on the profile (Business Rule 28) the three figures are null.
       DONOR only in effect: SecurityConfig's `/api/donors/**` rule admits DONOR and ADMIN, and an account with no donor profile
       (an ADMIN) gets the donor endpoints' usual 404; any other role a 403, no token a 401. Read-only; the caller's own donor
       row, from the token. Tested in `DonorGroupNeedIT`.
@@ -2086,9 +2087,14 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
         short confirmation; Donate when eligible; "You can book from <date>" while recovering) and **Appeals Waiting** (red
         while any is unanswered, with the newest; opens Donation Appeals). A card under 230px wide, or holding a button, drops
         its icon.
-      - **Four charts, two by two:** **Donation Trend** (donations per month over the last 12 months as the Admin Dashboard's 3D
+      - **Four chart cards, two by two**, each a `ChartPanel`: a tinted icon tile, the title with a one-line explanation under
+        it, a chip or a pill link ("View history ›", "View appeals ›") on the right, a hairline under the header, a short
+        accent on the top edge and a soft wash in the corner, all in the card's tone (trend red, appeals wine, where you gave
+        navy, the city card the colour of the level it shows). The city card's "Live" chip has a pulsing dot (it stays still
+        when the system asks for reduced motion); the figure is re-read every 30 seconds. On a phone the titles wrap rather than being cut.
+        The charts: **Donation Trend** (donations per month over the last 12 months as the Admin Dashboard's 3D
         columns, with each 90-day recovery shaded behind them); **<group> Across Makeni** (a half-circle dial with the Critical,
-        Low and Healthy zones, the city's usable units and how many banks are short, from the endpoint above); **Where You
+        Low and Healthy zones, the city's usable units, its level and a one-line headline, from the endpoint above); **Where You
         Gave** (a donut of donations per bank, each bank keeping its colour by name, more than four folded into "Other"); **Your
         Answers to Appeals** (received, said yes, said no, not answered, from the appeals' `response`, or the older `accepted`
         flag). Each has a designed empty state. The dashboard now also reads the full appeal list (`GET

@@ -9,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bloodlink.domain.Donor;
 import com.bloodlink.domain.enums.StockStatus;
 import com.bloodlink.donor.dto.DonorGroupNeedResponse;
-import com.bloodlink.repository.BloodBankRepository;
 import com.bloodlink.repository.DonorRepository;
 import com.bloodlink.stock.BatchStockService;
 import com.bloodlink.web.error.NotFoundException;
@@ -25,37 +24,30 @@ import com.bloodlink.web.error.NotFoundException;
 public class DonorGroupNeedService {
 
     private final DonorRepository donorRepository;
-    private final BloodBankRepository bloodBankRepository;
     private final BatchStockService batchStockService;
 
-    DonorGroupNeedService(DonorRepository donorRepository, BloodBankRepository bloodBankRepository,
-                          BatchStockService batchStockService) {
+    DonorGroupNeedService(DonorRepository donorRepository, BatchStockService batchStockService) {
         this.donorRepository = donorRepository;
-        this.bloodBankRepository = bloodBankRepository;
         this.batchStockService = batchStockService;
     }
 
     /**
-     * Sums every bank's usable units of the donor's group and counts the banks below the Low threshold. A bank holding
-     * none of the group has no row in the grouped query, so it is counted as short from the bank count. An account with
-     * no donor profile (an ADMIN, whom the URL rule also admits) is a 404, as on the donor's other endpoints.
+     * Sums every bank's usable units of the donor's group into one citywide figure and judges its level. Nothing per bank
+     * is kept: the donor sees the city's total only. An account with no donor profile (an ADMIN, whom the URL rule also
+     * admits) is a 404, as on the donor's other endpoints.
      */
     @Transactional(readOnly = true)
     public DonorGroupNeedResponse forDonor(UUID userId) {
         Donor donor = donorRepository.findByUserId(userId)
             .orElseThrow(() -> new NotFoundException("No donor profile is associated with this account."));
-        int bankCount = Math.toIntExact(bloodBankRepository.count());
         if (donor.getBloodType() == null) {
-            return new DonorGroupNeedResponse(null, null, null, null, bankCount,
-                StockStatus.CRITICAL_BELOW, StockStatus.LOW_BELOW);
+            return new DonorGroupNeedResponse(null, null, null, StockStatus.CRITICAL_BELOW, StockStatus.LOW_BELOW);
         }
 
         Map<UUID, Integer> byBank = batchStockService.usableUnitsByBank(donor.getBloodType());
         int total = byBank.values().stream().mapToInt(Integer::intValue).sum();
-        long wellStocked = byBank.values().stream().filter(units -> units >= StockStatus.LOW_BELOW).count();
-        int banksShort = Math.max(0, bankCount - Math.toIntExact(wellStocked));
 
         return new DonorGroupNeedResponse(donor.getBloodType().getLabel(), total, StockStatus.fromUnits(total),
-            banksShort, bankCount, StockStatus.CRITICAL_BELOW, StockStatus.LOW_BELOW);
+            StockStatus.CRITICAL_BELOW, StockStatus.LOW_BELOW);
     }
 }
