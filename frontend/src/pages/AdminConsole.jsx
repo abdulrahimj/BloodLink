@@ -1103,8 +1103,9 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           font-size: 12px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums;
         }
         .ad-seg-tab.is-on .ad-seg-count { background: #E8EDF3; color: var(--navy); }
-        /* The tab panel takes the rest of the page, as the two panels did on their own. */
-        .ad-fac-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+        /* The tab panel takes the rest of the page, as the two panels did on their own, and keeps the page's own gap
+           between its two cards (inherited from .ad-main), the same space as between any two cards in the console. */
+        .ad-fac-panel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: inherit; }
         @media (max-width: 600px) {
           .ad-seg { align-self: stretch; display: flex; }
           .ad-seg-tab { flex: 1 1 0; justify-content: center; padding-left: 8px; padding-right: 8px; }
