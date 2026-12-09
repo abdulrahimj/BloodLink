@@ -2,8 +2,8 @@
    use on an account, and the box's wording. The server enforces every one of these rules anyway. */
 
 /** Shown on the signed-in administrator's own row instead of the password and status sections. */
-export const OWN_ACCOUNT_NOTE = "This is your own account. Change your password in Profile Settings. "
-  + "You cannot suspend your own account, and another administrator has to change your phone or facility.";
+export const OWN_ACCOUNT_NOTE = "This is your own account. Change your phone number and password in Profile Settings. "
+  + "You cannot suspend your own account.";
 
 /** The Password section's explanation, above the Reset password button. */
 export const RESET_PASSWORD_HINT = "Creates a temporary password. The user must choose a new one at next sign-in.";

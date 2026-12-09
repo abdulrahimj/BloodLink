@@ -7,16 +7,21 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bloodlink.account.dto.AccountResponse;
 import com.bloodlink.account.dto.ChangePasswordPayload;
+import com.bloodlink.account.dto.ChangePhonePayload;
+import com.bloodlink.audit.AuditLogService;
 import com.bloodlink.account.dto.UpdateAccountPayload;
 import com.bloodlink.auth.dto.AuthResponse;
 import com.bloodlink.common.EmailAddress;
+import com.bloodlink.common.PhoneNumber;
 import com.bloodlink.domain.User;
+import com.bloodlink.domain.enums.AuditAction;
 import com.bloodlink.domain.enums.Role;
 import com.bloodlink.repository.UserRepository;
 import com.bloodlink.security.JwtService;
@@ -29,6 +34,7 @@ import com.bloodlink.web.error.NotFoundException;
 /**
  * The caller's own account for every role (Business Rule 16): read it, edit name and email, change password.
  * Acts only on the id from the token; phone, role, facility and status are refused whole with a 400 naming the field.
+ * The one exception: an administrator may change their own phone, on its own endpoint and with their current password.
  */
 @Service
 public class AccountService {
@@ -51,17 +57,20 @@ public class AccountService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final ApplicationEventPublisher eventPublisher;
+    private final AuditLogService auditLogService;
 
     AccountService(
         UserRepository userRepository,
         PasswordEncoder passwordEncoder,
         JwtService jwtService,
-        ApplicationEventPublisher eventPublisher
+        ApplicationEventPublisher eventPublisher,
+        AuditLogService auditLogService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.eventPublisher = eventPublisher;
+        this.auditLogService = auditLogService;
     }
 
     /** The caller's own account, for the Profile Settings screen. */
@@ -89,6 +98,45 @@ public class AccountService {
         user.setFullName(payload.fullName().trim());
         user.setEmail(email);
         return AccountResponse.from(userRepository.save(user));
+    }
+
+    /**
+     * Changes an ADMINISTRATOR's own sign-in phone number (Business Rule 16's one exception). Every other role is refused
+     * (403) before anything is checked: their number is set by an administrator. In this order, nothing written on any
+     * refusal: the number through Business Rule 13's PhoneNumber.normalize (400 on phone); the current password, since
+     * the phone is a credential (401 on currentPassword); the same number as now (400); one another account holds (409).
+     * The row is locked first, so an administrator's edit of this account (Business Rule 17) cannot interleave with it.
+     * Audited as ACCOUNT_EDITED with the administrator as both actor and subject. Tokens name the account by id, so
+     * every session keeps working; only the next sign-in uses the new number.
+     */
+    @Transactional
+    public AccountResponse changeMyPhone(UUID userId, ChangePhonePayload payload) {
+        rejectUnrecognised(payload.unrecognised(), "phone", "currentPassword");
+
+        User user = userRepository.lockById(userId)
+            .orElseThrow(() -> new NotFoundException("No account found for this user."));
+        if (user.getRole() != Role.ADMIN) {
+            throw new AccessDeniedException("Only an administrator can change their own phone number. "
+                + "Ask an administrator to change yours.");
+        }
+
+        String phone = PhoneNumber.normalize(payload.phone());
+        if (!passwordEncoder.matches(payload.currentPassword(), user.getPasswordHash())) {
+            throw new IncorrectCurrentPasswordException("Your current password is incorrect.");
+        }
+        String oldPhone = user.getPhone();
+        if (phone.equals(oldPhone)) {
+            throw new InvalidFieldException("phone", "This is already your phone number.");
+        }
+        if (userRepository.existsByPhone(phone)) {
+            throw new ConflictException("An account already exists for this phone number.");
+        }
+
+        user.setPhone(phone);
+        User saved = userRepository.save(user);
+        auditLogService.record(saved.getId(), AuditAction.ACCOUNT_EDITED, saved,
+            "Phone changed from " + oldPhone + " to " + phone + " by the account holder in Profile Settings.");
+        return AccountResponse.from(saved);
     }
 
     /**

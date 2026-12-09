@@ -211,7 +211,7 @@ public class AdminUserService {
     public AdminUserResponse editAccount(UUID targetUserId, EditAccountPayload payload, AuthenticatedUser principal) {
         if (principal.getId().equals(targetUserId)) {
             throw new ConflictException(
-                "You cannot change your own phone number or facility — another administrator has to do this."
+                "You cannot edit your own account here. Change your phone number in Profile Settings."
             );
         }
         rejectUnrecognised(payload.unrecognised());

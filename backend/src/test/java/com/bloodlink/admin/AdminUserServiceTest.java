@@ -848,11 +848,11 @@ class AdminUserServiceTest {
 
     @Test
     void anAdministratorCannotEditTheirOwnPhoneOrFacilityHere() {
-        // Business Rule 16 keeps every account holder, administrators included, from
-        // changing their own phone; this endpoint must not be a way round that.
+        // An administrator's own phone is changed in Profile Settings, with their current password (Business Rule 16);
+        // this endpoint, which asks for none, must not be a way round that.
         assertThatThrownBy(() -> service.editAccount(ADMIN_ID, edit("+23276999999", null, null), admin()))
             .isInstanceOf(ConflictException.class)
-            .hasMessageContaining("another administrator");
+            .hasMessageContaining("Profile Settings");
 
         verify(userRepository, never()).findById(any());
         verifyNoInteractions(auditLogService);

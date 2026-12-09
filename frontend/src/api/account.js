@@ -18,6 +18,14 @@ export function updateMyDetails({ fullName, email }) {
 }
 
 /**
+ * PATCH /api/users/me/phone, administrators only: the new sign-in number and the current password (a wrong one is a
+ * 401 on "currentPassword", which keeps the session). Answers with the account; every session keeps working.
+ */
+export function changeMyPhone({ phone, currentPassword }) {
+  return apiRequest('/api/users/me/phone', { method: 'PATCH', body: { phone, currentPassword } });
+}
+
+/**
  * PATCH /api/users/me/password: a wrong current password is a 401 on "currentPassword", which keeps the session.
  * Answers like sign-in; the fresh token is stored at once, since older ones stop working (Business Rule 32).
  */

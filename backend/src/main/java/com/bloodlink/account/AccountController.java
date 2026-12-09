@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.bloodlink.account.dto.AccountResponse;
 import com.bloodlink.account.dto.ChangePasswordPayload;
+import com.bloodlink.account.dto.ChangePhonePayload;
 import com.bloodlink.account.dto.UpdateAccountPayload;
 import com.bloodlink.auth.dto.AuthResponse;
 import com.bloodlink.security.AuthenticatedUser;
@@ -44,6 +45,19 @@ public class AccountController {
         @AuthenticationPrincipal AuthenticatedUser principal
     ) {
         return accountService.updateMyDetails(principal.getId(), payload);
+    }
+
+    /**
+     * Changes the caller's own sign-in phone number, ADMINISTRATORS ONLY (any other role a 403), given their current
+     * password (wrong: a 401 on currentPassword). The number is normalised as everywhere (Business Rule 13); in use
+     * by another account a 409. Recorded in the Audit Log. The token names the account by id, so it keeps working.
+     */
+    @PatchMapping("/phone")
+    public AccountResponse changePhone(
+        @Valid @RequestBody ChangePhonePayload payload,
+        @AuthenticationPrincipal AuthenticatedUser principal
+    ) {
+        return accountService.changeMyPhone(principal.getId(), payload);
     }
 
     /**

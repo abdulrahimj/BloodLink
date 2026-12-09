@@ -432,6 +432,39 @@
               }
             }
           ]
+        },
+        {
+          "name": "Change My Phone (administrators)",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me/phone",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me",
+                "phone"
+              ]
+            },
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"077 123 456\",\n  \"currentPassword\": \"{{adminPassword}}\"\n}"
+            },
+            "description": "An administrator's own sign-in number (Business Rule 16's one exception). Any other role is 403. The number is normalised as everywhere (Business Rule 13; malformed: 400 on `phone`); a wrong current password is 401 on `currentPassword` (the session is kept); the number you already have is 400; one another account holds is 409. Success is 200 with the account. Recorded in the Audit Log as ACCOUNT_EDITED. Tokens keep working; the next sign-in uses the new number, so set `adminPhone` to it (or change it back) before running Sign In again."
+          }
         }
       ]
     },

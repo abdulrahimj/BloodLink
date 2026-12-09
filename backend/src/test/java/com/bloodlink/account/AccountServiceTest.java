@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -24,10 +26,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import com.bloodlink.account.dto.AccountResponse;
 import com.bloodlink.account.dto.ChangePasswordPayload;
+import com.bloodlink.account.dto.ChangePhonePayload;
+import com.bloodlink.audit.AuditLogService;
+import com.bloodlink.domain.enums.AuditAction;
+import com.bloodlink.web.error.InvalidPhoneNumberException;
 import com.bloodlink.account.dto.UpdateAccountPayload;
 import com.bloodlink.domain.BloodBank;
 import com.bloodlink.domain.User;
@@ -54,6 +61,7 @@ class AccountServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private JwtService jwtService;
     @Mock private ApplicationEventPublisher eventPublisher;
+    @Mock private AuditLogService auditLogService;
 
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
@@ -62,7 +70,7 @@ class AccountServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AccountService(userRepository, passwordEncoder, jwtService, eventPublisher);
+        service = new AccountService(userRepository, passwordEncoder, jwtService, eventPublisher, auditLogService);
 
         account = new User();
         account.setId(UUID.randomUUID());
@@ -73,6 +81,7 @@ class AccountServiceTest {
         account.setPasswordHash(passwordEncoder.encode(CURRENT_PASSWORD));
 
         when(userRepository.findById(account.getId())).thenReturn(Optional.of(account));
+        when(userRepository.lockById(account.getId())).thenReturn(Optional.of(account));
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
@@ -340,6 +349,92 @@ class AccountServiceTest {
 
         assertThat(account.getEmail()).isEqualTo("isatu@example.com");
         verify(userRepository, never()).save(any(User.class));
+    }
+
+    // ---------- an administrator changing their own phone ----------
+
+    private static ChangePhonePayload phone(String number, String currentPassword) {
+        return new ChangePhonePayload(number, currentPassword, null);
+    }
+
+    @Test
+    void anAdministratorChangesTheirOwnPhoneNormalisedAndAudited() {
+        AccountResponse response = service.changeMyPhone(account.getId(), phone("077 123 456", CURRENT_PASSWORD));
+
+        // Stored in the one format every phone has (Business Rule 13), whatever was typed.
+        assertThat(account.getPhone()).isEqualTo("+23277123456");
+        assertThat(response.phone()).isEqualTo("+23277123456");
+        verify(auditLogService).record(eq(account.getId()), eq(AuditAction.ACCOUNT_EDITED), eq(account),
+            eq("Phone changed from +23276900005 to +23277123456 by the account holder in Profile Settings."));
+        // The password and the sessions are untouched: tokens name the account by id, not by phone.
+        assertThat(passwordEncoder.matches(CURRENT_PASSWORD, account.getPasswordHash())).isTrue();
+        assertThat(account.getPasswordChangedAt()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"DONOR", "HOSPITAL_STAFF", "BLOOD_BANK_STAFF"})
+    void everyOtherRoleIsRefusedBeforeThePasswordIsEvenChecked(String role) {
+        account.setRole(Role.valueOf(role));
+
+        assertThatThrownBy(() -> service.changeMyPhone(account.getId(), phone("077123456", "wrong-password")))
+            .isInstanceOf(AccessDeniedException.class);
+
+        assertThat(account.getPhone()).isEqualTo(PHONE);
+        verify(userRepository, never()).save(any(User.class));
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void aWrongCurrentPasswordChangesNothing() {
+        assertThatThrownBy(() -> service.changeMyPhone(account.getId(), phone("077123456", "not-my-password")))
+            .isInstanceOf(IncorrectCurrentPasswordException.class);
+
+        assertThat(account.getPhone()).isEqualTo(PHONE);
+        verify(userRepository, never()).save(any(User.class));
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void aMalformedNumberIsRefusedByTheSharedPhoneRule() {
+        assertThatThrownBy(() -> service.changeMyPhone(account.getId(), phone("0771234", CURRENT_PASSWORD)))
+            .isInstanceOf(InvalidPhoneNumberException.class);
+
+        assertThat(account.getPhone()).isEqualTo(PHONE);
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void theSameNumberTypedAnotherWayIsRefusedAsNoChange() {
+        assertThatThrownBy(() -> service.changeMyPhone(account.getId(), phone("076 900 005", CURRENT_PASSWORD)))
+            .isInstanceOf(InvalidFieldException.class)
+            .hasMessage("This is already your phone number.");
+
+        verify(userRepository, never()).save(any(User.class));
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void aNumberAnotherAccountHoldsIsAConflict() {
+        when(userRepository.existsByPhone("+23277123456")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.changeMyPhone(account.getId(), phone("077123456", CURRENT_PASSWORD)))
+            .isInstanceOf(ConflictException.class);
+
+        assertThat(account.getPhone()).isEqualTo(PHONE);
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void anythingElseInAPhoneRequestIsRefused() {
+        Map<String, Object> extra = new HashMap<>();
+        extra.put("role", "DONOR");
+
+        assertThatThrownBy(() -> service.changeMyPhone(account.getId(),
+                new ChangePhonePayload("077123456", CURRENT_PASSWORD, extra)))
+            .isInstanceOf(InvalidFieldException.class);
+
+        assertThat(account.getPhone()).isEqualTo(PHONE);
+        verifyNoInteractions(auditLogService);
     }
 
     // ---------- reading ----------

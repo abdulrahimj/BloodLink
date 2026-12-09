@@ -90,7 +90,7 @@ const HEADINGS = {
   [VIEW.FACILITIES]: { title: "Facilities", sub: "Every blood bank and hospital on BloodLink, adding new ones, and who works at each" },
   [VIEW.REPORTS]: { title: "Reports", sub: "Citywide stock, requests, donations and donors — counts only, read-only" },
   [VIEW.AUDIT]: { title: "Audit Log", sub: "Administrator actions, stock write-offs and donor blood group changes by bank staff, request cancellations by hospitals, and sign-in locks, newest first — permanent and read-only" },
-  [VIEW.SETTINGS]: { title: "Profile Settings", sub: "Your name, email and password" },
+  [VIEW.SETTINGS]: { title: "Profile Settings", sub: "Your name, email, password and sign-in phone number" },
 };
 
 /** How each audit action reads and its badge tone: suspend red, reactivate green, creations (facilities too) navy,

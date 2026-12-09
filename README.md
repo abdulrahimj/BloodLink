@@ -107,6 +107,8 @@ Only donors can register themselves. Hospital staff, blood bank staff and admini
 
 Every account an administrator creates gets a **temporary password**, shown once to the administrator. At its first sign-in the account sees only a "Set your own password" screen, and the server refuses everything else until a new password is chosen. Donors who register themselves chose their own password, so they never see this screen.
 
+Phone numbers are the sign-in, so only an administrator changes one, from **Manage** on the account. An administrator changes **their own** number in **Profile Settings › Sign-in phone number**, by typing the new number and their current password; the change is recorded in the Audit Log, and they stay signed in. API: `PATCH /api/users/me/phone` `{ phone, currentPassword }`, administrators only (any other role `403`; wrong password `401` on `currentPassword`; a number already in use `409`).
+
 ### Resetting a forgotten password
 
 **Asking for help.** On the Sign in page, **Forgot password?** opens a short form: type the phone number you sign in with and press **Send request**. The answer is always "If this number is registered, an administrator will contact you. Keep your phone nearby." — the same for every number, so nobody can use the form to find out who is registered — followed by "Or call BloodLink on …" when a support number is set (`BLOODLINK_SUPPORT_PHONE`, empty by default). BloodLink never resets a password from this form. For an active account, every active administrator gets a notification ("Password reset requested for +232… (name). Call back the registered number."); asking again within an hour adds nothing, and asking after an hour reminds them. Unknown and suspended numbers are recorded nowhere.

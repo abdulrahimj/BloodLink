@@ -33,7 +33,10 @@ import com.bloodlink.domain.BloodBank;
 import com.bloodlink.domain.Hospital;
 import com.bloodlink.domain.User;
 import com.bloodlink.domain.enums.Gender;
+import com.bloodlink.domain.AuditLog;
+import com.bloodlink.domain.enums.AuditAction;
 import com.bloodlink.domain.enums.Role;
+import com.bloodlink.repository.AuditLogRepository;
 import com.bloodlink.repository.BloodBankRepository;
 import com.bloodlink.repository.HospitalRepository;
 import com.bloodlink.repository.UserRepository;
@@ -62,6 +65,7 @@ class AccountSettingsIT {
     @Autowired private HospitalRepository hospitalRepository;
     @Autowired private BloodBankRepository bloodBankRepository;
     @Autowired private JwtService jwtService;
+    @Autowired private AuditLogRepository auditLogRepository;
 
     // ---------- every role can read its own account ----------
 
@@ -335,6 +339,86 @@ class AccountSettingsIT {
         assertThat(userRepository.findById(staff.getId()).orElseThrow().getRole()).isEqualTo(Role.HOSPITAL_STAFF);
     }
 
+    // ---------- an administrator changing their own phone ----------
+
+    @Test
+    void anAdministratorChangesTheirOwnPhoneAndSignsInWithTheNewOneOnly() throws Exception {
+        User admin = seed("Isatu Bangura", Role.ADMIN);
+        String token = signIn(admin);
+        String oldPhone = admin.getPhone();
+        String typed = uniqueLocalPhone();
+        String stored = PhoneNumber.normalize(typed);
+
+        changePhone(token, typed, PASSWORD)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.phone").value(stored));
+
+        assertThat(userRepository.findById(admin.getId()).orElseThrow().getPhone()).isEqualTo(stored);
+        login(stored, PASSWORD).andExpect(status().isOk());
+        login(oldPhone, PASSWORD).andExpect(status().isUnauthorized());
+        // The session that made the change keeps working: the token names the account by id.
+        mockMvc.perform(get("/api/users/me").header("Authorization", bearer(token))).andExpect(status().isOk());
+
+        // Recorded, with the administrator as both actor and subject (Business Rule 17's log).
+        AuditLog entry = auditLogRepository.findByTargetIdOldestFirst(admin.getId()).getLast();
+        assertThat(entry.getAction()).isEqualTo(AuditAction.ACCOUNT_EDITED);
+        assertThat(entry.getActor().getId()).isEqualTo(admin.getId());
+        assertThat(entry.getDetails())
+            .isEqualTo("Phone changed from " + oldPhone + " to " + stored + " by the account holder in Profile Settings.");
+    }
+
+    @Test
+    void aWrongCurrentPasswordIsA401OnTheFieldAndChangesNothing() throws Exception {
+        User admin = seed("Isatu Bangura", Role.ADMIN);
+
+        changePhone(signIn(admin), uniqueLocalPhone(), "not-my-password")
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.fieldErrors.currentPassword").exists());
+
+        assertThat(userRepository.findById(admin.getId()).orElseThrow().getPhone()).isEqualTo(admin.getPhone());
+        assertThat(auditLogRepository.findByTargetIdOldestFirst(admin.getId())).isEmpty();
+    }
+
+    @Test
+    void aNumberAnotherAccountHoldsIsA409AndTheSameNumberA400() throws Exception {
+        User admin = seed("Isatu Bangura", Role.ADMIN);
+        User other = seed("Someone Else", Role.HOSPITAL_STAFF);
+        String token = signIn(admin);
+
+        changePhone(token, other.getPhone(), PASSWORD).andExpect(status().isConflict());
+        changePhone(token, admin.getPhone(), PASSWORD)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.phone").value("This is already your phone number."));
+        changePhone(token, "0771234", PASSWORD)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.phone").exists());
+
+        assertThat(userRepository.findById(admin.getId()).orElseThrow().getPhone()).isEqualTo(admin.getPhone());
+    }
+
+    @Test
+    void staffAndDonorsCannotChangeTheirOwnPhone() throws Exception {
+        User hospitalStaff = seed("Hospital Desk Clerk", Role.HOSPITAL_STAFF);
+        User bankStaff = seed("Lab Technician", Role.BLOOD_BANK_STAFF);
+
+        for (User caller : java.util.List.of(hospitalStaff, bankStaff)) {
+            changePhone(signIn(caller), uniqueLocalPhone(), PASSWORD).andExpect(status().isForbidden());
+            assertThat(userRepository.findById(caller.getId()).orElseThrow().getPhone()).isEqualTo(caller.getPhone());
+        }
+        changePhone(registerDonor(), uniqueLocalPhone(), PASSWORD).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anAccountThatMustChangeItsPasswordCannotChangeItsPhoneFirst() throws Exception {
+        User admin = seed("New Administrator", Role.ADMIN);
+        admin.setMustChangePassword(true);
+        userRepository.save(admin);
+
+        changePhone(signIn(admin), uniqueLocalPhone(), PASSWORD)
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+    }
+
     // ---------- who may call it ----------
 
     @Test
@@ -351,6 +435,13 @@ class AccountSettingsIT {
             .header("Authorization", bearer(token))
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"currentPassword\": \"" + current + "\", \"newPassword\": \"" + next + "\"}"));
+    }
+
+    private ResultActions changePhone(String token, String phone, String currentPassword) throws Exception {
+        return mockMvc.perform(patch("/api/users/me/phone")
+            .header("Authorization", bearer(token))
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"phone\": \"" + phone + "\", \"currentPassword\": \"" + currentPassword + "\"}"));
     }
 
     private ResultActions login(String phone, String password) throws Exception {

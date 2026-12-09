@@ -700,9 +700,23 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       the endpoint does not accept — is **refused whole with a 400 naming the field**, never partly
       applied and never silently ignored with a 200. The payload records capture unrecognised
       properties with `@JsonAnySetter` precisely so they can be refused, because the JSON mapper would
-      otherwise drop them and report success. Note that no endpoint edits a phone, role or facility
-      after an account exists, for anyone: today those are database changes, so the screen says they
-      "cannot be changed here" rather than pointing at an in-app fix that does not exist.
+      otherwise drop them and report success. No endpoint edits anyone's role after an account exists;
+      another account's phone and facility are an administrator's edit (Business Rule 17).
+    - **One exception, added December 2026 (the project owner's decision): an ADMIN may change their own
+      phone, on its own endpoint, `PATCH /api/users/me/phone` `{ phone, currentPassword }`**
+      (`AccountService.changeMyPhone`). Every other role is refused (403) before anything else is checked:
+      their number is set by an administrator. Then, nothing written on any refusal: the number through
+      `PhoneNumber.normalize` (400 on `phone`, Business Rule 13); the current password, because the phone is
+      a credential (401 on `currentPassword`, keeping the session); the number they already have (400,
+      "This is already your phone number."); one another account holds (409). The row is locked first
+      (`UserRepository.lockById`). Audited as **ACCOUNT_EDITED with the administrator as both actor and
+      subject** ("Phone changed from … to … by the account holder in Profile Settings."). Tokens name the
+      account by id, so every session keeps working and only the next sign-in uses the new number; an
+      account that must change its password (Business Rule 27) is refused by the gate first. **Frontend:**
+      Profile Settings shows administrators a "Sign-in phone number" card under the facts card (the number
+      now, the new one, the current password, Change number; "Recorded in the Audit Log."), and the facts
+      card no longer lists their phone as unchangeable; other roles see no change. Checks and wording in
+      `lib/phoneChange.js` (tested).
     - **A password change must prove the current password**, checked with `PasswordEncoder.matches`
       against the stored BCrypt hash — the same comparison login uses. A session left open on a shared
       machine must not be enough to set a new password and lock the owner out. Wrong current password:
@@ -731,8 +745,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Not editable here:** role (deliberately out of scope — a DONOR has a linked Donor row a role
       change would affect, which needs its own decision; a `role` in the request is refused with a 400
       saying so), and anything else (name, email, status) via the same capture-and-refuse approach as
-      Business Rule 16. **Nor the caller's own account** (409): Business Rule 16 already keeps every
-      account holder, admins included, from changing their own phone, and this must not be a side door.
+      Business Rule 16. **Nor the caller's own account** (409, "…Change your phone number in Profile
+      Settings."): an administrator's own phone is changed there, with their current password (Business
+      Rule 16's exception), and this endpoint, which asks for none, must not be a side door.
     - **There is always at least one active administrator.** The status PATCH refuses (409, nothing
       written) an administrator suspending their own account, and suspending the **last active ADMIN**
       ("This is the last active administrator account, so it cannot be suspended. …"). The second check
@@ -1525,7 +1540,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       changes"), **Password** ("Reset password", a confirmation naming the account, then the temporary password shown
       once, large, with Copy and "Give this to the user. It will not be shown again."; cleared when the box closes)
       and **Account status** (Suspend, confirmed, or Reactivate; a red band). On your own row the box shows your phone
-      and a note pointing to Profile Settings, with no reset or suspend (`lib/manageAccount.js`, tested). Suspend is
+      and a note pointing to Profile Settings for your phone number and password, with no reset or suspend (`lib/manageAccount.js`, tested). Suspend is
       never disabled in advance: the last-active-administrator rule (Business Rule 17) is the server's alone and cannot
       arise on another person's row, since the caller is itself an active administrator. Escape closes the box (or
       an open confirmation first), Tab stays inside it, and it fits a 390px phone. The table row is fetched again after
@@ -1983,7 +1998,7 @@ listed so nothing is forgotten when the chapters are next revised.
 - **Hospital Staff** — submit blood requests, track their hospital's requests including how many units have arrived and from which banks (Business Rule 20), cancel their hospital's open requests with a reason (Business Rule 35), look back over its finished requests on Request history (Business Rule 36), view live inventory across blood banks (read-only; per bank and group on Blood Availability), view a report of its own requests over a date range (Business Rule 38)
 - **Blood Bank/Lab Staff** — manage own bank's inventory, batch by batch (each batch with its own expiry date; view their own bank's batches and each batch's history, and write units off a batch with a reason — Business Rule 24; every stock change — adding, writing off, recording donations, contributing — is theirs alone, Business Rule 8), contribute units to incoming requests or decline them (Business Rule 20), look back over the finished requests their bank contributed to or declined on Request history (Business Rule 36), send donation appeals and be told when a donor accepts one (Business Rule 25), be told daily of their bank's batches 7 days from expiry and of expired batches still to write off (Business Rule 26), view the roster of donors who have given at their own bank and each one's donation history there (Business Rule 21), set or correct any donor's blood group from a test — when recording a donation or by hand with a note (Business Rule 28), see their bank's upcoming booked donation visits and be told when one is booked or cancelled (Business Rule 29), view their own bank's stock, requests, donations and donors reports with CSV export (Business Rule 37)
 - **Administrator** — create staff and administrator accounts (Business Rule 14), add new blood banks and
-  hospitals (Business Rule 19), manage all user accounts (search, filter, sort and page through them — Business Rule 22 — edit another account's phone and facility, reset another account's password to a temporary one — Business Rule 31 — activate/suspend, all from one Manage box per account), handle "Forgot password?" requests: call back the registered number, then reset or mark done (Business Rule 33), view every bank's stock and batches read-only — an administrator cannot add a batch, write one off, record a donation or contribute units to a request, though they may still decline a request on a named bank's behalf (Business Rules 8, 20, 24), view the audit log of administrator actions, stock write-offs, donor blood group changes, sign-in locks and request cancellations (Business Rules 17, 28, 34, 35), view aggregate reports (on the Dashboard: citywide usable stock per group, stock alerts, totals, 2026 donor and donation trends, donors by blood group and request outcomes — Business Rule 39; the Reports page's stock, requests, donations and donors summaries with CSV export — Business Rule 23)
+  hospitals (Business Rule 19), manage all user accounts (search, filter, sort and page through them — Business Rule 22 — edit another account's phone and facility, change their own sign-in phone number with their current password — Business Rule 16, reset another account's password to a temporary one — Business Rule 31 — activate/suspend, all from one Manage box per account), handle "Forgot password?" requests: call back the registered number, then reset or mark done (Business Rule 33), view every bank's stock and batches read-only — an administrator cannot add a batch, write one off, record a donation or contribute units to a request, though they may still decline a request on a named bank's behalf (Business Rules 8, 20, 24), view the audit log of administrator actions, stock write-offs, donor blood group changes, sign-in locks and request cancellations (Business Rules 17, 28, 34, 35), view aggregate reports (on the Dashboard: citywide usable stock per group, stock alerts, totals, 2026 donor and donation trends, donors by blood group and request outcomes — Business Rule 39; the Reports page's stock, requests, donations and donors summaries with CSV export — Business Rule 23)
 - **Every role** — edit own name, email and password from Profile Settings (Business Rule 16; any new password meets Business Rule 30); an account an administrator created (or the first administrator), or whose password an administrator reset (Business Rule 31), must set its own password at its next sign-in before anything else (Business Rule 27); a password change or reset signs out every earlier session, while the device that made the change stays signed in (Business Rule 32); anyone who forgot their password can ask from the Sign in page for an administrator to call back (Business Rule 33); repeated failed sign-ins lock a number for 15 minutes, and sign-in, "Forgot password?" and registration are limited per internet address (Business Rule 34)
 
 ## Conventions
