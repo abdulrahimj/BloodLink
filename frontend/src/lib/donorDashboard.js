@@ -302,6 +302,66 @@ export function milestoneSummary(milestone, goal = 5) {
   };
 }
 
+/**
+ * Whose blood a donor's red cells can be given to, by ABO and RhD group: O- to everyone, AB+ to AB+ alone. The
+ * standard red-cell compatibility table, shown on the Blood Group card so the donor sees who their group can help.
+ */
+export const RED_CELL_RECIPIENTS = {
+  "O-": ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"],
+  "O+": ["O+", "A+", "B+", "AB+"],
+  "A-": ["A-", "A+", "AB-", "AB+"],
+  "A+": ["A+", "AB+"],
+  "B-": ["B-", "B+", "AB-", "AB+"],
+  "B+": ["B+", "AB+"],
+  "AB-": ["AB-", "AB+"],
+  "AB+": ["AB+"],
+};
+
+/** About how much one unit of whole blood is, in millilitres (a standard 450 ml bag). */
+export const WHOLE_BLOOD_UNIT_ML = 450;
+
+/**
+ * The Blood Group card's note and chips: "Gives to 4 groups" with a chip per group (their own first, so it can be
+ * highlighted). O- reads "Universal donor" with one "All 8 groups" chip, since eight chips would not fit; a donor
+ * with no tested group gets one dashed "Not tested yet" chip.
+ */
+export function bloodGroupGiving(bloodType) {
+  const recipients = RED_CELL_RECIPIENTS[bloodType];
+  if (!recipients) {
+    return { note: "Tested when you give", chips: [{ label: "Not tested yet", kind: "pending" }] };
+  }
+  if (bloodType === "O-") {
+    return { note: "Universal donor", chips: [{ label: "All 8 groups", kind: "self" }] };
+  }
+  const note = recipients.length === 1 ? `Gives to ${bloodType} only` : `Gives to ${recipients.length} groups`;
+  return { note, chips: recipients.map((group) => ({ label: group, kind: group === bloodType ? "self" : "other" })) };
+}
+
+/**
+ * The Units Given card: about how much blood that is ("About 1.4 litres in all"; under a litre in ml) and the
+ * units given this calendar year (UTC), counted from the donation history.
+ */
+export function unitsSummary(history, totalUnits, todayIso) {
+  const units = Math.max(0, Number(totalUnits) || 0);
+  const ml = units * WHOLE_BLOOD_UNIT_ML;
+  let note = "Units of whole blood";
+  if (ml > 0 && ml < 1000) note = `About ${ml} ml in all`;
+  else if (ml >= 1000) note = `About ${String(Math.round(ml / 100) / 10)} litres in all`;
+  const year = String(todayIso).slice(0, 4);
+  const thisYear = (Array.isArray(history) ? history : [])
+    .filter((donation) => isIsoDate(donation?.donationDate) && donation.donationDate.slice(0, 4) === year)
+    .reduce((sum, donation) => sum + (Number(donation.unitsDonated) || 0), 0);
+  return { note, thisYear, caption: `${thisYear} this year` };
+}
+
+/**
+ * The Certificate card's five segments: one lit per donation towards the certificate, all five once it is earned.
+ */
+export function milestoneSegments(milestone, goal = 5) {
+  const lit = milestone?.earned ? goal : Math.max(0, Math.min(goal, milestone?.progress ?? 0));
+  return Array.from({ length: goal }, (_, index) => index < lit);
+}
+
 /** A short spoken summary of the trend for screen readers and the chart's title. */
 export function describeTrend(series) {
   const count = series.reduce((sum, item) => sum + item.count, 0);

@@ -2073,10 +2073,16 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       row, from the token. Tested in `DonorGroupNeedIT`.
     - **Frontend (`pages/DonorPortal.jsx`, charts in `components/DonorDashboardCharts.jsx`, styles in `donorDashboard.css`,
       figures and wording in `lib/donorDashboard.js`, tested).** Top to bottom:
-      - **Five summary cards** in the portals' colours: Blood Group ("Not recorded" / "Tested when you give" until a bank tests
-        it), Donations ("Since <month year>"), **Certificate** (progress to the five-donation certificate, "3 of 5" and "2 more
-        donations" in amber, "Earned" in green; the card opens Certificate, Business Rule 40), Units Given and Next Donation
-        (amber "N days" and the date while recovering, green "Now" when eligible), styled as the Admin Dashboard's `.ad-stat`.
+      - **Five summary cards** in the portals' colours, styled as the Admin Dashboard's `.ad-stat`, each with a small picture
+        along its foot (`Stat`'s `foot`; logic in `lib/donorDashboard.js`, tested):
+        **Blood Group** ("Gives to 4 groups" and a chip per group its red cells can be given to, the donor's own in solid
+        white: `RED_CELL_RECIPIENTS`, `bloodGroupGiving`; O- "Universal donor", AB+ "Gives to AB+ only"; "Not recorded" /
+        "Tested when you give" and a dashed "Not tested yet" chip until a bank tests it); **Donations** ("Since <Mon year>"
+        and twelve segments, one per month of the last 12, lit where they gave); **Certificate** ("3 of 5" and "2 more
+        donations" in amber, "Earned" in green, five segments lit one per donation, `milestoneSegments`; the card opens
+        Certificate, Business Rule 40); **Units Given** ("About 1.4 litres in all", a unit counted as 450 ml,
+        `WHOLE_BLOOD_UNIT_ML`, and a "2 this year" chip for the UTC calendar year, `unitsSummary`); **Next Donation** (amber
+        "N days" and the date while recovering, green "Now" when eligible, and a bar filling as the 90 days pass).
         There is no "lives helped" figure: a donor cannot know whose life their blood saved (the project owner's decision).
       - **Recovery & Eligibility**, a large panel: a ring (the share of the 90 days passed and the days left, or a green tick
         once eligible), a line of words, a timeline (last donation, today, eligible from), a care tip, and the **Donate** button

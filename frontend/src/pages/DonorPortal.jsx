@@ -16,8 +16,9 @@ import { describeDonorPortalBloodGroup } from "../lib/bloodGroup.js";
 import { getDonationMilestone } from "../lib/donorCertificate.js";
 import { DEVELOPMENT_DONATION_HISTORY_PREVIEW } from "../lib/donorHistoryPreview.js";
 import {
-  appealColumns, appealTally, bankShares, describeGroupNeed, describeRecovery, describeRecoveryText, describeTrend,
-  formatDay, latestAppeal, milestoneSummary, monthlyDonationSeries, nextDonationCard, recoveryBands,
+  appealColumns, appealTally, bankShares, bloodGroupGiving, describeGroupNeed, describeRecovery, describeRecoveryText,
+  describeTrend, formatDay, latestAppeal, milestoneSegments, milestoneSummary, monthlyDonationSeries, nextDonationCard,
+  recoveryBands, unitsSummary,
 } from "../lib/donorDashboard.js";
 import { mergeDonationAppeals, sortDonationAppeals } from "../lib/donationAppeals.js";
 import {
@@ -76,14 +77,6 @@ function formatAppealTime(instantIso) {
   return formatFullDate(instantIso.slice(0, 10));
 }
 
-/**
- * The one blood-group fact worth a badge: O- is the universal donor, AB+ the universal recipient.
- */
-function bloodGroupTag(bloodType) {
-  if (bloodType === "O-") return "Universal Donor";
-  if (bloodType === "AB+") return "Universal Recipient";
-  return null;
-}
 
 export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   // The selected donor view; settings uses shared Profile Settings (Business Rule 16).
@@ -320,7 +313,9 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   const appeals = appealTally(orderedDonationAppeals);
   const newestAppeal = latestAppeal(orderedDonationAppeals);
   const milestone = milestoneSummary(donationMilestone);
+  const giving = bloodGroupGiving(profile?.bloodType);
   const trendSeries = monthlyDonationSeries(history, todayIso);
+  const unitsCard = unitsSummary(history, profile?.totalUnitsDonated, todayIso);
   const trendBands = recoveryBands(history, trendSeries);
   const trendTotal = trendSeries.reduce((sum, month) => sum + month.count, 0);
   const gauge = describeGroupNeed(groupNeed);
@@ -1039,21 +1034,49 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
 
         {view === "dashboard" && !loading && !error && profile && (
           <div className="dd-view">
-            {/* ---- five summary cards, as on the Admin Dashboard ---- */}
+            {/* ---- five summary cards, as on the Admin Dashboard, each with a small picture along its foot ---- */}
             <div className="dn-stats dd-stats">
-              <Stat tone="red" icon={<DropletIcon />} figure={bloodGroupCard.figure} label="Blood Group"
-                    note={profile.bloodType ? (bloodGroupTag(profile.bloodType) ?? "Confirmed by test") : "Tested when you give"}
-                    figureClassName={profile.bloodType ? "" : "dd-stat-figure--text"} />
+              {/* Who this group's red cells can be given to, their own group highlighted. */}
+              <Stat tone="red" icon={<DropletIcon />} figure={bloodGroupCard.figure} label="Blood Group" note={giving.note}
+                    figureClassName={profile.bloodType ? "" : "dd-stat-figure--text"}
+                    foot={(
+                      <div className="dd-stat-chips" aria-label={profile.bloodType ? `Can be given to ${giving.chips.map((c) => c.label).join(", ")}` : undefined}>
+                        {giving.chips.map((chip) => <span key={chip.label} className={`is-${chip.kind}`}>{chip.label}</span>)}
+                      </div>
+                    )} />
+              {/* One segment per month of the last 12, lit where they gave. */}
               <Stat tone="navy" icon={<GiftIcon />} figure={profile.totalDonations.toLocaleString()} label="Donations"
-                    note={profile.firstDonationDate ? `Since ${formatMonthYear(profile.firstDonationDate)}` : "No donations yet"} />
+                    note={profile.firstDonationDate ? `Since ${formatMonthYear(profile.firstDonationDate)}` : "No donations yet"}
+                    foot={(
+                      <div className="dd-meter" role="img" aria-label={describeTrend(trendSeries)}>
+                        {trendSeries.map((month) => (
+                          <i key={month.key} className={month.count > 0 ? "is-on" : ""}
+                             title={`${month.label} ${month.year}: ${month.count === 1 ? "1 donation" : `${month.count} donations`}`} />
+                        ))}
+                      </div>
+                    )} />
               {/* The five-donation certificate (Business Rule 40): amber on the way, green once earned; opens Certificate. */}
               <Stat tone={donationMilestone.earned ? "green" : "amber"} icon={<AwardFillIcon />} figure={milestone.figure}
                     label="Certificate" note={milestone.note}
-                    onOpen={() => navigateToView("certificate")} openLabel="Open your certificate" />
+                    onOpen={() => navigateToView("certificate")} openLabel="Open your certificate"
+                    foot={(
+                      <div className="dd-meter dd-meter--steps" role="img" aria-label={`${milestone.percent}% of the way to your certificate`}>
+                        {milestoneSegments(donationMilestone).map((lit, index) => <i key={index} className={lit ? "is-on" : ""} />)}
+                      </div>
+                    )} />
+              {/* About how much blood that is, and this year's units. */}
               <Stat tone="wine" icon={<BagIcon />} figure={profile.totalUnitsDonated.toLocaleString()} label="Units Given"
-                    note={`${profile.totalUnitsDonated === 1 ? "Unit" : "Units"} of whole blood`} />
+                    note={unitsCard.note}
+                    foot={<span className="dd-stat-caption">{unitsCard.caption}</span>} />
+              {/* The 90-day recovery filling up; full once they can give. */}
               <Stat tone={nextDonation.tone} icon={<CalendarFillIcon />} figure={nextDonation.figure} label="Next Donation"
-                    note={nextDonation.note} />
+                    note={nextDonation.note}
+                    foot={(
+                      <div className="dd-meter-bar" role="img"
+                           aria-label={recovery.state === "recovering" ? `Recovery ${Math.round(recovery.progress * 100)}% complete` : "Recovery complete"}>
+                        <span style={{ width: `${Math.round(recovery.progress * 100)}%` }} />
+                      </div>
+                    )} />
             </div>
 
             {/* ---- recovery and eligibility, with the next visit and appeals cards beside it ---- */}
@@ -1369,16 +1392,18 @@ function BookingDialog({ onClose, onBooked, onRefused }) {
 /**
  * A summary card, as on the Admin Dashboard: figure, label and note on the card's own colour, the icon on the right.
  * With onOpen the whole card is a button (a chevron in its corner says so), as the Milestone card opens Certificate.
+ * With foot, a small picture runs along the card's bottom edge, under the words and the icon (the dashboard's cards).
  */
-function Stat({ tone, icon, figure, label, note, figureClassName = "", onOpen, openLabel }) {
+function Stat({ tone, icon, figure, label, note, figureClassName = "", onOpen, openLabel, foot }) {
   return (
-    <div className={`dn-stat bl-summary bl-summary--${tone}${onOpen ? " dd-stat--link" : ""}`}>
+    <div className={`dn-stat bl-summary bl-summary--${tone}${onOpen ? " dd-stat--link" : ""}${foot ? " dd-stat--foot" : ""}`}>
       <div className="dn-stat-copy">
         <div className={`dn-stat-figure ${figureClassName}`.trim()}>{figure}</div>
         <div className="dn-stat-label">{label}</div>
         <div className="dn-stat-note">{note}</div>
       </div>
       <div className={`dn-stat-icon dn-i-${tone}`}>{icon}</div>
+      {foot && <div className="dd-stat-foot">{foot}</div>}
       {onOpen && (
         <>
           <button type="button" className="dd-side-link" aria-label={openLabel} onClick={onOpen} />

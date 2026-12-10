@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  appealAnswer, appealColumns, appealTally, bankShares, daysBetween, describeGroupNeed, describeRecovery,
-  describeRecoveryText, describeTrend, formatDay, formatMonthYear, latestAppeal, milestoneSummary, monthlyDonationSeries,
-  nextDonationCard, recoveryBands,
+  appealAnswer, appealColumns, appealTally, bankShares, bloodGroupGiving, daysBetween, describeGroupNeed, describeRecovery,
+  describeRecoveryText, describeTrend, formatDay, formatMonthYear, latestAppeal, milestoneSegments, milestoneSummary,
+  monthlyDonationSeries, nextDonationCard, RED_CELL_RECIPIENTS, recoveryBands, unitsSummary,
 } from "./donorDashboard.js";
 
 test("days are counted in UTC whole days", () => {
@@ -174,4 +174,41 @@ test("the milestone card counts towards five donations", () => {
   assert.deepEqual(milestoneSummary({ progress: 5, earned: true }),
     { percent: 100, figure: "Earned", note: "View and print it" });
   assert.equal(milestoneSummary(null).figure, "0 of 5");
+});
+
+test("the blood group card lists who the donor's red cells can be given to, their own group first", () => {
+  assert.deepEqual(bloodGroupGiving("O+"), {
+    note: "Gives to 4 groups",
+    chips: [{ label: "O+", kind: "self" }, { label: "A+", kind: "other" }, { label: "B+", kind: "other" },
+      { label: "AB+", kind: "other" }],
+  });
+  assert.equal(bloodGroupGiving("A+").note, "Gives to 2 groups");
+  assert.equal(bloodGroupGiving("AB+").note, "Gives to AB+ only");
+  assert.deepEqual(bloodGroupGiving("O-"), { note: "Universal donor", chips: [{ label: "All 8 groups", kind: "self" }] });
+  assert.deepEqual(bloodGroupGiving(null).chips, [{ label: "Not tested yet", kind: "pending" }]);
+  assert.equal(bloodGroupGiving(null).note, "Tested when you give");
+  // Every group can be given to its own group and to AB+, the universal recipient.
+  Object.entries(RED_CELL_RECIPIENTS).forEach(([group, recipients]) => {
+    assert.ok(recipients.includes(group), group);
+    assert.ok(recipients.includes("AB+"), group);
+  });
+});
+
+test("the units card says about how much blood that is and counts this year's units", () => {
+  const history = [
+    { donationDate: "2026-12-04", unitsDonated: 1 },
+    { donationDate: "2026-07-23", unitsDonated: 1 },
+    { donationDate: "2025-11-06", unitsDonated: 1 },
+  ];
+  assert.deepEqual(unitsSummary(history, 3, "2026-12-10"), { note: "About 1.4 litres in all", thisYear: 2, caption: "2 this year" });
+  assert.equal(unitsSummary(history, 10, "2026-12-10").note, "About 4.5 litres in all");
+  assert.equal(unitsSummary(history, 2, "2026-12-10").note, "About 900 ml in all");
+  assert.equal(unitsSummary([], 0, "2026-12-10").note, "Units of whole blood");
+  assert.equal(unitsSummary(history, 3, "2027-01-02").caption, "0 this year");
+});
+
+test("the certificate card lights one of five segments per donation", () => {
+  assert.deepEqual(milestoneSegments({ progress: 3, earned: false }), [true, true, true, false, false]);
+  assert.deepEqual(milestoneSegments({ progress: 5, earned: true }), [true, true, true, true, true]);
+  assert.deepEqual(milestoneSegments(null), [false, false, false, false, false]);
 });
