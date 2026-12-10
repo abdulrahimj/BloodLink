@@ -104,14 +104,7 @@ export default function HospitalOverview({ refreshRef, onNavigate }) {
           id="hd-stock" tone="navy" icon={<DropIcon />} className="hd-panel--stock"
           title="Blood Across Makeni"
           subtitle={`${stock.total.toLocaleString("en-GB")} usable units in every blood bank · ${stock.counts.critical} critical, ${stock.counts.low} low, ${stock.counts.healthy} healthy`}
-          aside={(
-            <>
-              <span className="hd-chip hd-chip--live"><i className="hd-live-dot" aria-hidden="true" />Live</span>
-              <button type="button" className="hd-panel-link" onClick={() => onNavigate("availability")}>
-                By blood bank<span aria-hidden="true">›</span>
-              </button>
-            </>
-          )}
+          aside={<span className="hd-chip hd-chip--live"><i className="hd-live-dot" aria-hidden="true" />Live</span>}
         >
           {stock.columns.length === 0
             ? <ChartEmpty title="No stock figures" text="No blood bank has recorded stock yet." />

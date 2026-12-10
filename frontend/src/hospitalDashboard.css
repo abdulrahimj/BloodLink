@@ -109,15 +109,6 @@
   70% { box-shadow: 0 0 0 6px rgba(30,127,69,0); }
   100% { box-shadow: 0 0 0 0 rgba(30,127,69,0); }
 }
-.hp-root .hd-panel-link {
-  display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px 5px 12px; border-radius: 999px;
-  font: inherit; font-size: 12px; font-weight: 700; color: #A50E26; cursor: pointer; white-space: nowrap;
-  background: #FDECEF; border: 1px solid rgba(200,16,46,.12); transition: background-color .15s ease;
-}
-.hp-root .hd-panel-link span { font-size: 15px; line-height: 1; transition: transform .15s ease; }
-.hp-root .hd-panel-link:hover { background: #FAD9DF; }
-.hp-root .hd-panel-link:hover span { transform: translateX(2px); }
-.hp-root .hd-panel-link:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 .hp-root .hd-chart-wrap { flex: 1 1 auto; min-height: 0; position: relative; display: flex; flex-direction: column; }
 
 .hp-root .hd-empty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; padding: 10px; }
