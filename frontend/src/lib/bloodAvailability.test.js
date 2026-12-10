@@ -2,15 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   availabilityRows, availabilityTotals, bankColour, changeText, dateTickIndexes, latestStockUpdate, largestTotal,
-  stockStatus, changeAmount, trendDate, trendLines, trendScale, trendSummary, trendTitle, unitsText, TOTAL_COLOUR,
+  stockStatus, changeAmount, expiringSoonCell, todayUtcIso, trendDate, trendLines, trendScale, trendSummary, trendTitle, unitsText, TOTAL_COLOUR,
 } from "./bloodAvailability.js";
 
 const banks = [{ id: "b1", name: "Holy Spirit Blood Bank" }, { id: "b2", name: "Makeni Regional Blood Bank" }];
 
 test("rows list every group for every bank, zero-filled, with a citywide total judged by Business Rule 3", () => {
   const rows = availabilityRows(banks, [
-    [{ bloodType: "O+", unitsAvailable: 30, status: "LOW", lastUpdated: "2026-12-01T10:00:00Z" }],
-    [{ bloodType: "O+", unitsAvailable: 12, status: "CRITICAL", lastUpdated: "2026-12-09T08:00:00Z" }],
+    [{ bloodType: "O+", unitsAvailable: 30, status: "LOW", lastUpdated: "2026-12-01T10:00:00Z", expiringSoonUnits: 5, expiryDate: "2026-12-20" }],
+    [{ bloodType: "O+", unitsAvailable: 12, status: "CRITICAL", lastUpdated: "2026-12-09T08:00:00Z", expiringSoonUnits: 2, expiryDate: "2026-12-14" }],
   ]);
   assert.equal(rows.length, 8);
   const oPos = rows.find((r) => r.group === "O+");
@@ -19,7 +19,11 @@ test("rows list every group for every bank, zero-filled, with a citywide total j
   assert.deepEqual(oPos.banks.map((b) => [b.units, b.status]), [[30, "LOW"], [12, "CRITICAL"]]);
   const abNeg = rows.find((r) => r.group === "AB-");
   assert.deepEqual(abNeg.banks.map((b) => [b.units, b.status]), [[0, "CRITICAL"], [0, "CRITICAL"]]);
-  assert.deepEqual(availabilityTotals(rows), { units: 42, critical: 7, low: 0 });
+  assert.equal(oPos.expiringSoon, 7);
+  assert.equal(oPos.earliestExpiry, "2026-12-14");
+  assert.equal(abNeg.expiringSoon, 0);
+  assert.equal(abNeg.earliestExpiry, null);
+  assert.deepEqual(availabilityTotals(rows), { units: 42, critical: 7, low: 0, expiringSoon: 7 });
   assert.equal(largestTotal(rows), 42);
   assert.equal(latestStockUpdate([[{ lastUpdated: "2026-12-01T10:00:00Z" }], [{ lastUpdated: "2026-12-09T08:00:00Z" }]]),
     "2026-12-09T08:00:00Z");
@@ -82,4 +86,16 @@ test("dates, units and titles read naturally", () => {
   assert.equal(unitsText(1200), "1,200 units");
   assert.equal(trendTitle("O+"), "Usable O+ stock");
   assert.equal(trendTitle(""), "Usable stock, all blood groups");
+});
+
+test("the expiring-soon cell says how much and when the first goes, split by bank", () => {
+  const row = { expiringSoon: 7, earliestExpiry: "2026-12-14", banks: [
+    { bankName: "Holy Spirit Blood Bank", expiringSoon: 5 }, { bankName: "Makeni Regional Blood Bank", expiringSoon: 2 }] };
+  assert.deepEqual(expiringSoonCell(row, "2026-12-10"), { units: 7, text: "7 units", when: "First on 14 Dec",
+    breakdown: "Holy Spirit Blood Bank: 5 units, Makeni Regional Blood Bank: 2 units", urgent: true });
+  assert.equal(expiringSoonCell({ ...row, earliestExpiry: "2026-12-10" }, "2026-12-10").when, "First today");
+  assert.equal(expiringSoonCell({ ...row, earliestExpiry: "2026-12-11" }, "2026-12-10").when, "First tomorrow");
+  assert.equal(expiringSoonCell({ ...row, earliestExpiry: "2026-12-30" }, "2026-12-10").urgent, false);
+  assert.deepEqual(expiringSoonCell({ expiringSoon: 0, banks: [] }, "2026-12-10"), { units: 0, text: "None", when: null, breakdown: null });
+  assert.equal(todayUtcIso(new Date("2026-12-10T23:30:00Z")), "2026-12-10");
 });

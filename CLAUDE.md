@@ -2206,9 +2206,13 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       keys / Home / End, moves a crosshair with a tooltip of that day; a hidden table gives screen readers the same figures.
       The trend is re-read when the period or group changes and when the latest stock change moves. Below it, **Stock by
       blood group** in the Admin Console's table style: each bank's units and status badge, the citywide total with a bar
-      in its level's colour, and a trend button per row that shows that group in the chart (the row is then marked); a
-      status key underneath. The page scrolls inside the portal when the window is short; narrow cards stack the controls
-      and squeeze the table (container queries). Checked at the six sizes above. **Known limit:** the chart joins days with
+      in its level's colour, **Expiring soon** (the citywide units expiring within 28 days, Business Rule 24's figure summed
+      from each bank's `expiringSoonUnits` — a per-group total, never a batch — with "First on 14 Dec", "First tomorrow" or
+      "First today" from the earliest usable expiry date, amber when that is within 7 days, grey "None" otherwise, and each
+      bank's share in the tooltip and for screen readers; `expiringSoonCell`), and a trend button per row that shows that group in the chart (the row is then marked); a
+      status key underneath, with what "Expiring soon" means; the card's line under its title adds the citywide units
+      expiring. The page scrolls inside the portal when the window is short; narrow cards stack the controls, and on a phone
+      the table scrolls sideways with the blood group column held in place (container queries). Checked at the six sizes above. **Known limit:** the chart joins days with
       straight lines, so a change on one day is drawn as a slope from the day before.
 
 ## Pending documentation updates (dissertation chapters — not acted on here)

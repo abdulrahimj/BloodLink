@@ -16,6 +16,9 @@ export const DEFAULT_TREND_DAYS = 30;
 export const CRITICAL_BELOW = 15;
 export const LOW_BELOW = 40;
 
+/** Business Rule 24's "expiring soon": usable units whose batch expires within this many days, today included. */
+export const EXPIRING_SOON_DAYS = 28;
+
 /** The citywide line is navy and drawn heavier; each bank keeps one colour, chosen by its name, never its rank. */
 export const TOTAL_COLOUR = "#1C3A5E";
 const BANK_COLOURS = ["#2F6DB5", "#D98A1F", "#0E9384", "#7A5AF8", "#98A2B3"];
@@ -33,19 +36,53 @@ export function statusLabel(status) {
 }
 
 /**
- * One row per blood group: each bank's usable units and status (as that bank's inventory reports it; a group a bank
- * has never stocked is 0 and Critical), the citywide total and its status by the same thresholds.
+ * One row per blood group: each bank's usable units, status (as that bank's inventory reports it; a group a bank
+ * has never stocked is 0 and Critical) and units expiring soon; then the citywide total and its status by the same
+ * thresholds, the citywide units expiring soon, and the earliest expiry date among the banks' usable batches.
+ * Every figure is the server's (Business Rule 24); this only adds them up.
  */
 export function availabilityRows(banks, inventoriesByBank) {
   return BLOOD_GROUPS.map((group) => {
     const bankCells = banks.map((bank, index) => {
       const stock = inventoriesByBank[index]?.find((row) => row.bloodType === group);
       const units = stock?.unitsAvailable ?? 0;
-      return { bankId: bank.id, bankName: bank.name, units, status: stock?.status ?? stockStatus(units) };
+      return {
+        bankId: bank.id, bankName: bank.name, units, status: stock?.status ?? stockStatus(units),
+        expiringSoon: stock?.expiringSoonUnits ?? 0, earliestExpiry: stock?.expiryDate ?? null,
+      };
     });
     const totalUnits = bankCells.reduce((sum, cell) => sum + cell.units, 0);
-    return { group, totalUnits, totalStatus: stockStatus(totalUnits), banks: bankCells };
+    // ISO dates compare correctly as text; only banks holding usable units have a date.
+    const earliestExpiry = bankCells.map((cell) => cell.earliestExpiry).filter(Boolean).sort()[0] ?? null;
+    return {
+      group, totalUnits, totalStatus: stockStatus(totalUnits), banks: bankCells,
+      expiringSoon: bankCells.reduce((sum, cell) => sum + cell.expiringSoon, 0), earliestExpiry,
+    };
   });
+}
+
+/**
+ * The expiring-soon cell's words: "None" when nothing expires within the window, otherwise the units and when the
+ * first goes ("First on 14 Dec"; "Today" or "Tomorrow" when that close), and a tooltip splitting it by bank.
+ */
+export function expiringSoonCell(row, todayIso) {
+  if (!row.expiringSoon) return { units: 0, text: "None", when: null, breakdown: null };
+  const days = row.earliestExpiry ? daysBetween(todayIso, row.earliestExpiry) : null;
+  const when = days == null ? null
+    : days <= 0 ? "First today" : days === 1 ? "First tomorrow" : `First on ${trendDate(row.earliestExpiry)}`;
+  const breakdown = row.banks.filter((b) => b.expiringSoon > 0).map((b) => `${b.bankName}: ${unitsText(b.expiringSoon)}`).join(", ");
+  return { units: row.expiringSoon, text: unitsText(row.expiringSoon), when, breakdown, urgent: days != null && days <= 7 };
+}
+
+/** Whole days from one ISO date to another, read as UTC dates. */
+function daysBetween(fromIso, toIso) {
+  const utc = (iso) => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, m - 1, d); };
+  return Math.round((utc(toIso) - utc(fromIso)) / 86400000);
+}
+
+/** Today's UTC date as "2026-12-10", the date the server's expiry figures are judged on. */
+export function todayUtcIso(now = new Date()) {
+  return now.toISOString().slice(0, 10);
 }
 
 /** The most recent stock change any bank reported, or null when none was recorded. */
@@ -63,6 +100,7 @@ export function availabilityTotals(rows) {
     units: rows.reduce((sum, row) => sum + row.totalUnits, 0),
     critical: rows.filter((row) => row.totalStatus === "CRITICAL").length,
     low: rows.filter((row) => row.totalStatus === "LOW").length,
+    expiringSoon: rows.reduce((sum, row) => sum + (row.expiringSoon ?? 0), 0),
   };
 }
 

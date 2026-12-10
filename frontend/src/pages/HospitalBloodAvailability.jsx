@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { getHospitalStockTrend } from "../api/hospitalReports.js";
 import { formatDateTime } from "../lib/dates.js";
 import {
-  BLOOD_GROUPS, CRITICAL_BELOW, DEFAULT_TREND_DAYS, LOW_BELOW, TREND_PERIODS, availabilityTotals, changeAmount,
+  BLOOD_GROUPS, CRITICAL_BELOW, DEFAULT_TREND_DAYS, EXPIRING_SOON_DAYS, LOW_BELOW, expiringSoonCell, todayUtcIso, TREND_PERIODS, availabilityTotals, changeAmount,
   dateTickIndexes, largestTotal, statusLabel, trendDate, trendLines, trendScale, trendSummary, trendTitle, unitsText,
 } from "../lib/bloodAvailability.js";
 import FilterMenu from "../components/FilterMenu.jsx";
@@ -10,8 +10,8 @@ import "../bloodAvailability.css";
 
 /* BloodLink — Hospital Portal › Blood Availability (Business Rule 43). Top: a line chart of usable stock day by day
    over the last 7, 30 or 90 days, citywide and per blood bank, for every group or one (GET /api/hospital/stock-trend).
-   Below: the current usable units of each group at each bank with Business Rule 3's status, and the citywide total;
-   choosing a row shows that group's trend. Read-only. Figures from the server; arranging and wording in
+   Below: the current usable units of each group at each bank with Business Rule 3's status, the citywide total, and
+   the units expiring within 28 days (Business Rule 24); choosing a row shows that group's trend. Read-only. Figures from the server; arranging and wording in
    lib/bloodAvailability.js (tested). Styles in bloodAvailability.css. */
 
 const STATUS_TONES = { CRITICAL: "critical", LOW: "low", SUFFICIENT: "sufficient" };
@@ -43,6 +43,8 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
   const totals = useMemo(() => availabilityTotals(rows), [rows]);
   const widest = useMemo(() => largestTotal(rows), [rows]);
   const bankNames = rows[0]?.banks.map((bank) => bank.bankName) ?? [];
+  // The expiry figures are judged on the server's UTC date; read once per render, which the 30-second re-read refreshes.
+  const todayIso = todayUtcIso();
   const summary = useMemo(() => trendSummary(trend), [trend]);
   // The figures under the title describe the trend on screen, so they follow the chosen group; until the first
   // trend arrives they show nothing rather than numbers for a different group.
@@ -138,6 +140,7 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
               {unitsText(totals.units)} usable across Makeni
               {totals.critical > 0 && <> · <b className="ba-text-critical">{totals.critical} critical</b></>}
               {totals.low > 0 && <> · <b className="ba-text-low">{totals.low} low</b></>}
+              {totals.expiringSoon > 0 && <> · {unitsText(totals.expiringSoon)} expiring within {EXPIRING_SOON_DAYS} days</>}
               . Each bank's status is judged on its own stock.
             </p>
           </div>
@@ -157,6 +160,9 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
                   <th scope="col" className="ba-col-group">Blood group</th>
                   {bankNames.map((name) => <th scope="col" key={name} className="ba-col-bank">{name}</th>)}
                   <th scope="col" className="ba-col-total">All blood banks</th>
+                  <th scope="col" className="ba-col-expiring" title={`Usable units that expire within ${EXPIRING_SOON_DAYS} days`}>
+                    Expiring soon
+                  </th>
                   <th scope="col" className="ba-col-action"><span className="ba-sr">Trend</span></th>
                 </tr>
               </thead>
@@ -183,6 +189,7 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
                           </span>
                         </div>
                       </td>
+                      <ExpiringCell cell={expiringSoonCell(row, todayIso)} />
                       <td className="ba-col-action">
                         <button type="button" className={`ba-trend-btn${chosen ? " is-on" : ""}`} aria-pressed={chosen}
                                 onClick={() => showGroup(chosen ? "" : row.group)}
@@ -202,6 +209,7 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
           <span className="ba-legend"><i className="ba-dot ba-dot--sufficient" /> Sufficient: {LOW_BELOW} units or more</span>
           <span className="ba-legend"><i className="ba-dot ba-dot--low" /> Low: under {LOW_BELOW}</span>
           <span className="ba-legend"><i className="ba-dot ba-dot--critical" /> Critical: under {CRITICAL_BELOW}</span>
+          <span className="ba-legend ba-legend--note">Expiring soon: usable units that expire within {EXPIRING_SOON_DAYS} days</span>
         </footer>
       </section>
     </div>
@@ -214,6 +222,25 @@ function Figure({ label, value, tone = null }) {
       <span className="ba-figure-label">{label}</span>
       <span className={`ba-figure-value${tone ? ` ba-figure-value--${tone}` : ""}`}>{value}</span>
     </div>
+  );
+}
+
+/**
+ * The citywide units expiring within 28 days, and when the first goes; amber when any expire within 7 days, grey
+ * "None" when nothing does. The tooltip and the screen reader text split it by bank.
+ */
+function ExpiringCell({ cell }) {
+  if (!cell.units) {
+    return <td className="ba-col-expiring"><span className="ba-expiring-none">None</span></td>;
+  }
+  return (
+    <td className="ba-col-expiring" title={cell.breakdown}>
+      <div className={`ba-expiring${cell.urgent ? " is-urgent" : ""}`}>
+        <span className="ba-expiring-units"><ClockIcon />{cell.text}</span>
+        {cell.when && <span className="ba-expiring-when">{cell.when}</span>}
+        <span className="ba-sr">{cell.breakdown}</span>
+      </div>
+    </td>
   );
 }
 
@@ -405,6 +432,13 @@ function TrendIcon() {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"
          strokeLinecap="round" strokeLinejoin="round"><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></svg>
+  );
+}
+
+function ClockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2"
+         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
   );
 }
 

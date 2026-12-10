@@ -125,7 +125,7 @@
 .ba-updated strong { font-size: 13px; font-weight: 700; color: #101828; }
 
 .ba-table-scroll { overflow-x: auto; border-top: 1px solid #EAECF0; }
-.ba-table { width: 100%; min-width: 620px; border-collapse: collapse; table-layout: fixed; }
+.ba-table { width: 100%; min-width: 720px; border-collapse: collapse; table-layout: fixed; }
 .ba-table th, .ba-table td { text-align: left; vertical-align: middle; }
 .ba-table thead th {
   height: 40px; padding: 8px 16px; background: #F8F9FB; border-bottom: 1px solid #EAECF0;
@@ -137,7 +137,8 @@
 .ba-table tbody tr:hover { background: #F9FAFB; }
 .ba-table tbody tr.is-chosen { background: #F2F6FB; box-shadow: inset 3px 0 0 #1C3A5E; }
 .ba-col-group { width: 148px; }
-.ba-col-total { width: 28%; }
+.ba-col-total { width: 24%; }
+.ba-col-expiring { width: 150px; }
 .ba-col-action { width: 64px; text-align: right !important; }
 .ba-chip {
   display: inline-flex; align-items: center; justify-content: center; min-width: 42px; height: 26px; padding: 0 8px;
@@ -162,6 +163,16 @@
 .ba-bar-fill--low { background: #D98A1F; }
 .ba-bar-fill--critical { background: #C8102E; }
 
+/* Expiring soon: the units, with a small clock, and when the first batch goes under it. */
+.ba-expiring { position: relative; display: flex; flex-direction: column; gap: 1px; }
+.ba-expiring-units { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #101828; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ba-expiring-units svg { flex: 0 0 auto; color: #98A2B3; }
+.ba-expiring-when { font-size: 12.5px; color: #667085; white-space: nowrap; padding-left: 19px; }
+.ba-expiring.is-urgent .ba-expiring-units { color: #93590C; }
+.ba-expiring.is-urgent .ba-expiring-units svg { color: #D98A1F; }
+.ba-expiring.is-urgent .ba-expiring-when { color: #93590C; }
+.ba-expiring-none { color: #98A2B3; }
+
 .ba-trend-btn {
   width: 32px; height: 32px; display: inline-grid; place-items: center; cursor: pointer;
   border: 1px solid #D0D5DD; border-radius: 8px; background: #FFF; color: #475467; box-shadow: 0 1px 2px rgba(16,24,40,.05);
@@ -177,6 +188,7 @@
 .ba-dot--sufficient { background: #1E7F45; }
 .ba-dot--low { background: #D98A1F; }
 .ba-dot--critical { background: #C8102E; }
+.ba-legend--note { margin-left: auto; color: #667085; }
 
 /* Screen readers only. */
 .ba-sr { position: absolute !important; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -194,11 +206,21 @@
   .ba-updated { align-items: flex-start; }
   .ba-foot { padding: 10px 14px; }
 }
+/* A phone: the table scrolls sideways inside its card with the blood group held at the left, rather than squeezing
+   five columns into the width. */
 @container (max-width: 560px) {
-  .ba-table { min-width: 0; }
+  .ba-table { min-width: 600px; }
+  .ba-table .ba-col-group { position: sticky; left: 0; z-index: 1; background: #FFF; box-shadow: 1px 0 0 #EAECF0; }
+  .ba-table thead .ba-col-group { background: #F8F9FB; }
+  .ba-table tbody tr.is-chosen .ba-col-group { background: #F2F6FB; }
   .ba-table thead th, .ba-table tbody th, .ba-table tbody td { padding: 0 8px; }
-  .ba-col-group { width: 64px; }
+  .ba-col-group { width: 70px; }
+  .ba-col-bank { width: 118px; }
   .ba-col-total { width: auto; }
+  .ba-col-expiring { width: 104px; }
+  .ba-expiring-units svg { display: none; }
+  .ba-expiring-when { padding-left: 0; white-space: normal; line-height: 1.25; }
+  .ba-legend--note { margin-left: 0; }
   .ba-col-action { width: 44px; }
   .ba-cell { flex-direction: column; align-items: flex-start; gap: 3px; }
   .ba-total { flex-direction: column; align-items: stretch; gap: 5px; }
