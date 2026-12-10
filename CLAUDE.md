@@ -1960,9 +1960,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Frontend:** the Hospital Portal's dead "Report" sidebar link opens `pages/HospitalReports.jsx` (four figure cards,
       monthly trend, demand by blood group requested against received, outcomes; From / To, Apply, "Last 6 months", Refresh);
       call in `api/hospitalReports.js`, range checks from `lib/reports.js`. The inert "New Request" sidebar item was removed
-      (requests are raised from the dashboard's form). **Blood Availability** now shows a table: for each blood group, every
-      bank's usable units with its status badge and the citywide total, plus the most recent stock change; it is re-read by the
-      30-second poll while open, as the dashboard is. Sidebar since Business Rule 43: Dashboard, Blood Requests, Request History, Blood Availability, Reports, Settings.
+      (requests are raised from the dashboard's form). **Blood Availability** shows a stock trend chart above a table (redesigned
+      December 2026, Business Rule 43); the table gives, for each blood group, every bank's usable units with its status badge and
+      the citywide total, plus the most recent stock change; it is re-read by the 30-second poll while open, as the dashboard is. Sidebar since Business Rule 43: Dashboard, Blood Requests, Request History, Blood Availability, Reports, Settings.
     - Tested in `ReportsIT` (`hospitalReportSummarisesOnlyRequestsRaisedInRangeAndIncludesTheirLaterContributions`,
       `onlyHospitalStaffCanReadTheHospitalReport`).
 39. **The Admin Console's Dashboard shows citywide stock, stock alerts, totals and 2026 trends, read-only and counted by the
@@ -2184,6 +2184,32 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       — Pending or Partly filled — and Cancel request, Business Rule 35). From 1025px the cards share the window and only the
       list scrolls; a narrow list card puts each row's status and button underneath (a container query). Checked at the six
       sizes above.
+    - **Blood Availability** (redesigned December 2026, the project owner's request: a line chart above the table).
+      **`GET /api/hospital/stock-trend?days=7|30|90&bloodType=`** (`HospitalStockTrendController` →
+      `HospitalStockTrendService`, HOSPITAL_STAFF only by SecurityConfig and `HospitalStaffAccess`; days default 30, anything
+      else a 400 on `days`; a group not one of the eight a 400 on `bloodType`; blank means all groups) →
+      `StockTrendResponse` `{ from, to, days, bloodType, dates[], banks[{ bloodBankId, name, units[] }], total[] }`: usable units
+      at the end of each UTC day, today included, per bank (every bank, A-Z, zero-filled) and citywide. **Nothing stores stock
+      history, so each day is rebuilt from the batch records** (one native query): a batch counts on day d when it was received
+      before the end of d and its expiry date is d or later, holding its units received less the allocations of contributions
+      made and the write-offs recorded before the end of d. By the stock identity (Business Rule 24) today's figure equals
+      today's usable stock. Per-bank totals only, never a batch. Tested in `HospitalStockTrendIT` (a week of known answers
+      with a write-off, an issue, an expired batch and another group; the refusals). **Frontend**
+      (`pages/HospitalBloodAvailability.jsx`, styles `bloodAvailability.css`, logic and wording `lib/bloodAvailability.js`,
+      tested; the table's rows still come from the portal's quiet re-read): a **stock trend** card — title naming the group,
+      a blood group menu (the console's `FilterMenu`) and a 7 / 30 / 90 days switch; three figures (today citywide, the
+      change over the period, with a percentage only from a start of 20 units or more, and the lowest day), plus the
+      citywide level when one group is shown; a legend of lines with today's value, each a button that hides or shows its
+      line; then the chart drawn in SVG at the box's real pixel size: the citywide line in navy with a light area, one line per
+      bank (its colour chosen by its name), one y-axis ending on a round number, about six dated ticks ending on "Today",
+      and, for one group, dashed Low (40) and Critical (15) lines, which apply to each bank. Hover, or focus and the arrow
+      keys / Home / End, moves a crosshair with a tooltip of that day; a hidden table gives screen readers the same figures.
+      The trend is re-read when the period or group changes and when the latest stock change moves. Below it, **Stock by
+      blood group** in the Admin Console's table style: each bank's units and status badge, the citywide total with a bar
+      in its level's colour, and a trend button per row that shows that group in the chart (the row is then marked); a
+      status key underneath. The page scrolls inside the portal when the window is short; narrow cards stack the controls
+      and squeeze the table (container queries). Checked at the six sizes above. **Known limit:** the chart joins days with
+      straight lines, so a change on one day is drawn as a slope from the day before.
 
 ## Pending documentation updates (dissertation chapters — not acted on here)
 
@@ -2300,7 +2326,7 @@ listed so nothing is forgotten when the chapters are next revised.
     `DonorOptionalEmailIT`, `AdminFacilityCreationIT`, `PartialFulfilmentIT`, `DonorRosterIT`,
     `AdminUserSearchIT`, `ReportsIT`, `BatchStockSchemaIT`, `BatchStockCutoverIT`, `InventoryApiContractIT`,
     `BatchWriteOffIT`, `AdminStockLockoutIT`, `BatchExpiryNotificationIT`, `NotificationRecipientsIT`,
-    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`),
+    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`, `HospitalStockTrendIT`),
     every one of which is `@Transactional` and rolls back everything it writes,
     so re-running them never leaves residue to clean up.
     Create it once with `createdb bloodlink_test`; Flyway builds the schema on first use like anywhere else.

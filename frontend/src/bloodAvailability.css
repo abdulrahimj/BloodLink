@@ -1,0 +1,212 @@
+/* BloodLink — Hospital Portal › Blood Availability (pages/HospitalBloodAvailability.jsx, Business Rule 43): a stock
+   trend line chart above the current stock table, both dressed as the Admin Console's cards and tables (11.5px
+   upper-case headings, 13-14px cells, the same filter menus). The page scrolls when the window is short; narrow
+   cards stack their controls (container queries). Colours are literal so the page reads the same in any portal. */
+
+.ba-page {
+  flex: 1 1 auto; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden;
+  display: flex; flex-direction: column; gap: clamp(10px, 1.3vh, 16px); padding: 0 2px 4px 0; color: #101828;
+}
+.ba-page--state { align-items: center; justify-content: center; }
+.ba-state { color: #667085; font-size: 14px; }
+.ba-state--error { color: #B42318; font-weight: 600; }
+
+.ba-card {
+  position: relative; flex: 0 0 auto; min-width: 0; background: #FFF; border: 1px solid #E6E8EB; border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 6px 18px -10px rgba(16,24,40,.12); container-type: inline-size;
+}
+
+/* ---------- card head ---------- */
+.ba-card-head { display: flex; align-items: center; gap: 12px; padding: 16px 20px 12px; flex-wrap: wrap; }
+.ba-head-icon { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: #EBF0F6; color: #1C3A5E; }
+.ba-head-text { flex: 1 1 260px; min-width: 0; }
+.ba-head-text h2 { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -.01em; color: #101828; }
+.ba-head-text p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.45; color: #667085; }
+.ba-text-critical { color: #B42318; font-weight: 700; }
+.ba-text-low { color: #93590C; font-weight: 700; }
+
+.ba-controls { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ba-menu { width: 168px; }
+.ba-menu .fm-trigger {
+  height: 36px; padding: 0 10px 0 12px; font-size: 14px; color: #344054; line-height: normal; background: #FFF;
+  border: 1px solid #D0D5DD; border-radius: 8px; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.ba-menu .fm-trigger:hover { border-color: #98A2B3; }
+.ba-menu .fm-trigger.is-set { background: #EEF2F7; border-color: rgba(28,58,94,.45); color: #1C3A5E; }
+.ba-menu .fm-trigger[aria-expanded="true"],
+.ba-menu .fm-trigger:focus-visible { outline: none; border-color: #1C3A5E; box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
+
+/* The period: a segmented control, the chosen period white on a grey track. */
+.ba-seg { display: inline-flex; padding: 3px; gap: 2px; background: #F2F4F7; border: 1px solid #EAECF0; border-radius: 9px; }
+.ba-seg button {
+  height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 600; color: #475467; white-space: nowrap;
+}
+.ba-seg button:hover { color: #101828; }
+.ba-seg button.is-on { background: #FFF; color: #1C3A5E; box-shadow: 0 1px 2px rgba(16,24,40,.08), 0 1px 3px rgba(16,24,40,.06); }
+.ba-seg button:focus-visible { outline: 2px solid #1C3A5E; outline-offset: 1px; }
+
+/* ---------- key figures under the head ---------- */
+.ba-figures { display: flex; flex-wrap: wrap; gap: 0; margin: 0 20px; border-top: 1px solid #EAECF0; border-bottom: 1px solid #EAECF0; }
+.ba-figure { flex: 1 1 150px; display: flex; flex-direction: column; gap: 3px; padding: 10px 16px 10px 0; min-width: 0; }
+.ba-figure + .ba-figure { padding-left: 16px; border-left: 1px solid #EAECF0; }
+.ba-figure-label { font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #667085; white-space: nowrap; }
+.ba-figure-value { font-size: 17px; font-weight: 750; color: #101828; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ba-figure-value--up { color: #17663A; }
+.ba-figure-value--down { color: #B42318; }
+
+/* ---------- the chart ---------- */
+.ba-chart-area { padding: 12px 20px 16px; transition: opacity .15s ease; }
+.ba-chart-area.is-updating { opacity: .55; }
+.ba-chart { display: flex; flex-direction: column; gap: 10px; }
+.ba-chart-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ba-key {
+  display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 9px; cursor: pointer;
+  border: 1px solid #EAECF0; border-radius: 999px; background: #FFF; font: inherit; font-size: 13px; color: #344054;
+}
+.ba-key:hover { border-color: #D0D5DD; background: #F9FAFB; }
+.ba-key:focus-visible { outline: 2px solid #1C3A5E; outline-offset: 1px; }
+.ba-key i { width: 14px; height: 3px; border-radius: 2px; }
+.ba-key--total i { height: 4px; }
+.ba-key--total .ba-key-name { font-weight: 700; color: #101828; }
+.ba-key-value { font-weight: 700; color: #101828; font-variant-numeric: tabular-nums; }
+.ba-key.is-off { color: #98A2B3; background: #F9FAFB; }
+.ba-key.is-off i { background: #D0D5DD !important; }
+.ba-key.is-off .ba-key-name, .ba-key.is-off .ba-key-value { color: #98A2B3; text-decoration: line-through; }
+
+.ba-plot { position: relative; height: clamp(190px, 30vh, 300px); touch-action: pan-y; }
+.ba-plot svg { display: block; overflow: visible; }
+.ba-plot svg:focus { outline: none; }
+.ba-plot svg:focus-visible { outline: 2px solid #1C3A5E; outline-offset: 4px; border-radius: 4px; }
+.ba-grid { stroke: #EEF0F3; stroke-width: 1; }
+.ba-axis { stroke: #D0D5DD; stroke-width: 1; }
+.ba-tick { font-size: 11.5px; fill: #667085; font-variant-numeric: tabular-nums; }
+.ba-crosshair { stroke: #98A2B3; stroke-width: 1; stroke-dasharray: 3 3; }
+.ba-threshold line { stroke-width: 1.25; stroke-dasharray: 5 4; }
+.ba-threshold text { font-size: 11px; font-weight: 600; paint-order: stroke; stroke: #FFF; stroke-width: 3px; }
+.ba-threshold--low line { stroke: #D98A1F; }
+.ba-threshold--low text { fill: #93590C; }
+.ba-threshold--critical line { stroke: #C8102E; }
+.ba-threshold--critical text { fill: #B42318; }
+
+.ba-tip {
+  position: absolute; top: 4px; transform: translateX(14px); pointer-events: none; z-index: 2; min-width: 200px;
+  padding: 9px 11px; background: #FFF; border: 1px solid #EAECF0; border-radius: 10px;
+  box-shadow: 0 12px 24px -8px rgba(16,24,40,.18), 0 2px 6px rgba(16,24,40,.06); font-size: 12.5px; color: #344054;
+}
+.ba-tip.is-left { transform: translateX(calc(-100% - 14px)); }
+.ba-tip-date { font-size: 12px; font-weight: 700; color: #101828; margin-bottom: 5px; }
+.ba-tip-row { display: flex; align-items: center; gap: 7px; padding: 2px 0; white-space: nowrap; }
+.ba-tip-row i { width: 10px; height: 3px; border-radius: 2px; flex: 0 0 auto; }
+.ba-tip-row span { flex: 1 1 auto; }
+.ba-tip-row b { font-weight: 700; color: #101828; font-variant-numeric: tabular-nums; }
+.ba-tip-row.is-total span { font-weight: 700; color: #101828; }
+
+.ba-chart-skeleton {
+  height: calc(clamp(190px, 30vh, 300px) + 40px); border-radius: 10px;
+  background: linear-gradient(90deg, #F2F4F7 25%, #E9ECF0 37%, #F2F4F7 63%); background-size: 200% 100%;
+  animation: baShimmer 1.3s linear infinite;
+}
+@keyframes baShimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.ba-chart-state {
+  min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  color: #667085; font-size: 14px; text-align: center; padding: 16px;
+}
+.ba-chart-state[role="alert"] span { color: #B42318; font-weight: 600; }
+.ba-btn {
+  height: 34px; padding: 0 14px; border: 1px solid #D0D5DD; border-radius: 8px; background: #FFF; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 650; color: #344054; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+}
+.ba-btn:hover { background: #F9FAFB; }
+
+/* ---------- the stock table ---------- */
+.ba-updated { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-size: 12px; color: #667085; }
+.ba-updated strong { font-size: 13px; font-weight: 700; color: #101828; }
+
+.ba-table-scroll { overflow-x: auto; border-top: 1px solid #EAECF0; }
+.ba-table { width: 100%; min-width: 620px; border-collapse: collapse; table-layout: fixed; }
+.ba-table th, .ba-table td { text-align: left; vertical-align: middle; }
+.ba-table thead th {
+  height: 40px; padding: 8px 16px; background: #F8F9FB; border-bottom: 1px solid #EAECF0;
+  font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #667085; line-height: 1.25;
+}
+.ba-table tbody th, .ba-table tbody td { height: 50px; padding: 0 16px; border-bottom: 1px solid #EAECF0; font-size: 14px; color: #344054; }
+.ba-table tbody tr:last-child th, .ba-table tbody tr:last-child td { border-bottom: 0; }
+.ba-table tbody tr { transition: background-color .12s ease; }
+.ba-table tbody tr:hover { background: #F9FAFB; }
+.ba-table tbody tr.is-chosen { background: #F2F6FB; box-shadow: inset 3px 0 0 #1C3A5E; }
+.ba-col-group { width: 148px; }
+.ba-col-total { width: 28%; }
+.ba-col-action { width: 64px; text-align: right !important; }
+.ba-chip {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 42px; height: 26px; padding: 0 8px;
+  border-radius: 7px; background: #FDECEE; color: #C8102E; font-size: 13px; font-weight: 800;
+}
+.ba-cell { display: flex; align-items: center; gap: 10px; }
+.ba-units { font-weight: 700; color: #101828; font-variant-numeric: tabular-nums; min-width: 34px; white-space: nowrap; }
+.ba-badge {
+  display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 650; white-space: nowrap;
+}
+.ba-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ba-badge--sufficient { background: #ECF7F0; color: #17663A; }
+.ba-badge--low { background: #FEF4E6; color: #93590C; }
+.ba-badge--critical { background: #FDECEE; color: #B42318; }
+
+.ba-total { display: flex; align-items: center; gap: 12px; }
+.ba-total .ba-units { min-width: 74px; }
+.ba-bar { flex: 1 1 auto; height: 8px; border-radius: 999px; background: #F2F4F7; overflow: hidden; }
+.ba-bar-fill { display: block; height: 100%; border-radius: 999px; min-width: 3px; }
+.ba-bar-fill--sufficient { background: #1E7F45; }
+.ba-bar-fill--low { background: #D98A1F; }
+.ba-bar-fill--critical { background: #C8102E; }
+
+.ba-trend-btn {
+  width: 32px; height: 32px; display: inline-grid; place-items: center; cursor: pointer;
+  border: 1px solid #D0D5DD; border-radius: 8px; background: #FFF; color: #475467; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+}
+.ba-trend-btn svg { width: 16px; height: 16px; }
+.ba-trend-btn:hover { border-color: #98A2B3; color: #1C3A5E; }
+.ba-trend-btn.is-on { background: #1C3A5E; border-color: #1C3A5E; color: #FFF; }
+.ba-trend-btn:focus-visible { outline: 2px solid #1C3A5E; outline-offset: 2px; }
+
+.ba-foot { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 12px 20px; border-top: 1px solid #EAECF0; }
+.ba-legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #475467; }
+.ba-dot { width: 8px; height: 8px; border-radius: 50%; }
+.ba-dot--sufficient { background: #1E7F45; }
+.ba-dot--low { background: #D98A1F; }
+.ba-dot--critical { background: #C8102E; }
+
+/* Screen readers only. */
+.ba-sr { position: absolute !important; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- narrow cards (tablets, phones) ---------- */
+@container (max-width: 700px) {
+  .ba-card-head { padding: 14px 14px 10px; }
+  .ba-controls { width: 100%; }
+  .ba-menu { flex: 1 1 140px; width: auto; }
+  .ba-figures { margin: 0 14px; }
+  .ba-figure { flex: 1 1 45%; padding: 8px 10px 8px 0; }
+  .ba-figure + .ba-figure { padding-left: 10px; }
+  .ba-figure:nth-child(3) { border-left: 0; padding-left: 0; }
+  .ba-chart-area { padding: 10px 14px 14px; }
+  .ba-updated { align-items: flex-start; }
+  .ba-foot { padding: 10px 14px; }
+}
+@container (max-width: 560px) {
+  .ba-table { min-width: 0; }
+  .ba-table thead th, .ba-table tbody th, .ba-table tbody td { padding: 0 8px; }
+  .ba-col-group { width: 64px; }
+  .ba-col-total { width: auto; }
+  .ba-col-action { width: 44px; }
+  .ba-cell { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .ba-total { flex-direction: column; align-items: stretch; gap: 5px; }
+  .ba-table tbody th, .ba-table tbody td { height: 58px; }
+  .ba-table thead th { white-space: normal; line-height: 1.2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ba-chart-skeleton { animation: none; }
+  .ba-chart-area, .ba-table tbody tr { transition: none; }
+}

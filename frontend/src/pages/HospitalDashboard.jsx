@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { getBloodBanks } from "../api/bloodBanks.js";
 import { getInventory } from "../api/inventory.js";
 import { getRequests, submitBloodRequest } from "../api/requests.js";
-import { formatDateTime, formatHeaderDate } from "../lib/dates.js";
+import { formatHeaderDate } from "../lib/dates.js";
 import { createRefresher, isRequestNotice } from "../lib/requestRefresh.js";
 import CancelRequestDialog from "../components/CancelRequestDialog.jsx";
 import RequestHistoryPanel from "../components/RequestHistoryPanel.jsx";
@@ -14,47 +14,14 @@ import { useNotifications } from "../realtime/useNotifications.js";
 import HospitalReports from "./HospitalReports.jsx";
 import HospitalOverview from "./HospitalOverview.jsx";
 import HospitalBloodRequests from "./HospitalBloodRequests.jsx";
-import { BLOOD_GROUPS, sentNotice } from "../lib/bloodRequestDesk.js";
+import HospitalBloodAvailability from "./HospitalBloodAvailability.jsx";
+import { availabilityRows as availabilityTableRows, latestStockUpdate } from "../lib/bloodAvailability.js";
+import { sentNotice } from "../lib/bloodRequestDesk.js";
 import "../hospitalDashboard.css";
 
 /* BloodLink — Hospital Portal (the hospital half of Figure 3.5). The Dashboard is a read-only summary
    (HospitalOverview, Business Rule 43); requests are raised and followed on Blood Requests; Request History,
    Blood Availability, Reports and Settings follow. A request notice triggers a reload, never a patch. */
-
-/** PENDING -> Pending, EMERGENCY -> Emergency: the enum name as the mockup's
- *  badge text and CSS class suffixes already spell it. */
-function titleCase(value) {
-  return value.charAt(0) + value.slice(1).toLowerCase();
-}
-
-/** Keeps each bank's stock and status beside a citywide total for the detailed availability table. */
-function availabilityTableRows(banks, inventoriesByBank) {
-  return BLOOD_GROUPS.map((group) => {
-    const bankRows = banks.map((bank, index) => {
-      const stock = inventoriesByBank[index]?.find((row) => row.bloodType === group);
-      return {
-        bankId: bank.id,
-        bankName: bank.name,
-        units: stock?.unitsAvailable ?? 0,
-        status: stock?.status ?? "CRITICAL",
-      };
-    });
-    return {
-      group,
-      totalUnits: bankRows.reduce((total, bank) => total + bank.units, 0),
-      banks: bankRows,
-    };
-  });
-}
-
-/** Most recent stock change reported by any bank and blood group, or null if no stock was recorded. */
-function latestStockUpdate(inventoriesByBank) {
-  return inventoriesByBank
-    .flat()
-    .map((row) => row.lastUpdated)
-    .filter(Boolean)
-    .reduce((latest, candidate) => !latest || Date.parse(candidate) > Date.parse(latest) ? candidate : latest, null);
-}
 
 /** Each page's heading and the line under it; the Dashboard's heading is the hospital's own name. */
 const PAGE_TITLES = {
@@ -349,30 +316,6 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
         .hp-stat-icon svg { width: 52%; height: 52%; }
 
         /* ===== DETAILED BLOOD AVAILABILITY ===== */
-        .hp-availability-page { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: clamp(9px, 1.2vh, 14px); padding: 2px 2px 12px; }
-        .hp-availability-panel { background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); padding: clamp(12px, 1.7vh, 18px) clamp(12px, 1.4vw, 20px); }
-        .hp-availability-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
-        .hp-availability-heading { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; }
-        .hp-availability-note { color: var(--ink-muted); font-size: 12px; line-height: 1.45; margin-top: 3px; }
-        .hp-availability-updated { flex: 0 0 auto; text-align: right; color: var(--ink-muted); font-size: 12px; line-height: 1.4; }
-        .hp-availability-updated strong { display: block; color: var(--ink); font-weight: 700; }
-        .hp-availability-scroll-note { color: var(--ink-muted); font-size: 12px; margin: 0 0 7px; }
-        .hp-availability-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
-        .hp-availability-table { width: 100%; min-width: 620px; border-collapse: collapse; }
-        .hp-availability-table th { padding: 10px 12px; background: #F8F9FA; color: var(--ink-muted); font-size: 12px; font-weight: 700; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
-        .hp-availability-table td { padding: 10px 12px; font-size: 13px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-        .hp-availability-table tbody tr:last-child td { border-bottom: 0; }
-        .hp-availability-group { font-weight: 800; color: var(--navy); }
-        .hp-availability-total { font-weight: 800; white-space: nowrap; }
-        .hp-availability-bank { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-        .hp-availability-badge { display: inline-flex; align-items: center; border-radius: 20px; padding: 3px 8px; font-size: 11px; font-weight: 700; white-space: nowrap; }
-        .hp-availability-badge--sufficient { color: var(--green); background: #EAF4EE; }
-        .hp-availability-badge--low { color: #A8690F; background: #FBF1E3; }
-        .hp-availability-badge--critical { color: var(--red); background: #FBE9EC; }
-        .hp-availability-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 11px; }
-        .hp-availability-legend span { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); font-size: 12px; }
-        .hp-availability-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-        .hp-availability-empty { color: var(--ink-muted); font-size: 13px; padding: 14px 2px; }
 
         /* Wiring states — additive, same tokens, for real async data and a real form. */
         .hp-loading, .hp-error { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
@@ -474,73 +417,8 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
 
         {view === "reports" && <HospitalReports />}
 
-        {view === "availability" && loading && (
-          <div className="hp-loading"><div className="hp-sub">Loading blood availability…</div></div>
-        )}
-
-        {view === "availability" && !loading && error && (
-          <div className="hp-error"><div className="hp-error-msg">{error}</div></div>
-        )}
-
-        {view === "availability" && !loading && !error && (
-          <section className="hp-availability-page" aria-label="Blood availability by blood group and blood bank">
-            <div className="hp-availability-panel">
-              <div className="hp-availability-head">
-                <div>
-                  <div className="hp-availability-heading">Current usable stock</div>
-                  <div className="hp-availability-note">Expired units are excluded. Status is based on each bank's own stock.</div>
-                </div>
-                <div className="hp-availability-updated" aria-live="polite">
-                  Latest stock change
-                  <strong>{stockUpdatedAt ? formatDateTime(stockUpdatedAt) : "No stock update recorded"}</strong>
-                </div>
-              </div>
-
-              {availabilityRows[0]?.banks.length === 0 ? (
-                <div className="hp-availability-empty">No blood banks are currently available.</div>
-              ) : (
-                <>
-                  <div className="hp-availability-scroll-note">Scroll horizontally on smaller screens to view every blood bank.</div>
-                  <div className="hp-availability-table-wrap">
-                    <table className="hp-availability-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">Blood group</th>
-                          <th scope="col">Total usable units</th>
-                          {availabilityRows[0]?.banks.map((bank) => (
-                            <th scope="col" key={bank.bankId}>{bank.bankName}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {availabilityRows.map((row) => (
-                          <tr key={row.group}>
-                            <td className="hp-availability-group">{row.group}</td>
-                            <td className="hp-availability-total">{row.totalUnits.toLocaleString("en-GB")} units</td>
-                            {row.banks.map((bank) => (
-                              <td key={bank.bankId}>
-                                <div className="hp-availability-bank">
-                                  <strong>{bank.units.toLocaleString("en-GB")} units</strong>
-                                  <span className={`hp-availability-badge hp-availability-badge--${bank.status.toLowerCase()}`}>
-                                    {titleCase(bank.status)}
-                                  </span>
-                                </div>
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="hp-availability-legend" aria-label="Stock status guide">
-                    <span><i style={{ background: "#1E7F45" }} /> Sufficient</span>
-                    <span><i style={{ background: "#D98A1F" }} /> Low</span>
-                    <span><i style={{ background: "#C8102E" }} /> Critical</span>
-                  </div>
-                </>
-              )}
-            </div>
-          </section>
+        {view === "availability" && (
+          <HospitalBloodAvailability loading={loading} error={error} rows={availabilityRows} stockUpdatedAt={stockUpdatedAt} />
         )}
 
         {view === "dashboard" && <HospitalOverview refreshRef={overviewRefreshRef} onNavigate={navigateToView} />}

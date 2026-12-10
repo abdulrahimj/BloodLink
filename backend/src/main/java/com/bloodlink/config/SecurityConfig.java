@@ -117,6 +117,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/hospital/reports/**").hasRole(Role.HOSPITAL_STAFF.name())
                 // The Hospital Dashboard (Business Rule 43): the caller's own hospital only, refused again in the service.
                 .requestMatchers(HttpMethod.GET, "/api/hospital/dashboard").hasRole(Role.HOSPITAL_STAFF.name())
+                // Blood Availability's stock chart (Business Rule 43): per-bank daily totals, refused again in the service.
+                .requestMatchers(HttpMethod.GET, "/api/hospital/stock-trend").hasRole(Role.HOSPITAL_STAFF.name())
                 .requestMatchers(HttpMethod.GET, "/api/requests/history").hasAnyRole(
                     Role.HOSPITAL_STAFF.name(), Role.BLOOD_BANK_STAFF.name())
                 // ADMIN stays here for REJECT; RequestService.act refuses an ADMIN's CONTRIBUTE (a URL rule can't see it).
