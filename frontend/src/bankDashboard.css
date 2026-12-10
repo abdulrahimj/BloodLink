@@ -12,15 +12,8 @@
 /* A card under 215px wide (a laptop window) drops its icon, so its words are not cut short. */
 @container (max-width: 214px) { .bb-root .hd-stat .bb-stat-icon { display: none; } }
 
-/* ===== MIDDLE ROW: stock, stock alerts, Needs attention ===== */
+/* ===== MIDDLE ROW: stock, Needs attention, stock alerts ===== */
 .bb-root .bk-middle { grid-template-columns: minmax(0, 1fr) clamp(230px, 20vw, 300px) clamp(200px, 17vw, 260px); }
-.bb-root .bk-pill-link {
-  display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 999px; cursor: pointer;
-  font: inherit; font-size: 12px; font-weight: 700; color: var(--navy); white-space: nowrap;
-  background: #F4F6F9; border: 1px solid rgba(28,58,94,.1);
-}
-.bb-root .bk-pill-link:hover { background: #E9EFF6; }
-.bb-root .bk-pill-link:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 /* An alert card under 240px wide (a laptop window) drops its icon, which only repeats what its colour says. */
 /* The stock alert cards only inform (Blood Inventory is where staff act), so they are plain cards: no pointer, no lift. */
 .bb-root .bk-alert { container-type: inline-size; cursor: default; padding-right: clamp(10px, .9vw, 14px); }

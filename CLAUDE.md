@@ -2266,8 +2266,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       `MonthBars`, styles `bankDashboard.css`, figures and wording `lib/bankDashboard.js`, tested): five summary cards (Usable
       Units, red, "87 expiring soon"; Open Requests, amber, "5 emergencies · 51 units"; Donations, green, "This month (80
       last)"; Upcoming Visits, navy, "3 today · next tomorrow" or "Next: Fri 12 Dec"; Registered Donors, wine, "268 can
-      donate today"); then **Current Blood Stock** (a column per group coloured by level, the Low and Critical lines, "Manage
-      stock ›") beside **Needs attention** (the oldest open emergency, today's visits, expired stock to write off; plain cards
+      donate today"); then **Current Blood Stock** (a column per group coloured by level, the Low and Critical lines) beside
+      **Needs attention** (the oldest open emergency, today's visits, expired stock to write off; plain cards
       that only inform, not buttons) and, at the far right, **Stock alerts** (Critical Groups naming the groups under 15 units;
       Expiring Soon with the first expiry date; Expired Units to write off; each green when clear; plain cards that only
       inform, not buttons — Blood Inventory is where staff act); then four charts over the last 12 months: Donation Trend,

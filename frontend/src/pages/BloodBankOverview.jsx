@@ -11,12 +11,13 @@ import "../hospitalDashboard.css";
 import "../bankDashboard.css";
 
 /* BloodLink — the Blood Bank Dashboard (Business Rule 44): a summary of this bank's stock, requests, donations and
-   visits, laid out as the Admin Dashboard is. Five summary cards; this bank's stock beside its stock alerts and
-   "Needs attention"; then four charts over the last twelve months. Read-only: requests are answered and visits seen
-   on Requests & Visits, stock changed on Blood Inventory. One server call (GET /api/blood-banks/{id}/overview),
-   re-read quietly through `refreshRef` on request, stock and booking notices and the 30-second poll. */
+   visits, laid out as the Admin Dashboard is. Five summary cards; this bank's stock beside "Needs attention" and its
+   stock alerts; then four charts over the last twelve months. Read-only, with no links or buttons: requests are
+   answered and visits seen on Requests & Visits, stock changed on Blood Inventory, both opened from the sidebar. One
+   server call (GET /api/blood-banks/{id}/overview), re-read quietly through `refreshRef` on request, stock and booking
+   notices and the 30-second poll. */
 
-export default function BloodBankOverview({ bloodBankId, refreshRef, onNavigate }) {
+export default function BloodBankOverview({ bloodBankId, refreshRef }) {
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -106,11 +107,6 @@ export default function BloodBankOverview({ bloodBankId, refreshRef, onNavigate 
           id="bk-stock" tone="navy" icon={<DropIcon />} className="hd-panel--stock"
           title="Current Blood Stock"
           subtitle={`${stock.total.toLocaleString("en-GB")} usable units · ${stock.counts.critical} critical, ${stock.counts.low} low, ${stock.counts.healthy} healthy`}
-          aside={(
-            <button type="button" className="bk-pill-link" onClick={() => onNavigate("inventory")}>
-              Manage stock <span aria-hidden="true">›</span>
-            </button>
-          )}
         >
           <StockColumns view={stock} />
         </ChartPanel>

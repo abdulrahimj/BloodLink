@@ -487,7 +487,7 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
         {onSettings && <ProfileSettings onUserUpdated={onUserUpdated} />}
 
         {onOverview && (
-          <BloodBankOverview bloodBankId={bloodBankId} refreshRef={overviewRefreshRef} onNavigate={onNavigate} />
+          <BloodBankOverview bloodBankId={bloodBankId} refreshRef={overviewRefreshRef} />
         )}
 
         {onRequests && loading && (
