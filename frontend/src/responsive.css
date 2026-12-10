@@ -306,7 +306,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .bb-root.bb-root .bb-panels,
   .bi-root.bi-root .bi-charts,
   .hp-root.hp-root .hp-panels,
   .ad-root.ad-root .ad-charts {
@@ -314,13 +313,11 @@
     min-height: 0;
   }
 
-  .bb-root.bb-root .bb-panel,
   .hp-root.hp-root .hp-panel {
     min-height: auto;
     overflow: visible;
   }
 
-  .bb-root.bb-root .bb-panel,
   .bi-root.bi-root .bi-tablepanel,
   .bd-root.bd-root .bd-table-scroll,
   .ad-root.ad-root .ad-table-scroll {
@@ -510,8 +507,7 @@
     overflow-wrap: anywhere;
   }
 
-  .hp-root.hp-root .hp-item,
-  .bb-root.bb-root .bb-item {
+  .hp-root.hp-root .hp-item {
     min-width: 0;
   }
 
@@ -522,13 +518,11 @@
   }
 
   /* A row's badge and buttons drop to their own line under the text (Business Rules 20 and 35). */
-  .hp-root.hp-root .hp-item,
-  .bb-root.bb-root .bb-item {
+  .hp-root.hp-root .hp-item {
     flex-wrap: wrap;
   }
 
-  .hp-root.hp-root .hp-item-body,
-  .bb-root.bb-root .bb-item-body {
+  .hp-root.hp-root .hp-item-body {
     flex: 1 1 calc(100% - 50px);
   }
 

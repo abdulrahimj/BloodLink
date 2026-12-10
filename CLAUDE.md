@@ -1555,7 +1555,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       Morning/Afternoon, then "Book a donation at X on 31 Oct 2026, morning?"); after booking, the dashboard's Recovery &
       Eligibility panel shows the visit with Cancel visit and a confirmation ("Cancel this visit?", Business Rule 42). A 409 re-reads the profile and booking.
       Bell dots: booked green, cancelled navy, reminder amber. Blood bank staff see the visits on Requests & Visits
-      (Business Rule 44): Upcoming Donation Visits (compact rows that scroll; empty: "No upcoming visits") beside Incoming
+      (Business Rule 44): Upcoming donation visits (grouped by day, then scrolling; empty: "No visits booked") beside Incoming
       Hospital Requests, stacked under them on phones and tablets; the Dashboard counts them on its Upcoming Visits card and
       in Needs attention. The list is re-read when a booked or cancelled notice arrives. Checks and wording
       in `lib/donationBooking.js` (tested).
@@ -2277,10 +2277,21 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       look alike. Re-read quietly on request, stock and booking notices and the 30-second poll. Fits the window from
       1100×720 with nothing cut short (a summary card under 215px, or an alert card under 240px, drops its icon); stacks on
       tablets and phones; checked at 1920×1080, 1366×768, 1280×720, 1100×720, 820×1180 and 390×844. **Requests & Visits**
-      (inside `BloodBankDashboard.jsx`, which now shows the Dashboard, this page and Settings): Incoming Hospital Requests
-      (Contribute, confirmed Decline and the link to Request history, unchanged; each row now also says how many usable
-      units of the group this bank holds) beside Upcoming Donation Visits at full height. The old dashboard's stock table is
-      gone (Blood Inventory has it).
+      (`pages/BloodBankRequestsVisits.jsx`, styles `requestsVisits.css`, figures and wording `lib/bankRequestDesk.js`, tested;
+      the data, the actions and the Decline dialog stay in `BloodBankDashboard.jsx`, which shows the Dashboard, this page
+      and Settings), redesigned in December 2026 in the Hospital Portal's Blood Requests look (Business Rule 43): an
+      **Incoming hospital requests** card (a strip of open requests, emergencies, units still needed and how many this bank
+      can help with, meaning it holds at least one usable unit of the group; All / Emergencies / You can help filters with
+      counts, in the server's order; then one row per request with an urgency edge and tag, its status, the hospital,
+      reference, ward and age, a bar of units received with each bank's units added up and this bank's called "from you",
+      and what this bank holds, "You hold 60 B+ · can cover all 3", "can give 1 of 3" or "No usable B- here"; on the right a
+      − / + units box kept to 1 up to the most it can give, Contribute, and Decline, confirmed as before but **not offered
+      once this bank has given to the request**, which the server refuses anyway, Business Rule 20) beside **Upcoming
+      donation visits** (today, the next 7 days and all booked; the visits grouped under Today, Tomorrow or the date, each
+      with the donor, the blood group, Morning or Afternoon, and "Blood group not recorded yet" when there is none). Skeleton
+      rows while loading, an error with Try again, and designed empty states. From 1025px the cards share the window and only
+      the lists scroll; a narrow request card puts each row's units box and buttons under it; phones and tablets stack the
+      cards, requests first. Checked at the six sizes above. The old dashboard's stock table is gone (Blood Inventory has it).
     - **Known limit:** the endpoint was not added to the Postman collection (nor were the other dashboards').
 
 ## Pending documentation updates (dissertation chapters — not acted on here)

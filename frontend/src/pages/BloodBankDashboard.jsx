@@ -3,8 +3,8 @@ import { getInventory } from "../api/inventory.js";
 import { getBankDashboard } from "../api/bloodBanks.js";
 import { actOnRequest, getRequests } from "../api/requests.js";
 import { getUpcomingBookings } from "../api/bookings.js";
-import { describeBookingWhen, refreshesBookings, upcomingBloodGroupLabel } from "../lib/donationBooking.js";
-import { formatHeaderDate, formatRelativeTime } from "../lib/dates.js";
+import { refreshesBookings } from "../lib/donationBooking.js";
+import { formatHeaderDate } from "../lib/dates.js";
 import { createRefresher, refreshesBankDashboard } from "../lib/requestRefresh.js";
 import { refreshesInventory } from "../lib/batchStock.js";
 import NotificationBell from "../components/NotificationBell.jsx";
@@ -12,11 +12,12 @@ import AccountMenu from "../components/AccountMenu.jsx";
 import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
 import ProfileSettings from "../components/ProfileSettings.jsx";
 import BloodBankOverview from "./BloodBankOverview.jsx";
+import BloodBankRequestsVisits from "./BloodBankRequestsVisits.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
 
 /* BloodLink — the Blood Bank portal's main page, with three views: the Dashboard (BloodBankOverview, Business Rule 44),
-   Requests & Visits (incoming requests with Contribute / confirmed Decline, Business Rule 20, beside booked donation
-   visits, Rule 29) and Profile Settings. Live notifications trigger a reload, never a patch. */
+   Requests & Visits (BloodBankRequestsVisits: incoming requests with Contribute / confirmed Decline, Business Rule 20,
+   beside booked donation visits, Rule 29; this page holds their data and actions) and Profile Settings. Live notifications trigger a reload, never a patch. */
 
 const ICON = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 
@@ -43,6 +44,8 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [today] = useState(() => new Date());
+  // Bumped by "Try again" after a failed first load, which runs the load below again.
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   // Which request is mid-action and the last failure, both shown against that row.
   const [actingOn, setActingOn] = useState(null);
@@ -118,7 +121,7 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
       .finally(() => { if (!cancelled) setLoading(false); });
 
     return () => { cancelled = true; };
-  }, [load]);
+  }, [load, loadAttempt]);
 
   /**
    * While the reject dialog is open, Escape closes it and focus lands on Cancel, the safe default
@@ -253,107 +256,6 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
         .bb-stat-note { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
         .bb-stat-icon { flex: 0 0 auto; width: clamp(30px, 4.6vh, 44px); height: clamp(30px, 4.6vh, 44px); border-radius: 50%; display: grid; place-items: center; }
         .bb-stat-icon svg { width: 52%; height: 52%; }
-
-        /* ===== PANELS ===== */
-        /* minmax(0, …): each column keeps its share of the width. With plain 1fr a column grows to its widest
-           content, and a request's one-line detail (cut with "…" by .bb-item-sub) pushed the requests card past
-           the window's right edge at desktop widths, hiding the end of every row. */
-        /* Requests & Visits: requests take the larger share, booked visits a full-height list beside them. */
-        .bb-panels { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: clamp(9px, 1.1vw, 18px); }
-        .bb-panel {
-          background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
-          padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
-          display: flex; flex-direction: column; min-height: 0;
-        }
-        /* Compact visit rows; the list scrolls inside its panel. */
-        .bb-list.bb-list--visits { gap: clamp(3px, .5vh, 7px); }
-        .bb-list--visits .bb-item { padding: clamp(3px, .6vh, 7px) clamp(7px, .7vw, 11px); }
-        .bb-list--visits .bb-item-grp { width: clamp(24px, 3.4vh, 32px); height: clamp(24px, 3.4vh, 32px); font-size: 12px; }
-        .bb-panel-head { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: clamp(7px, 1.2vh, 13px); }
-        .bb-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; }
-        .bb-panel-link { font-size: 13px; font-weight: 600; color: var(--red); cursor: pointer; }
-
-        .bb-badge { font-size: 12px; font-weight: 700; padding: 3px clamp(7px, .7vw, 11px); border-radius: 20px; color: #FFF; white-space: nowrap; }
-        .bb-b-sufficient { background: var(--green); }
-        .bb-b-low { background: var(--amber); }
-        .bb-b-critical { background: var(--red); }
-        .bb-b-pending { background: var(--amber); }
-        /* Part way there: green, the "something good has happened" tone, but the
-           row keeps its Contribute button — this is progress, not completion. */
-        .bb-b-partially-fulfilled { background: var(--green); }
-        .bb-b-fulfilled { background: var(--navy); }
-        .bb-b-rejected { background: var(--red); }
-        .bb-b-cancelled { background: #5F6570; }
-
-        /* request list */
-        /* overflow-y: auto rather than the mockup's hidden — the fixture was a
-           fixed five rows, but a real bank's feed keeps growing and requests
-           below the fold would otherwise be unreachable, not just unseen. */
-        .bb-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: clamp(4px, .8vh, 9px); }
-        .bb-item { display: flex; align-items: center; gap: clamp(8px, .8vw, 12px); padding: clamp(5px, 1vh, 10px) clamp(7px, .7vw, 11px); border: 1px solid var(--line); border-radius: 8px; }
-        .bb-item-grp {
-          flex: 0 0 auto; width: clamp(28px, 4.2vh, 38px); height: clamp(28px, 4.2vh, 38px);
-          border-radius: 50%; background: #FBE9EC; color: var(--red);
-          display: grid; place-items: center; font-weight: 800; font-size: clamp(12px, 1.4vh, 12.5px); letter-spacing: -.02em;
-        }
-        .bb-item-body { flex: 1 1 auto; min-width: 0; }
-        .bb-item-main { font-size: clamp(12px, 1.55vh, 13.5px); font-weight: 700; }
-        .bb-item-sub { font-size: 12px; color: var(--ink-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .bb-act {
-          flex: 0 0 auto; background: var(--red); color: #FFF; border: none; border-radius: 6px; cursor: pointer;
-          font-family: inherit; font-weight: 700; font-size: 12px;
-          padding: clamp(5px, .85vh, 8px) clamp(8px, .8vw, 13px);
-        }
-        .bb-act:hover { background: var(--red-dark); }
-        .bb-act:disabled { background: #C9CDD3; cursor: not-allowed; }
-        /* Reject is destructive but not the primary move, so it is outlined
-           rather than filled — the mockup's single red button stays the one the
-           operator's eye lands on first. */
-        .bb-act--ghost { background: transparent; color: var(--ink-muted); border: 1.5px solid var(--line); }
-        .bb-act--ghost:hover { background: #F6F7F8; color: var(--ink); border-color: #C9CDD3; }
-        .bb-act--ghost:disabled { background: transparent; color: #C9CDD3; }
-        /* Contribute is the step that actually moves units, so it carries the navy
-           "settled" colour the Fulfilled badge already uses on this screen. */
-        .bb-act--go { background: var(--navy); }
-        .bb-act--go:hover { background: var(--navy-soft); }
-
-        /* How many units this bank is giving. Narrow on purpose: the number is
-           never more than two digits, and the row already has three controls. */
-        .bb-units { flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; }
-        .bb-units-label { font-size: 12px; font-weight: 700; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .05em; }
-        .bb-units input {
-          width: clamp(44px, 4vw, 58px); font-family: inherit;
-          font-size: clamp(12px, 1.45vh, 13px); font-weight: 700; text-align: center;
-          padding: clamp(4px, .7vh, 7px) 4px;
-          border: 1.5px solid var(--line); border-radius: 6px; background: #FFF; color: var(--ink);
-        }
-        .bb-units input:focus { outline: none; border-color: var(--navy); }
-        .bb-units input:disabled { background: #F6F7F8; color: var(--ink-muted); cursor: not-allowed; }
-
-        /* Progress line under a request that has received some units. Green, the
-           same "units have arrived" tone as the Partially fulfilled badge. */
-        .bb-item-progress { font-size: 12px; font-weight: 600; color: var(--green); margin-top: 2px; }
-        .bb-item-ours { color: var(--ink-muted); font-weight: 500; }
-        /* A cancelled request this bank gave to (Business Rule 35): grey, like its badge. */
-        .bb-link-btn { background: transparent; border: none; padding: 0; font-family: inherit; cursor: pointer; }
-        .bb-link-btn:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
-
-        /* Wiring states — additive, same tokens, for real async data. */
-        .bb-loading, .bb-error { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
-        .bb-error-msg { color: var(--red); font-weight: 600; font-size: clamp(12px, 1.6vh, 14px); }
-        .bb-empty { font-size: clamp(12px, 1.5vh, 13px); color: var(--ink-muted); padding: clamp(8px, 1.4vh, 14px) 2px; }
-        /* Request rows. The list is a size container, so every row takes the same layout from the list's own width:
-           wide, the badge, units box and buttons sit beside the text; under 720px they drop together to a line of
-           their own under it (right-aligned), rather than squeezing the text into a column one word wide. */
-        .bb-list--requests { container: bb-requests / inline-size; }
-        .bb-item-controls { flex: 0 0 auto; margin-left: auto; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: clamp(8px, .8vw, 12px); }
-        @container bb-requests (max-width: 720px) {
-          .bb-item--request { flex-wrap: wrap; row-gap: clamp(6px, .9vh, 9px); }
-          .bb-item--request .bb-item-controls { flex: 1 1 100%; }
-          /* The text keeps the line beside its blood group, however long its one-line detail is. */
-          .bb-item--request .bb-item-body { flex: 1 1 0; }
-        }
-        .bb-item-error { font-size: 12px; color: var(--red); font-weight: 600; line-height: 1.35; white-space: normal; }
 
         /* ===== REJECT CONFIRMATION ===== */
         /* Fixed to the viewport, not the panel: .bb-list scrolls and .bb-root is
@@ -490,75 +392,22 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
           <BloodBankOverview bloodBankId={bloodBankId} refreshRef={overviewRefreshRef} />
         )}
 
-        {onRequests && loading && (
-          <div className="bb-loading"><div className="bb-sub">Loading dashboard…</div></div>
-        )}
-
-        {onRequests && !loading && error && (
-          <div className="bb-error"><div className="bb-error-msg">{error}</div></div>
-        )}
-
-        {onRequests && !loading && !error && dashboard && (
-          <>
-            {/* Requests on the left, where the work is; booked donation visits beside them. On phones and tablets
-                responsive.css stacks them in this same order. */}
-            <div className="bb-panels">
-              <div className="bb-panel">
-                <div className="bb-panel-head">
-                  <div className="bb-panel-title">Incoming Hospital Requests</div>
-                  <button type="button" className="bb-panel-link bb-link-btn" onClick={() => onNavigate("history")}>
-                    Request history
-                  </button>
-                </div>
-                <div className="bb-list bb-list--requests">
-                  {/* A refused action on a request that has since left this list has no row left to show it on. */}
-                  {actionError && !requests.some((r) => r.id === actionError.requestId) && (
-                    <div className="bb-item-error" role="alert">{actionError.message}</div>
-                  )}
-                  {requests.length === 0 && (
-                    <div className="bb-empty">No open requests right now. Finished ones are on Request history.</div>
-                  )}
-                  {requests.map((r) => (
-                    <IncomingRequest
-                      key={r.id}
-                      request={r}
-                      bloodBankId={bloodBankId}
-                      stock={stock}
-                      busy={actingOn === r.id}
-                      error={actionError?.requestId === r.id ? actionError.message : null}
-                      onContribute={(units) => handleAction(r.id, "CONTRIBUTE", units)}
-                      onDecline={() => setConfirmingReject(r)}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <div className="bb-panel">
-                <div className="bb-panel-head">
-                  <div className="bb-panel-title">Upcoming Donation Visits</div>
-                  <div className="bb-panel-link">{visits.rows ? `${visits.rows.length} booked` : ""}</div>
-                </div>
-                <div className="bb-list bb-list--visits">
-                  {visits.error && <div className="bb-item-error">{visits.error}</div>}
-                  {!visits.error && !visits.rows && <div className="bb-empty">Loading visits…</div>}
-                  {visits.rows && visits.rows.length === 0 && (
-                    <div className="bb-empty">No upcoming visits</div>
-                  )}
-                  {(visits.rows ?? []).map((visit) => (
-                    <div className="bb-item" key={visit.id}>
-                      <div className="bb-item-grp">{visit.bloodType ?? "—"}</div>
-                      <div className="bb-item-body">
-                        <div className="bb-item-main">{visit.donorName}</div>
-                        <div className="bb-item-sub">
-                          {describeBookingWhen(visit)} · Blood group: {upcomingBloodGroupLabel(visit.bloodType)}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </>
+        {onRequests && (
+          <BloodBankRequestsVisits
+            requests={requests}
+            stock={stock}
+            bloodBankId={bloodBankId}
+            loading={loading}
+            error={error}
+            onRetry={() => setLoadAttempt((n) => n + 1)}
+            actingOn={actingOn}
+            actionError={actionError}
+            onContribute={(requestId, units) => handleAction(requestId, "CONTRIBUTE", units)}
+            onDecline={(request) => setConfirmingReject(request)}
+            onOpenHistory={() => onNavigate("history")}
+            visits={visits}
+            onRetryVisits={loadVisits}
+          />
         )}
       </main>
 
@@ -571,88 +420,6 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
           onConfirm={handleConfirmReject}
         />
       )}
-    </div>
-  );
-}
-
-/**
- * One incoming request row (Business Rule 20): progress ("2 of 4 units received"), a units box capped at
- * the smaller of outstanding and this bank's stock (read from the same stock rows), Contribute and Decline.
- */
-function IncomingRequest({ request: r, bloodBankId, stock, busy, error, onContribute, onDecline }) {
-  const outstanding = r.unitsOutstanding;
-  const inStock = stock.find((s) => s.bloodType === r.bloodType)?.unitsAvailable ?? 0;
-  const mostWeCanGive = Math.min(outstanding, inStock);
-  const open = r.status === "PENDING" || r.status === "PARTIALLY_FULFILLED";
-
-  const [units, setUnits] = useState(mostWeCanGive);
-
-  // When the cap changes (another bank contributed, or stock fell), the units box follows it.
-  useEffect(() => { setUnits(mostWeCanGive); }, [mostWeCanGive]);
-
-  const ourUnits = r.contributions
-    .filter((c) => c.bloodBankId === bloodBankId)
-    .reduce((total, c) => total + c.unitsContributed, 0);
-
-  return (
-    <div className="bb-item bb-item--request">
-      <div className="bb-item-grp">{r.bloodType}</div>
-      <div className="bb-item-body">
-        <div className="bb-item-main">
-          {r.unitsRequested} Unit{r.unitsRequested > 1 ? "s" : ""} of {r.bloodType} · {titleCase(r.urgencyLevel)}
-        </div>
-        <div className="bb-item-sub">
-          #{r.reference} · {r.hospitalName} · {formatRelativeTime(r.createdAt)}
-          {r.patientReference ? ` · ${r.patientReference}` : ""}
-          {inStock > 0 ? ` · ${inStock} usable in stock here` : ""}
-        </div>
-        {/* Progress, shown as soon as anything has been given — and only then, so an untouched request is not
-            cluttered with "0 of 4". Only open requests are listed; finished ones are on Request history (Rule 36). */}
-        {r.unitsContributed > 0 && (
-          <div className="bb-item-progress">
-            {r.unitsContributed} of {r.unitsRequested} units received
-            {outstanding > 0 ? ` · ${outstanding} still needed` : " · complete"}
-            {` · from ${[...new Set(r.contributions.map((c) => c.bloodBankName))].join(", ")}`}
-            {ourUnits > 0 && <span className="bb-item-ours"> · {ourUnits} from us</span>}
-          </div>
-        )}
-        {open && inStock === 0 && (
-          <div className="bb-item-sub">No {r.bloodType} in stock here — this request needs another bank.</div>
-        )}
-        {error && <div className="bb-item-error">{error}</div>}
-      </div>
-
-      {/* Badge, units box and buttons move as one block: beside the text when the row has room, under it when not. */}
-      <div className="bb-item-controls">
-      <span className={`bb-badge bb-b-${r.status.toLowerCase().replace(/_/g, "-")}`}>
-        {titleCase(r.status).replace(/_/g, " ")}
-      </span>
-
-      {open && (
-        <>
-          <label className="bb-units">
-            <span className="bb-units-label">Units</span>
-            <input
-              type="number" min={1} max={mostWeCanGive} value={units}
-              disabled={busy || mostWeCanGive === 0}
-              onChange={(e) => setUnits(e.target.value === "" ? "" : Number(e.target.value))}
-            />
-          </label>
-          <button
-            type="button" className="bb-act bb-act--go"
-            disabled={busy || mostWeCanGive === 0 || !units || units < 1}
-            onClick={() => onContribute(Math.min(Number(units), mostWeCanGive))}
-          >
-            {busy ? "…" : "Contribute"}
-          </button>
-          {/* Confirmed first — declining drops the request out of this bank's
-              queue for good, which the button alone cannot convey. */}
-          <button type="button" className="bb-act bb-act--ghost" disabled={busy} onClick={onDecline}>
-            Decline
-          </button>
-        </>
-      )}
-      </div>
     </div>
   );
 }

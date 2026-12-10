@@ -1,0 +1,239 @@
+/* BloodLink — the Blood Bank's Requests & Visits page (pages/BloodBankRequestsVisits.jsx, Business Rule 44), in the look
+   of the Hospital Portal's Blood Requests page (bloodRequests.css). Scoped under .bb-root. From 1025px the two cards
+   share the window and only their lists scroll; below that the page stacks and scrolls (responsive.css lets .bb-root grow). */
+
+.bb-root .rv-desk {
+  flex: 1 1 auto; min-height: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 24vw, 380px);
+  gap: clamp(12px, 1.2vw, 18px);
+}
+
+/* ---------- cards ---------- */
+.bb-root .rv-card {
+  min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+  background: #FFF; border: 1px solid #E6E8EB; border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 6px 18px -10px rgba(16,24,40,.12);
+}
+.bb-root .rv-card-head {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 12px;
+  padding: clamp(12px, 1.8vh, 16px) 18px clamp(10px, 1.5vh, 13px); border-bottom: 1px solid #EEF0F3;
+}
+.bb-root .rv-head-icon { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; }
+.bb-root .rv-head-icon svg { width: 19px; height: 19px; }
+.bb-root .rv-head-icon--red { background: #FDECEF; color: #C8102E; }
+.bb-root .rv-head-icon--navy { background: #EBF0F6; color: #1C3A5E; }
+.bb-root .rv-head-text { min-width: 0; flex: 1 1 auto; }
+.bb-root .rv-card-title { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; letter-spacing: -.01em; color: #101828; }
+.bb-root .rv-card-sub { margin: 2px 0 0; font-size: 12.5px; line-height: 1.4; color: #667085; }
+.bb-root .rv-count { padding: 1px 9px; border-radius: 999px; background: #FDECEF; color: #A50E26; font-size: 12px; font-weight: 700; }
+.bb-root .rv-count--navy { background: #EBF0F6; color: #1C3A5E; }
+.bb-root .rv-link {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px 6px 12px; border-radius: 999px;
+  border: 1px solid #DCE3EC; background: #F5F7FA; color: #1C3A5E; font: inherit; font-size: 12.5px; font-weight: 700;
+  cursor: pointer; white-space: nowrap; transition: background-color .15s ease, border-color .15s ease;
+}
+.bb-root .rv-link span { font-size: 15px; line-height: 1; transition: transform .15s ease; }
+.bb-root .rv-link:hover { background: #EBF0F6; border-color: #C9D4E2; }
+.bb-root .rv-link:hover span { transform: translateX(2px); }
+
+/* ---------- the figures strip ---------- */
+.bb-root .rv-strip {
+  flex: 0 0 auto; margin: 12px 18px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid #E9ECF0; border-radius: 12px; background: #FAFBFC; overflow: hidden;
+}
+.bb-root .rv-strip--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bb-root .rv-strip > div { padding: clamp(7px, 1.2vh, 10px) 12px; min-width: 0; }
+.bb-root .rv-strip > div + div { border-left: 1px solid #E9ECF0; }
+.bb-root .rv-strip dt { font-size: 12px; font-weight: 600; color: #667085; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bb-root .rv-strip dd { margin: 2px 0 0; font-size: clamp(17px, 2.4vh, 21px); font-weight: 800; color: #101828; letter-spacing: -.01em; }
+.bb-root .rv-strip .is-alert dd { color: #C8102E; }
+.bb-root .rv-strip .is-good dd { color: #1E7F45; }
+.bb-root .rv-strip .is-navy dd { color: #1C3A5E; }
+
+/* ---------- filters ---------- */
+.bb-root .rv-filters { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 18px 0; }
+.bb-root .rv-filter {
+  display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid #DDE2E8; background: #FFF; color: #344054; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.bb-root .rv-filter:hover { border-color: #9AA9BC; background: #F8FAFC; }
+.bb-root .rv-filter-count { min-width: 20px; padding: 0 6px; border-radius: 999px; background: #F1F4F8; color: #475467; font-size: 11.5px; line-height: 18px; text-align: center; }
+.bb-root .rv-filter.is-on { background: #1C3A5E; border-color: #1C3A5E; color: #FFF; }
+.bb-root .rv-filter.is-on .rv-filter-count { background: rgba(255,255,255,.2); color: #FFF; }
+.bb-root .rv-filter--red.is-on { background: #C8102E; border-color: #C8102E; }
+
+/* ---------- messages and states ---------- */
+.bb-root .rv-msg { flex: 0 0 auto; display: flex; align-items: flex-start; gap: 8px; margin: 10px 18px 0; padding: 9px 12px; border-radius: 10px; font-size: 13px; line-height: 1.4; font-weight: 600; }
+.bb-root .rv-msg svg { flex: 0 0 auto; width: 17px; height: 17px; }
+.bb-root .rv-msg--error { background: #FEF0F1; color: #A50E26; border: 1px solid #F6CED5; }
+.bb-root .rv-state { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 36px 24px; text-align: center; }
+.bb-root .rv-state-icon { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: #F2F4F7; color: #667085; margin-bottom: 4px; }
+.bb-root .rv-state-icon svg { width: 24px; height: 24px; }
+.bb-root .rv-state-icon--red { background: #FDECEF; color: #C8102E; }
+.bb-root .rv-state-title { margin: 0; font-size: 15px; font-weight: 800; color: #101828; }
+.bb-root .rv-state-text { margin: 0; max-width: 340px; font-size: 13px; line-height: 1.5; color: #667085; }
+.bb-root .rv-retry {
+  margin-top: 6px; height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid #DCE3EC; background: #FFF;
+  color: #1C3A5E; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.bb-root .rv-retry:hover { background: #F5F7FA; }
+.bb-root .rv-visually-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0 0 0 0); }
+.bb-root .rv-skeleton { flex: 1 1 auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 9px; overflow: hidden; }
+.bb-root .rv-skeleton-row {
+  flex: 0 0 auto; border-radius: 12px;
+  background: linear-gradient(90deg, #F2F4F7 0%, #F8F9FB 40%, #F2F4F7 80%) 0 0 / 200% 100%;
+  animation: rvShimmer 1.4s ease-in-out infinite;
+}
+@keyframes rvShimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+/* ---------- request rows ---------- */
+/* The card is a size container: a narrow one puts each row's units box and buttons under its text. */
+.bb-root .rv-requests { container-type: inline-size; }
+.bb-root .rv-list {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0;
+  padding: 12px 18px 16px; display: flex; flex-direction: column; gap: 9px;
+}
+.bb-root .rv-row {
+  position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 14px;
+  padding: 12px 14px 12px 16px; border: 1px solid #E9ECF0; border-radius: 12px; background: #FFF;
+  transition: border-color .15s ease, box-shadow .15s ease, opacity .15s ease;
+}
+.bb-root .rv-row::before { content: ""; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: #94A3B8; }
+.bb-root .rv-row--urgent::before { background: #D98A1F; }
+.bb-root .rv-row--emergency::before { background: #C8102E; }
+.bb-root .rv-row:hover { border-color: #D5DAE1; box-shadow: 0 6px 16px -12px rgba(16,24,40,.35); }
+.bb-root .rv-row.is-busy { opacity: .7; }
+.bb-root .rv-row-group { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: #FDECEF; color: #C8102E; font-size: 15px; font-weight: 800; letter-spacing: -.02em; }
+.bb-root .rv-row-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.bb-root .rv-row-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.bb-root .rv-row-units { font-size: 14.5px; font-weight: 800; color: #101828; }
+.bb-root .rv-tag, .bb-root .rv-status { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+.bb-root .rv-tag--routine { background: #F1F4F8; color: #475467; }
+.bb-root .rv-tag--urgent { background: #FDF3E4; color: #8A5200; }
+.bb-root .rv-tag--emergency { background: #FDECEF; color: #A50E26; }
+.bb-root .rv-status { margin-left: auto; }
+.bb-root .rv-status--pending { background: #FDF3E4; color: #8A5200; }
+.bb-root .rv-status--partial { background: #EAF1FA; color: #245A96; }
+.bb-root .rv-status--other { background: #F1F4F8; color: #475467; }
+.bb-root .rv-row-meta { overflow: hidden; font-size: 12.5px; color: #667085; min-width: 0; }
+.bb-root .rv-row-meta-line { display: flex; flex-wrap: wrap; align-items: center; row-gap: 2px; margin-left: -15px; }
+.bb-root .rv-row-meta-line > span { white-space: nowrap; }
+.bb-root .rv-row-meta-line > span::before { content: "·"; display: inline-block; width: 15px; text-align: center; color: #B0B8C4; }
+.bb-root .rv-hospital { font-weight: 700; color: #344054; }
+.bb-root .rv-ref { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; color: #344054; }
+.bb-root .rv-progress { display: flex; align-items: center; gap: 10px; min-width: 0; margin-top: 2px; }
+.bb-root .rv-bar { flex: 0 0 clamp(80px, 8vw, 130px); height: 6px; border-radius: 999px; background: #EDEFF2; overflow: hidden; }
+.bb-root .rv-bar i { display: block; height: 100%; border-radius: 999px; background: #1E7F45; }
+.bb-root .rv-progress-text { min-width: 0; font-size: 12.5px; color: #667085; }
+.bb-root .rv-progress-text b { color: #1F2733; font-weight: 700; }
+.bb-root .rv-ours { color: #1C3A5E; font-weight: 700; }
+.bb-root .rv-cover { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 7px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.bb-root .rv-cover svg { width: 13px; height: 13px; flex: 0 0 auto; }
+.bb-root .rv-cover--all { background: #ECF7F0; color: #17603A; }
+.bb-root .rv-cover--part { background: #FDF3E4; color: #8A5200; }
+.bb-root .rv-cover--none { background: #F1F4F8; color: #667085; }
+.bb-root .rv-row-error { font-size: 12.5px; font-weight: 600; color: #A50E26; line-height: 1.4; }
+
+/* The units box and the two buttons, stacked at the right of the row. */
+.bb-root .rv-row-side { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: 178px; }
+.bb-root .rv-stepper {
+  display: flex; align-items: stretch; height: 34px; border: 1px solid #DDE2E8; border-radius: 9px; overflow: hidden; background: #FFF;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.bb-root .rv-stepper:focus-within { border-color: #1C3A5E; box-shadow: 0 0 0 3px rgba(28,58,94,.14); }
+.bb-root .rv-stepper.is-off { background: #F6F7F9; }
+.bb-root .rv-step { flex: 0 0 34px; display: grid; place-items: center; border: 0; background: #F6F7F9; color: #344054; cursor: pointer; }
+.bb-root .rv-step:first-child { border-right: 1px solid #E6E8EB; }
+.bb-root .rv-step:last-child { border-left: 1px solid #E6E8EB; }
+.bb-root .rv-step svg { width: 14px; height: 14px; }
+.bb-root .rv-step:hover:not(:disabled) { background: #EDEFF3; }
+.bb-root .rv-step:disabled { color: #C0C6CF; cursor: not-allowed; }
+.bb-root .rv-units { flex: 1 1 auto; min-width: 0; width: 100%; border: 0; outline: 0; text-align: center; font: inherit; font-size: 15px; font-weight: 800; color: #101828; background: transparent; }
+.bb-root .rv-units:disabled { color: #98A2B3; }
+.bb-root .rv-actions { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 6px; }
+.bb-root .rv-actions--single { grid-template-columns: minmax(0, 1fr); }
+.bb-root .rv-give, .bb-root .rv-decline {
+  height: 34px; padding: 0 10px; border-radius: 9px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.bb-root .rv-give { border: 0; background: #1C3A5E; color: #FFF; box-shadow: 0 6px 14px -9px rgba(28,58,94,.9); }
+.bb-root .rv-give:hover:not(:disabled) { background: #2A4E77; }
+.bb-root .rv-give:disabled { background: #D0D5DD; box-shadow: none; cursor: not-allowed; }
+.bb-root .rv-decline { border: 1px solid #F1C9D0; background: #FFF; color: #A50E26; }
+.bb-root .rv-decline:hover:not(:disabled) { background: #FDECEF; }
+.bb-root .rv-decline:disabled { color: #C0C6CF; border-color: #E6E8EB; cursor: not-allowed; }
+
+/* ---------- visits ---------- */
+/* A narrow visits card (a laptop window) tightens its three figures so their names show in full. */
+.bb-root .rv-visits { container-type: inline-size; }
+@container (max-width: 340px) {
+  .bb-root .rv-strip--three > div { padding-left: 9px; padding-right: 6px; }
+  .bb-root .rv-strip--three dt { font-size: 11.5px; }
+}
+.bb-root .rv-days { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 18px 16px; }
+.bb-root .rv-day + .rv-day { margin-top: 4px; }
+.bb-root .rv-day-head {
+  position: sticky; top: 0; z-index: 1; margin: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  padding: 10px 2px 6px; background: #FFF; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #475467;
+}
+.bb-root .rv-day-head.is-today { color: #1C3A5E; }
+.bb-root .rv-day-count { font-size: 11.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #98A2B3; }
+.bb-root .rv-visit-list { list-style: none; margin: 0; padding: 0; border: 1px solid #E9ECF0; border-radius: 12px; overflow: hidden; }
+.bb-root .rv-visit { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 11px; padding: 9px 12px; }
+.bb-root .rv-visit + .rv-visit { border-top: 1px solid #F0F2F5; }
+.bb-root .rv-visit-group { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: #FDECEF; color: #C8102E; font-size: 13px; font-weight: 800; letter-spacing: -.02em; }
+.bb-root .rv-visit-group.is-unknown { background: #F1F4F8; color: #98A2B3; }
+.bb-root .rv-visit-text { min-width: 0; display: flex; flex-direction: column; }
+.bb-root .rv-visit-name { font-size: 13.5px; font-weight: 700; color: #101828; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bb-root .rv-visit-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 1px; font-size: 12px; color: #667085; }
+.bb-root .rv-half { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.bb-root .rv-half svg { width: 13px; height: 13px; }
+.bb-root .rv-half--morning { color: #8A5200; }
+.bb-root .rv-half--afternoon { color: #1C3A5E; }
+.bb-root .rv-visit-note { color: #98A2B3; }
+
+.bb-root .rv-link:focus-visible, .bb-root .rv-filter:focus-visible, .bb-root .rv-step:focus-visible,
+.bb-root .rv-give:focus-visible, .bb-root .rv-decline:focus-visible, .bb-root .rv-retry:focus-visible { outline: 2px solid #1C3A5E; outline-offset: 2px; }
+
+/* ---------- smaller windows ---------- */
+@media (max-width: 1024px) {
+  .bb-root .rv-desk { grid-template-columns: minmax(0, 1fr); flex: 0 0 auto; }
+  .bb-root .rv-card, .bb-root .rv-list, .bb-root .rv-days { overflow: visible; }
+  .bb-root .rv-day-head { position: static; }
+}
+@container (max-width: 700px) {
+  .bb-root .rv-row { grid-template-columns: 40px minmax(0, 1fr); gap: 10px 12px; padding: 12px 12px 12px 14px; }
+  .bb-root .rv-row-group { width: 40px; height: 40px; font-size: 14px; border-radius: 10px; align-self: start; }
+  .bb-root .rv-row-side {
+    grid-column: 1 / -1; width: auto; flex-direction: row; align-items: center; justify-content: flex-end; flex-wrap: wrap;
+    padding-top: 9px; border-top: 1px solid #F0F2F5;
+  }
+  .bb-root .rv-stepper { width: 130px; }
+  .bb-root .rv-actions { grid-template-columns: auto auto; }
+  .bb-root .rv-actions--single { grid-template-columns: auto; }
+  .bb-root .rv-give { min-width: 104px; }
+  .bb-root .rv-progress { flex-wrap: wrap; gap: 6px 10px; }
+  .bb-root .rv-bar { flex-basis: 100%; }
+}
+@container (max-width: 460px) {
+  .bb-root .rv-strip:not(.rv-strip--three) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bb-root .rv-strip:not(.rv-strip--three) > div:nth-child(3) { border-left: 0; }
+  .bb-root .rv-strip:not(.rv-strip--three) > div:nth-child(n + 3) { border-top: 1px solid #E9ECF0; }
+  .bb-root .rv-row-side { justify-content: stretch; }
+  .bb-root .rv-stepper { width: 100%; }
+  .bb-root .rv-actions { width: 100%; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  .bb-root .rv-actions--single { grid-template-columns: minmax(0, 1fr); }
+  .bb-root .rv-status { margin-left: 0; }
+}
+@media (max-width: 640px) {
+  .bb-root .rv-card-head { flex-wrap: wrap; padding: 14px; }
+  .bb-root .rv-link { margin-left: 48px; }
+  .bb-root .rv-strip, .bb-root .rv-filters, .bb-root .rv-msg { margin-left: 14px; margin-right: 14px; }
+  .bb-root .rv-list, .bb-root .rv-days { padding-left: 14px; padding-right: 14px; }
+  .bb-root .rv-give, .bb-root .rv-decline, .bb-root .rv-stepper { height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb-root .rv-skeleton-row { animation: none; }
+  .bb-root .rv-row, .bb-root .rv-link span, .bb-root .rv-filter { transition: none; }
+}
