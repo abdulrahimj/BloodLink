@@ -10,13 +10,18 @@ import AccountMenu from "../components/AccountMenu.jsx";
 import FilterMenu from "../components/FilterMenu.jsx";
 // The Donation Appeals page's styles, loaded with the page that uses them.
 import "../donationAppeals.css";
+import DonorCertificate from "../components/DonorCertificate.jsx";
+// The Certificate page's styles and print rules, loaded with the page that uses them.
+import "../donorCertificate.css";
 import ProfileSettings from "../components/ProfileSettings.jsx";
 import {
   AppealAnswersChart, BankDonut, ChartEmpty, DonationTrendChart, GroupNeedGauge, RecoveryRing,
 } from "../components/DonorDashboardCharts.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
 import { describeDonorPortalBloodGroup } from "../lib/bloodGroup.js";
-import { getDonationMilestone } from "../lib/donorCertificate.js";
+import {
+  FIRST_DONATION_MILESTONE, certificateNumber, donationsToGo, getDonationMilestone, milestoneSteps,
+} from "../lib/donorCertificate.js";
 import { DEVELOPMENT_DONATION_HISTORY_PREVIEW } from "../lib/donorHistoryPreview.js";
 import {
   bankColours, dateTile, describeGap, donationsPerYear, donationYears, filterDonations,
@@ -336,6 +341,9 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   const historyFiltered = Boolean(historyYear || historyMonth);
   const clearHistoryFilters = () => { setHistoryYear(""); setHistoryMonth(""); };
   const donationMilestone = getDonationMilestone(history);
+  // The Certificate page: the five steps, and the number printed on the certificate once earned.
+  const certificateSteps = milestoneSteps(history);
+  const certificateNo = certificateNumber(user?.id, donationMilestone.earnedOn);
 
   // The dashboard's figures (Business Rule 42), all from lib/donorDashboard.js and judged on the UTC date. Real
   // donations only: the development preview rows never reach the dashboard.
@@ -545,11 +553,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         .dn-history-empty { color: var(--ink-muted); padding: clamp(20px, 4vh, 40px) 12px; text-align: center; }
 
         .dn-preview-note { margin: 0 0 10px; border-left: 3px solid var(--amber); border-radius: 5px; background: #FBF1E3; color: #80510B; padding: 8px 10px; font-size: 11px; line-height: 1.4; }
-        .dn-cert-badges { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; max-width: 860px; }
-        .dn-cert-badge { flex: 1 1 180px; padding: 13px; border: 1px solid var(--line); border-radius: 9px; background: #FFF; }
-        .dn-cert-badge strong { display: block; color: var(--navy); font-size: 14px; }
-        .dn-cert-badge span { display: block; color: var(--ink-muted); font-size: 12px; margin-top: 4px; }
-
         .dn-item-badge {
           flex: 0 0 auto;
           width: clamp(28px, 4.2vh, 38px); height: clamp(28px, 4.2vh, 38px);
@@ -561,39 +564,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         .dn-pill { flex: 0 0 auto; font-size: 12px; font-weight: 700; padding: 4px clamp(7px, .7vw, 11px); border-radius: 20px; color: #FFF; }
         .dn-p-urgent { background: var(--red); }
         .dn-p-planned { background: var(--green); }
-
-        /* ===== CERTIFICATE ===== */
-        .dn-cert-page {
-          flex: 1 1 auto; min-height: 0; overflow-y: auto;
-          display: flex; flex-direction: column; align-items: flex-start; gap: clamp(12px, 2vh, 20px);
-          padding-bottom: 4px;
-        }
-        .dn-cert-progress {
-          width: 100%; max-width: 860px; background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
-          padding: clamp(14px, 2vh, 22px); display: flex; flex-direction: column; gap: 10px;
-        }
-        .dn-cert-progress-title { font-size: clamp(15px, 1.8vh, 17px); font-weight: 800; }
-        .dn-cert-progress-copy { font-size: clamp(12px, 1.5vh, 13px); color: var(--ink-muted); line-height: 1.45; }
-        .dn-cert-progress-track { height: 10px; overflow: hidden; background: #E8EBEF; border-radius: 999px; }
-        .dn-cert-progress-fill { height: 100%; background: var(--red); border-radius: inherit; transition: width .2s ease; }
-        .dn-cert-progress-count { font-size: 13px; font-weight: 800; color: var(--navy); }
-        .dn-certificate-print {
-          width: 100%; max-width: 860px; margin: 0 auto; padding: clamp(24px, 5vw, 56px);
-          border: 8px double #C8102E; outline: 1px solid #D5B46A; outline-offset: -17px;
-          background: #FFF; color: #1C3A5E; text-align: center; box-shadow: var(--shadow);
-        }
-        .dn-cert-kicker { color: #A50E26; font-size: 12px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
-        .dn-cert-award { margin-top: 12px; font-size: clamp(23px, 4vw, 38px); font-weight: 900; letter-spacing: -.03em; }
-        .dn-cert-presented { margin-top: 24px; color: var(--ink-muted); font-size: 14px; }
-        .dn-cert-recipient { margin-top: 5px; font-family: Georgia, serif; font-size: clamp(24px, 4vw, 36px); font-weight: 700; }
-        .dn-cert-reason { max-width: 580px; margin: 16px auto 0; font-size: 15px; line-height: 1.6; }
-        .dn-cert-date { margin-top: 22px; font-size: 13px; font-weight: 700; }
-        .dn-certificate-actions { display: flex; justify-content: center; margin-top: 20px; }
-        .dn-certificate-actions button {
-          background: var(--navy); color: #FFF; border: none; border-radius: 7px; cursor: pointer;
-          font-family: inherit; font-weight: 700; font-size: 13px; padding: 10px 16px;
-        }
-        .dn-certificate-actions button:hover { background: var(--navy-soft); }
 
         /* Wiring states — additive, same tokens, for real async data. */
         .dn-loading, .dn-error { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
@@ -611,17 +581,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         }
 
         @media (prefers-reduced-motion: reduce) { .dn-root * { transition: none !important; } }
-        @media print {
-          @page { size: landscape; margin: .5in; }
-          body * { visibility: hidden !important; }
-          .dn-certificate-print, .dn-certificate-print * { visibility: visible !important; }
-          .dn-certificate-print {
-            position: fixed !important; inset: 0 !important; z-index: 9999; width: 100% !important; height: 100% !important;
-            max-width: none !important; margin: 0 !important; display: flex !important; flex-direction: column;
-            justify-content: center; box-shadow: none !important; background: #FFF !important;
-          }
-          .dn-certificate-actions { display: none !important; }
-        }
       `}</style>
 
       {/* ================= SIDEBAR ================= */}
@@ -699,7 +658,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           <MobileMenuToggle open={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)} controls="dn-sidebar" />
           <div>
             <div className="dn-title">
-              {view === "settings" ? "Profile Settings" : view === "history" ? "Donation History" : view === "appeals" ? "Donation Appeals" : view === "certificate" ? "Certificates" : `Hello${firstName ? `, ${firstName}` : ""}`}
+              {view === "settings" ? "Profile Settings" : view === "history" ? "Donation History" : view === "appeals" ? "Donation Appeals" : view === "certificate" ? "Certificate" : `Hello${firstName ? `, ${firstName}` : ""}`}
             </div>
             <div className="dn-sub">
               {view === "settings" ? "Your name, email and password" : view === "history" ? "Your donations recorded with BloodLink" : view === "appeals" ? "Requests from blood banks for your blood group" : view === "certificate" ? "Your five-donation milestone" : "Voluntary donor · Makeni City"}
@@ -915,61 +874,77 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         )}
 
         {view === "certificate" && !loading && !historyError && (
-          <section className="dn-cert-page" aria-label="Five-donation milestone certificate">
-            <div className="dn-cert-badges" aria-label="Donation milestones">
-              <div className="dn-cert-badge"><strong>{donationMilestone.count >= 1 ? "✓ First donation" : "First donation"}</strong><span>{donationMilestone.count >= 1 ? "Earned · 1 donation recorded" : "Record your first donation to earn this badge"}</span></div>
-              <div className="dn-cert-badge"><strong>{donationMilestone.count >= 5 ? "✓ Five donation milestone" : "Five donation milestone"}</strong><span>{donationMilestone.count >= 5 ? "Earned · certificate available" : `${donationMilestone.count} of 5 donations recorded`}</span></div>
-              <div className="dn-cert-badge"><strong>{donationMilestone.count >= 10 ? "✓ Ten donation milestone" : "Ten donation milestone"}</strong><span>{donationMilestone.count >= 10 ? "Earned · 10+ donations recorded" : `${donationMilestone.count} of 10 donations recorded`}</span></div>
-            </div>
-            {donationMilestone.earned ? (
-              <>
-                <div className="dn-cert-progress">
-                  <div className="dn-cert-progress-title">Milestone achieved</div>
-                  <div className="dn-cert-progress-copy">
-                    Your first milestone certificate celebrates five completed donations recorded with BloodLink.
-                    You have {donationMilestone.count} donation{donationMilestone.count === 1 ? "" : "s"} on record.
-                  </div>
-                </div>
-                <article className="dn-certificate-print" aria-label="BloodLink five-donation milestone certificate">
-                  <div className="dn-cert-kicker">BloodLink · Donor Recognition</div>
-                  <div className="dn-cert-award">Five-Donation Milestone</div>
-                  <div className="dn-cert-presented">This certificate is presented to</div>
-                  <div className="dn-cert-recipient">{displayName || "BloodLink Donor"}</div>
-                  <p className="dn-cert-reason">
-                    In recognition of completing five blood donations recorded with BloodLink.
-                    Thank you for your continued generosity.
+          <div className="dc-page">
+            {/* ---- the certificate, as large as the window allows ---- */}
+            <section className="dc-stage" aria-label="Your certificate">
+              <div className="dc-frame">
+                <DonorCertificate
+                  name={displayName}
+                  locked={!donationMilestone.earned}
+                  dateText={donationMilestone.earnedOn ? formatFullDate(donationMilestone.earnedOn) : ""}
+                  number={certificateNo}
+                  progressText={`${donationMilestone.progress} of ${FIRST_DONATION_MILESTONE} donations recorded`}
+                />
+                {/* Printed instead of the certificate before it is earned (hidden on screen). */}
+                {!donationMilestone.earned && (
+                  <p className="dc-print-note">
+                    Your BloodLink certificate unlocks at your fifth recorded donation. You have {donationMilestone.progress} of {FIRST_DONATION_MILESTONE}.
                   </p>
-                  <div className="dn-cert-date">
-                    Milestone reached on <time dateTime={donationMilestone.earnedOn}>{formatFullDate(donationMilestone.earnedOn)}</time>
-                  </div>
-                </article>
-                <div className="dn-cert-progress-copy">
-                  This is a BloodLink milestone recognition, not an official certificate issued by a blood bank.
-                </div>
-                <div className="dn-certificate-actions">
-                  <button type="button" onClick={() => window.print()}>Print / Save as PDF</button>
-                </div>
-              </>
-            ) : (
-              <div className="dn-cert-progress">
-                <div className="dn-cert-progress-title">Your first certificate is earned after five donations</div>
-                <div className="dn-cert-progress-copy">
-                  Only donations recorded by a blood bank count—not bookings or accepted appeals.
-                </div>
-                <div
-                  className="dn-cert-progress-track"
-                  role="progressbar"
-                  aria-label="Progress toward your five-donation milestone"
-                  aria-valuemin={0}
-                  aria-valuemax={5}
-                  aria-valuenow={donationMilestone.progress}
-                >
-                  <div className="dn-cert-progress-fill" style={{ width: `${donationMilestone.progress * 20}%` }} />
-                </div>
-                <div className="dn-cert-progress-count">{donationMilestone.progress} of 5 donations</div>
+                )}
               </div>
-            )}
-          </section>
+            </section>
+
+            {/* ---- beside it: where the donor stands, the five steps, the details and Print ---- */}
+            <aside className="dc-side" aria-label="About your certificate">
+              <div>
+                {donationMilestone.earned ? (
+                  <span className="dc-status dc-status--earned"><CheckSmallIcon /> Earned</span>
+                ) : (
+                  <span className="dc-status dc-status--locked"><LockIcon /> {donationMilestone.progress} of {FIRST_DONATION_MILESTONE} donations</span>
+                )}
+                <h2 className="dc-side-title" style={{ marginTop: 10 }}>Five-Donation Milestone</h2>
+                <p className="dc-side-text">
+                  {donationMilestone.earned
+                    ? `Awarded for your fifth donation. You have ${donationMilestone.count} donations on record.`
+                    : `${donationsToGo(donationMilestone)}. Only donations recorded by a blood bank count, not bookings or answered appeals.`}
+                </p>
+              </div>
+
+              <ol className="dc-steps" aria-label="Your first five donations">
+                {certificateSteps.map((step) => (
+                  <li key={step.number}
+                    className={`dc-step${step.done ? " is-done" : ""}${step.number === FIRST_DONATION_MILESTONE ? " is-milestone" : ""}`}>
+                    <span className="dc-step-dot" aria-hidden="true">{step.done ? <CheckSmallIcon /> : step.number}</span>
+                    <span className="dc-step-text">
+                      <strong>
+                        {step.number === 1 ? "First donation" : step.number === FIRST_DONATION_MILESTONE ? "Fifth · certificate" : `Donation ${step.number}`}
+                      </strong>
+                      <span>{step.date ? formatDay(step.date) : "Still to come"}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+
+              {donationMilestone.earned && (
+                <dl className="dc-details">
+                  <div><dt>Awarded to</dt><dd>{displayName || "BloodLink Donor"}</dd></div>
+                  <div><dt>Milestone reached</dt><dd>{formatFullDate(donationMilestone.earnedOn)}</dd></div>
+                  <div><dt>Certificate no.</dt><dd>{certificateNo || "—"}</dd></div>
+                </dl>
+              )}
+
+              <div className="dc-actions">
+                <button type="button" className="dc-print" disabled={!donationMilestone.earned} onClick={() => window.print()}>
+                  {donationMilestone.earned ? <><PrinterIcon /> Print or save as PDF</> : <><LockIcon /> Unlocks at five donations</>}
+                </button>
+                <p className="dc-fineprint">
+                  {donationMilestone.earned
+                    ? "Choose “Save as PDF” in the print window to keep a copy."
+                    : "You can print your certificate once it is earned."}
+                </p>
+              </div>
+            </aside>
+          </div>
         )}
 
         {view === "history" && loading && (
@@ -1555,6 +1530,8 @@ function GiftIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><rect x="3" y
 function CalendarFillIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>); }
 function BagIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><path d="M7 3h10v4a5 5 0 0 1 2 4v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-7a5 5 0 0 1 2-4z"/><path d="M7 7h10M12 11v6M9 14h6"/></svg>); }
 function InfoIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>); }
+function LockIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>); }
+function PrinterIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>); }
 function BulbIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>); }
 function CheckSmallIcon() { return (<svg viewBox="0 0 24 24" {...ICON} strokeWidth="2.6" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>); }
 function MegaphoneIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M17 9a4 4 0 0 1 0 6M7 14l1 6h3l-1-5"/></svg>); }

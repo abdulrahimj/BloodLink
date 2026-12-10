@@ -2022,10 +2022,23 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       merge in as they arrive. The sidebar item carries a red unread badge
       ("99+" over 99), refreshed on a DONATION_APPEAL push, on the 30-second poll and after Mark all read. The dashboard shows the
       newest appeal and an answers chart rather than a list (Business Rule 42). Tested in `NotificationAppealsIT`.
-    - **Certificate:** a five-donation milestone (`lib/donorCertificate.js`, tested; `FIRST_DONATION_MILESTONE = 5`). Before it,
-      progress ("3 of 5 donations"); once earned, a certificate with the donor's name and the date of their fifth donation,
-      saved with the browser's own Print / Save as PDF. It says it is "a BloodLink milestone recognition, not an official
-      certificate issued by a blood bank." Worked out in the browser from the donation history; nothing is stored.
+    - **Certificate:** a five-donation milestone (`lib/donorCertificate.js`, tested; `FIRST_DONATION_MILESTONE = 5`), worked
+      out in the browser from the donation history; nothing is stored. **Redesigned December 2026** (artwork in
+      `components/DonorCertificate.jsx`, styles and print rules in `donorCertificate.css`, imported by `DonorPortal.jsx`):
+      the certificate on the left, A4 landscape, as large as the window allows, and a panel on the right; from 1100 × 720 up
+      nothing scrolls. The certificate: ivory paper with a fine grain, a faint guilloche rosette behind the words, navy and red
+      bands edged in gold across two corners, a gold double frame, the BloodLink logo, "Certificate of Appreciation", the
+      donor's name, "the Five-Donation Milestone: five voluntary blood donations recorded with BloodLink in Makeni City", the
+      date of the fifth donation, a gold seal ("5 DONATIONS"), a certificate number (`certificateNumber`: "BL-<year of the
+      fifth donation>-<first eight characters of the account id>", a display label, not an identifier) and "A BloodLink
+      milestone recognition, not an official certificate issued by a blood bank." Drawn as one SVG on a 1414 × 1000 sheet with
+      the words sized in units of the certificate's width (`cqi`), so it scales as one picture. The panel: Earned, or "2 of 5
+      donations"; how many donations are still needed (`donationsToGo`); the first five donations as numbered steps with their
+      dates (`milestoneSteps`); once earned, awarded to, the date and the number; and **Print or save as PDF**. **Only an earned
+      certificate can be printed:** before the fifth donation the certificate is greyed under a "Locked" card, the button is
+      disabled ("Unlocks at five donations"), and printing anyway (Ctrl+P) prints a one-line note instead of the certificate.
+      Printed, the certificate fills one A4 landscape page alone (about 0.6 MB as a PDF: the paper grain is left off). Phones and
+      tablets stack the certificate above the panel and scroll.
 41. **Every account may have a profile photo, seen only by its holder and by administrators.** Added December 2026, the
     project owner's decisions. Schema: `V37` (`user_avatars`, `users.avatar_updated_at`, one notification type, one audit
     action). Package `com.bloodlink.avatar` (`AvatarService`, `AvatarController`, `AvatarImages`).

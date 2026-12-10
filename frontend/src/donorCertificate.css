@@ -1,0 +1,203 @@
+/*
+ * The Donor Portal's Certificate page (Business Rule 40): the certificate on the left, at A4 landscape proportions,
+ * as large as the window allows; a slim panel on the right with the five steps, the details and Print. From 1100 × 720
+ * up nothing scrolls: the certificate is sized from its stage's width and height (container units), and its words from
+ * the certificate's own width (cqi), so it scales as one picture. Printing puts the certificate alone on an A4 page, and
+ * only once it is earned. Artwork in components/DonorCertificate.jsx; the page's tokens come from DonorPortal.jsx.
+ */
+
+/* ===== THE PAGE ===== */
+.dn-root .dc-page {
+  flex: 1 1 auto; min-height: 0; min-width: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 21vw, 320px); gap: clamp(10px, 1vw, 16px);
+}
+.dn-root .dc-stage {
+  min-width: 0; min-height: 0; position: relative; display: flex; padding: clamp(14px, 2.4vh, 28px);
+  border-radius: 16px; border: 1px solid rgba(28,58,94,.08); overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,.9), rgba(255,255,255,0) 60%),
+    linear-gradient(160deg, #EEF1F6, #E3E8EF);
+}
+/* The certificate's box: its width and height are what the certificate may fill. */
+.dn-root .dc-frame { flex: 1 1 auto; min-width: 0; min-height: 0; container-type: size; display: grid; place-items: center; }
+
+/* ===== THE CERTIFICATE ===== */
+.dc-cert {
+  position: relative; width: min(100cqw, 141.4cqh); aspect-ratio: 1414 / 1000; container-type: inline-size;
+  border-radius: 3px; overflow: hidden; background: #FCF8EF;
+  box-shadow: 0 1px 1px rgba(11,31,54,.08), 0 10px 20px -6px rgba(11,31,54,.22), 0 34px 60px -22px rgba(11,31,54,.38);
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.dc-sheet { position: absolute; inset: 0; }
+.dc-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.dc-content {
+  position: absolute; inset: 7.2cqi 10cqi 4.6cqi; display: flex; flex-direction: column; align-items: center;
+  text-align: center; color: #1C3A5E; font-family: Inter, system-ui, sans-serif;
+}
+
+.dc-logo { display: flex; align-items: center; gap: 1cqi; text-align: left; }
+.dc-logo-mark { width: 3.1cqi; height: 3.5cqi; flex: 0 0 auto; }
+.dc-logo-name { font-size: 2.55cqi; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: #1C3A5E; }
+.dc-logo-name span { color: #C8102E; }
+.dc-logo-tag { margin-top: .45cqi; font-size: .78cqi; font-weight: 700; letter-spacing: .28em; text-transform: uppercase; color: #9A7424; }
+
+.dc-title {
+  margin: 2.6cqi 0 0; font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  font-size: 5.6cqi; font-weight: 700; line-height: 1; letter-spacing: .16em; text-transform: uppercase; color: #1C3A5E;
+  padding-left: .16em; /* balance the spacing after the last letter */
+}
+.dc-subtitle { display: flex; align-items: center; gap: 1.4cqi; margin-top: 1.2cqi; }
+.dc-subtitle span { font-size: 1.32cqi; font-weight: 700; letter-spacing: .42em; text-transform: uppercase; color: #A50E26; padding-left: .42em; }
+.dc-subtitle i { width: 7cqi; height: .14cqi; background: linear-gradient(90deg, rgba(185,139,48,0), #B98B30); }
+.dc-subtitle i:last-child { background: linear-gradient(90deg, #B98B30, rgba(185,139,48,0)); }
+
+.dc-presented {
+  margin: 3cqi 0 0; font-family: "Palatino Linotype", Palatino, Georgia, serif; font-style: italic;
+  font-size: 1.4cqi; color: #5B6472;
+}
+.dc-name {
+  margin-top: .8cqi; max-width: 100%; padding: 0 2cqi .5cqi; position: relative;
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; font-style: italic; font-weight: 700;
+  font-size: 4.5cqi; line-height: 1.15; color: #14304F; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.dc-name::after {
+  content: ""; position: absolute; left: 50%; bottom: 0; width: 34cqi; max-width: 100%; height: .16cqi; transform: translateX(-50%);
+  background: linear-gradient(90deg, rgba(185,139,48,0), #B98B30 20%, #E3C471 50%, #B98B30 80%, rgba(185,139,48,0));
+}
+.dc-body {
+  margin: 1.9cqi 0 0; max-width: 58cqi; font-size: 1.36cqi; line-height: 1.65; color: #3A4656;
+}
+.dc-body strong { color: #1C3A5E; font-weight: 700; }
+
+.dc-foot {
+  margin-top: auto; width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 4cqi;
+  padding: 0 5cqi;
+}
+.dc-field { text-align: center; padding-bottom: 1.4cqi; }
+.dc-field-value {
+  padding-bottom: .7cqi; border-bottom: .12cqi solid #8E7A52;
+  font-family: "Palatino Linotype", Palatino, Georgia, serif; font-size: 1.55cqi; font-weight: 700; color: #1C3A5E;
+  white-space: nowrap;
+}
+.dc-field-value--mono { font-family: Inter, system-ui, sans-serif; font-size: 1.3cqi; letter-spacing: .08em; }
+.dc-field-label { margin-top: .7cqi; font-size: .82cqi; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: #8A7346; }
+.dc-seal { width: 10.6cqi; height: auto; display: block; margin-bottom: -.6cqi; }
+.dc-seal-ring { font-family: Inter, system-ui, sans-serif; font-size: 10.5px; font-weight: 700; }
+.dc-seal-number { font-family: "Palatino Linotype", Palatino, Georgia, serif; font-size: 46px; font-weight: 700; }
+.dc-seal-word { font-family: Inter, system-ui, sans-serif; font-size: 10px; font-weight: 800; letter-spacing: 2px; }
+
+.dc-fine { margin: 1.5cqi 0 0; font-size: .8cqi; letter-spacing: .04em; color: #8B8577; }
+
+/* Before the fifth donation: the certificate greyed and softened under a "Locked" card. */
+.dc-cert.is-locked .dc-sheet { filter: grayscale(.85) blur(.12cqi); opacity: .5; }
+.dc-lock {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(78%, 330px);
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px 22px; text-align: center;
+  background: rgba(255,255,255,.94); border: 1px solid #E4E8EE; border-radius: 14px;
+  box-shadow: 0 18px 40px -16px rgba(11,31,54,.35); color: #344054; font-size: 13px; line-height: 1.45;
+}
+.dc-lock-icon { width: 44px; height: 44px; margin-bottom: 6px; border-radius: 12px; display: grid; place-items: center; color: #FFF; background: linear-gradient(135deg, #1C3A5E, #2C5687); }
+.dc-lock-icon svg { width: 22px; height: 22px; }
+.dc-lock strong { font-size: 16px; color: #111827; }
+.dc-lock em { margin-top: 4px; font-style: normal; font-weight: 700; color: var(--red, #C8102E); }
+
+/* ===== THE SIDE PANEL ===== */
+.dn-root .dc-side {
+  min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: clamp(10px, 1.6vh, 16px);
+  padding: clamp(14px, 2vh, 20px) clamp(14px, 1.2vw, 18px);
+  background: #FFF; border-radius: 16px; border: 1px solid rgba(28,58,94,.08);
+  box-shadow: 0 1px 2px rgba(17,24,39,.04), 0 8px 22px -6px rgba(28,58,94,.12);
+}
+.dn-root .dc-status {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; border: 1px solid;
+}
+.dn-root .dc-status svg { width: 13px; height: 13px; }
+.dn-root .dc-status--earned { color: #166235; background: #E8F5ED; border-color: #C3E5CF; }
+.dn-root .dc-status--locked { color: #8A4B00; background: #FEF3E2; border-color: #F8DDB0; }
+.dn-root .dc-side-title { margin: 0; font-size: clamp(15px, 1.15vw, 17px); font-weight: 800; letter-spacing: -.01em; color: #111827; }
+.dn-root .dc-side-text { margin: 3px 0 0; font-size: 12.5px; line-height: 1.5; color: #5B6472; }
+
+/* The five steps: a numbered dot each, joined by a line, the date beside it. */
+.dn-root .dc-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.dn-root .dc-step { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: center; min-height: clamp(30px, 4.6vh, 40px); }
+.dn-root .dc-step:not(:last-child)::after {
+  content: ""; position: absolute; left: 12px; top: calc(50% + 13px); height: calc(100% - 26px); width: 2px; border-radius: 1px; background: #E4E7EC;
+}
+.dn-root .dc-step.is-done:not(:last-child)::after { background: rgba(200,16,46,.35); }
+.dn-root .dc-step-dot {
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800;
+  color: #667085; background: #FFF; box-shadow: inset 0 0 0 1.5px #D0D5DD;
+}
+.dn-root .dc-step.is-done .dc-step-dot { color: #FFF; background: linear-gradient(135deg, #A50E26, #D8344E); box-shadow: 0 3px 8px -3px rgba(200,16,46,.6); }
+.dn-root .dc-step.is-done .dc-step-dot svg { width: 13px; height: 13px; }
+.dn-root .dc-step.is-milestone .dc-step-dot { box-shadow: inset 0 0 0 1.5px #D0D5DD, 0 0 0 3px #FEF3E2; }
+.dn-root .dc-step.is-done.is-milestone .dc-step-dot { background: linear-gradient(135deg, #A77921, #E3C471); box-shadow: 0 3px 8px -3px rgba(167,121,33,.7); }
+.dn-root .dc-step-text { min-width: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; }
+.dn-root .dc-step-text strong { font-weight: 600; color: #111827; white-space: nowrap; }
+.dn-root .dc-step:not(.is-done) .dc-step-text strong { color: #667085; font-weight: 500; }
+.dn-root .dc-step-text span { font-size: 12px; color: #5B6472; white-space: nowrap; }
+
+.dn-root .dc-details { margin: 0; display: grid; gap: 8px; padding: 12px; border-radius: 10px; background: #F8F9FB; border: 1px solid #EEF0F3; }
+.dn-root .dc-details div { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+.dn-root .dc-details dt { color: #5B6472; }
+.dn-root .dc-details dd { margin: 0; font-weight: 700; color: #111827; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+
+.dn-root .dc-actions { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+.dn-root .dc-print {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 9px 14px;
+  border: 0; border-radius: 9px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 700; color: #FFF;
+  background: var(--navy); box-shadow: 0 1px 2px rgba(16,24,40,.12), 0 6px 14px -8px rgba(28,58,94,.7);
+  transition: background-color .15s ease;
+}
+.dn-root .dc-print svg { width: 16px; height: 16px; }
+.dn-root .dc-print:hover:not(:disabled) { background: #152D49; }
+.dn-root .dc-print:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(28,58,94,.25); }
+.dn-root .dc-print:disabled { cursor: not-allowed; color: #667085; background: #EEF0F3; box-shadow: none; }
+.dn-root .dc-fineprint { margin: 0; font-size: 11.5px; line-height: 1.45; color: #667085; text-align: center; }
+
+/* ===== TABLETS AND PHONES: one column, the certificate full width, the page scrolls ===== */
+@media (max-width: 1024px) {
+  .dn-root .dc-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; overflow-y: auto; }
+  .dn-root .dc-frame { container-type: inline-size; }
+  .dn-root .dc-cert { width: 100cqw; }
+  .dn-root .dc-side { overflow: visible; }
+  .dn-root .dc-actions { margin-top: 0; }
+}
+@media (max-width: 760px) {
+  .dn-root .dc-page { flex: 0 0 auto; overflow: visible; }
+  .dn-root .dc-stage { padding: 10px; }
+  .dn-root .dc-lock { padding: 12px 14px; font-size: 12px; }
+  .dn-root .dc-lock-icon { width: 34px; height: 34px; margin-bottom: 2px; }
+  .dn-root .dc-lock > span:not(.dc-lock-icon) { display: none; }
+}
+
+/* ===== PRINT: the earned certificate alone, filling one A4 landscape page ===== */
+/* Everything else on the page is taken out of the layout (not just hidden), so nothing pushes a second page. Before the
+   fifth donation the certificate is not printed at all; a one-line note says why. */
+.dc-print-note { display: none; }
+@media print {
+  @page { size: A4 landscape; margin: 0; }
+  html, body { height: auto !important; min-height: 0 !important; margin: 0 !important; overflow: visible !important; background: #FFF !important; }
+  .dn-root:has(.dc-page) { display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important; background: #FFF !important; }
+  .dn-root:has(.dc-page) > :not(.dn-main),
+  .dn-root .dn-main:has(.dc-page) > :not(.dc-page),
+  .dn-root .dc-side { display: none !important; }
+  .dn-root .dn-main:has(.dc-page), .dn-root .dc-page, .dn-root .dc-stage, .dn-root .dc-frame {
+    display: block !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
+    overflow: visible !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important;
+  }
+  .dn-root .dc-frame { container-type: normal !important; }
+  .dc-cert.is-earned {
+    width: 297mm !important; height: 209.9mm !important; aspect-ratio: auto !important;
+    border-radius: 0 !important; box-shadow: none !important; break-inside: avoid;
+  }
+  .dc-cert.is-locked { display: none !important; }
+  .dc-print-note { display: block; margin: 30mm 25mm; font: 14pt/1.5 Inter, system-ui, sans-serif; color: #1C3A5E; }
+  /* The paper grain is too fine for ink, and printing it would make an 11 MB PDF; the paper colour stays. */
+  .dc-grain { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dn-root .dc-print { transition: none; }
+}
