@@ -2268,10 +2268,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       Units, red, "87 expiring soon"; Open Requests, amber, "5 emergencies · 51 units"; Donations, green, "This month (80
       last)"; Upcoming Visits, navy, "3 today · next tomorrow" or "Next: Fri 12 Dec"; Registered Donors, wine, "268 can
       donate today"); then **Current Blood Stock** (a column per group coloured by level, the Low and Critical lines, "Manage
-      stock ›") beside **Stock alerts** (Critical Groups with where each one's appeal stands — "Donor responded: A-", "Appeal
-      sent: O-", "Not appealed: B-"; Expiring Soon with the first expiry date; Expired Units to write off; each green when
-      clear, each opening Blood Inventory) and **Needs attention** (the oldest open emergency, today's visits, expired stock
-      to write off, each opening the page that deals with it); then four charts over the last 12 months: Donation Trend,
+      stock ›") beside **Needs attention** (the oldest open emergency, today's visits, expired stock to write off, each opening
+      the page that deals with it) and, at the far right, **Stock alerts** (Critical Groups with where each one's appeal
+      stands — "Donor responded: A-", "Appeal sent: O-", "Not appealed: B-"; Expiring Soon with the first expiry date; Expired
+      Units to write off; each green when clear, each opening Blood Inventory); then four charts over the last 12 months: Donation Trend,
       Units Supplied, Stock In and Out (in against supplied plus written off) and Request Outcomes (gave all, gave some,
       declined). The stock columns, chart cards, donut and alert cards are the Hospital Dashboard's own parts
       (`HospitalDashboardCharts.jsx`; `hospitalDashboard.css`'s rules now apply under `.bb-root` too), so the two dashboards

@@ -115,27 +115,7 @@ export default function BloodBankOverview({ bloodBankId, refreshRef, onNavigate 
           <StockColumns view={stock} />
         </ChartPanel>
 
-        <aside className="hd-attention bk-alerts" aria-label="Stock alerts">
-          <div className="hd-attention-head"><span className="hd-attention-title">Stock alerts</span></div>
-          {alerts.map((alert) => (
-            <button
-              key={alert.key} type="button"
-              className={`hd-alert bk-alert bl-summary bl-summary--${alert.tone}`}
-              onClick={() => onNavigate("inventory")}
-              aria-label={`${alert.title}: ${alert.value}. ${alert.detail}. ${alert.note}. Open Blood Inventory.`}
-            >
-              <span className="hd-alert-icon" aria-hidden="true">{ALERT_ICONS[alert.tone === "green" ? "clear" : alert.key]}</span>
-              <span className="hd-alert-copy">
-                <span className="hd-alert-title">{alert.title}</span>
-                <span className="hd-alert-value">{alert.value}</span>
-                <span className="hd-alert-detail">{alert.detail}</span>
-                {alert.note && <span className="bk-alert-note">{alert.note}</span>}
-              </span>
-              <span className="hd-alert-go" aria-hidden="true">›</span>
-            </button>
-          ))}
-        </aside>
-
+        {/* Needs attention beside the stock chart, then the stock alerts at the far side. */}
         <section className="bk-todo" aria-labelledby="bk-todo-title">
           <div className="hd-attention-head"><span className="hd-attention-title" id="bk-todo-title">Needs attention</span></div>
           <ul className="bk-todo-list">
@@ -156,6 +136,27 @@ export default function BloodBankOverview({ bloodBankId, refreshRef, onNavigate 
             ))}
           </ul>
         </section>
+
+        <aside className="hd-attention bk-alerts" aria-label="Stock alerts">
+          <div className="hd-attention-head"><span className="hd-attention-title">Stock alerts</span></div>
+          {alerts.map((alert) => (
+            <button
+              key={alert.key} type="button"
+              className={`hd-alert bk-alert bl-summary bl-summary--${alert.tone}`}
+              onClick={() => onNavigate("inventory")}
+              aria-label={`${alert.title}: ${alert.value}. ${alert.detail}. ${alert.note}. Open Blood Inventory.`}
+            >
+              <span className="hd-alert-icon" aria-hidden="true">{ALERT_ICONS[alert.tone === "green" ? "clear" : alert.key]}</span>
+              <span className="hd-alert-copy">
+                <span className="hd-alert-title">{alert.title}</span>
+                <span className="hd-alert-value">{alert.value}</span>
+                <span className="hd-alert-detail">{alert.detail}</span>
+                {alert.note && <span className="bk-alert-note">{alert.note}</span>}
+              </span>
+              <span className="hd-alert-go" aria-hidden="true">›</span>
+            </button>
+          ))}
+        </aside>
       </div>
 
       {/* ---- four charts over the last twelve months ---- */}
