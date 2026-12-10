@@ -16,7 +16,11 @@ import { describeDonorPortalBloodGroup } from "../lib/bloodGroup.js";
 import { getDonationMilestone } from "../lib/donorCertificate.js";
 import { DEVELOPMENT_DONATION_HISTORY_PREVIEW } from "../lib/donorHistoryPreview.js";
 import {
-  appealColumns, appealTally, bankShares, bloodGroupGiving, describeGroupNeed, describeRecovery, describeRecoveryText,
+  bankColours, dateTile, describeGap, describeYear, donationsPerYear, donationYears, filterDonations, groupByYear,
+  describeAverageGap, historyCards, historyHighlights, numberedDonations,
+} from "../lib/donationHistory.js";
+import {
+  appealColumns, appealTally, bankShares, describeGroupNeed, describeRecovery, describeRecoveryText,
   describeTrend, formatDay, latestAppeal, milestoneSegments, milestoneSummary, monthlyDonationSeries, nextDonationCard,
   recoveryBands, unitsSummary,
 } from "../lib/donorDashboard.js";
@@ -294,14 +298,17 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   const bloodGroupCard = describeDonorPortalBloodGroup(profile?.bloodType);
   const usesDonationPreview = import.meta.env.DEV && history.length === 0;
   const donationHistoryForDisplay = usesDonationPreview ? DEVELOPMENT_DONATION_HISTORY_PREVIEW : history;
-  const sortedHistory = [...donationHistoryForDisplay].sort((a, b) => (b.donationDate || "").localeCompare(a.donationDate || ""));
+  // Donation History: the filters (year, month and a bank chosen under "Where you gave"), and what they leave shown.
   const [historyMonth, setHistoryMonth] = useState("");
   const [historyYear, setHistoryYear] = useState("");
-  const filteredHistory = sortedHistory.filter((item) => {
-    const [year, month] = (item.donationDate || "").split("-");
-    return (!historyYear || year === historyYear) && (!historyMonth || month === historyMonth);
-  });
-  const historyYears = [...new Set(sortedHistory.map((item) => item.donationDate?.slice(0, 4)).filter(Boolean))].sort().reverse();
+  const [historyBank, setHistoryBank] = useState("");
+  const numberedHistory = numberedDonations(donationHistoryForDisplay);
+  const shownHistory = filterDonations(numberedHistory, { year: historyYear, month: historyMonth, bank: historyBank });
+  const historyGroups = groupByYear(shownHistory);
+  const historyYears = donationYears(donationHistoryForDisplay);
+  const historyBanks = bankColours(donationHistoryForDisplay);
+  const historyFiltered = Boolean(historyYear || historyMonth || historyBank);
+  const clearHistoryFilters = () => { setHistoryYear(""); setHistoryMonth(""); setHistoryBank(""); };
   const donationMilestone = getDonationMilestone(history);
 
   // The dashboard's figures (Business Rule 42), all from lib/donorDashboard.js and judged on the UTC date. Real
@@ -313,9 +320,13 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   const appeals = appealTally(orderedDonationAppeals);
   const newestAppeal = latestAppeal(orderedDonationAppeals);
   const milestone = milestoneSummary(donationMilestone);
-  const giving = bloodGroupGiving(profile?.bloodType);
+
   const trendSeries = monthlyDonationSeries(history, todayIso);
   const unitsCard = unitsSummary(history, profile?.totalUnitsDonated, todayIso);
+  const historyCard = historyCards(donationHistoryForDisplay, todayIso);
+  const historyPerYear = donationsPerYear(donationHistoryForDisplay, todayIso);
+  const historyPerYearMax = Math.max(1, ...historyPerYear.map((row) => row.count));
+  const historyFacts = historyHighlights(donationHistoryForDisplay);
   const trendBands = recoveryBands(history, trendSeries);
   const trendTotal = trendSeries.reduce((sum, month) => sum + month.count, 0);
   const gauge = describeGroupNeed(groupNeed);
@@ -438,11 +449,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         .dn-stat-figure.dd-stat-figure--text { font-size: clamp(16px, 1.1vw, 20px); line-height: 1.3; }
         .dn-stat-label { font-size: clamp(12px, .75vw, 14px); font-weight: 700; line-height: 1.15; margin-top: 1px; }
         .dn-stat-note { font-size: 11px; color: var(--ink-muted); line-height: 1.2; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .dn-history-summary {
-          flex: 0 0 auto; display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-          gap: clamp(9px, 1.1vw, 18px); width: 100%; max-width: 760px;
-        }
         .dn-stat-icon {
           flex: 0 0 auto;
           width: clamp(30px, 4.6vh, 44px); height: clamp(30px, 4.6vh, 44px);
@@ -507,28 +513,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         .dn-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; }
         .dn-panel-link { font-size: 13px; font-weight: 600; color: var(--red); cursor: pointer; }
 
-        .dn-history-panel { flex: 1 1 0; min-height: 0; min-width: 0; width: 100%; overflow-x: hidden; overflow-y: auto; }
-        .dn-history-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "filters" "records"; align-items: start; gap: 14px; min-width: 0; width: 100%; }
-        .dn-history-records { grid-area: records; min-width: 0; width: 100%; }
-        .dn-history-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
-        .dn-history-table { width: 100%; min-width: 520px; table-layout: fixed; border-collapse: collapse; text-align: left; }
-        .dn-history-table th:nth-child(1), .dn-history-table td:nth-child(1) { width: 27%; }
-        .dn-history-table th:nth-child(2), .dn-history-table td:nth-child(2) { width: 18%; }
-        .dn-history-table th:nth-child(3), .dn-history-table td:nth-child(3) { width: 20%; }
-        .dn-history-table th:nth-child(4), .dn-history-table td:nth-child(4) { width: 35%; }
-        .dn-history-table th {
-          color: var(--ink-muted); font-size: 12px; font-weight: 700; padding: 10px;
-          border-bottom: 1px solid var(--line); white-space: nowrap;
-        }
-        .dn-history-table td { font-size: 13px; padding: 12px 10px; border-bottom: 1px solid var(--line); }
-        .dn-history-table tbody tr:last-child td { border-bottom: 0; }
-        .dn-history-mobile-list { display: none; }
         .dn-history-empty { color: var(--ink-muted); padding: clamp(20px, 4vh, 40px) 12px; text-align: center; }
-        .dn-history-mobile-row { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
-        .dn-history-mobile-date { display: block; font-size: 14px; font-weight: 700; margin-bottom: 10px; }
-        .dn-history-mobile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
-        .dn-history-mobile-fields dt { color: var(--ink-muted); font-size: 11px; font-weight: 600; }
-        .dn-history-mobile-fields dd { font-size: 13px; font-weight: 600; margin: 2px 0 0; overflow-wrap: anywhere; }
 
         .dn-appeals-panel { flex: 1 1 0; min-height: 0; width: 100%; overflow: auto; }
         .dn-appeal-list { display: flex; flex-direction: column; gap: 10px; }
@@ -556,16 +541,9 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         .dn-appeal-feedback.is-error { color: var(--red); }
         .dn-appeal-feedback.is-success { color: var(--green); }
         .dn-appeal-reason { width: 100%; min-height: 68px; resize: vertical; font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 7px; padding: 9px; }
-        .dn-appeal-reason:focus-visible, .dn-filter:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+        .dn-appeal-reason:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
         .dn-appeal-action--decline { background: #FFF; color: var(--red); border: 1px solid rgba(200,16,46,.45); }
         .dn-appeal-action--decline:hover { background: #FBE9EC; }
-        .dn-history-filters { grid-area: filters; display: flex; flex-direction: row; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; padding: 4px 0 0; }
-        .dn-history-filters .dn-filter { flex: 0 1 145px; }
-        .dn-history-filters .dn-filter-clear { flex: 0 0 auto; }
-        .dn-filter { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #3D3D3D; }
-        .dn-filter-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-        .dn-filter select { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: #FFF; font: inherit; color: var(--ink); }
-        .dn-filter-clear { min-height: 38px; white-space: nowrap; padding: 8px 12px; border: 1px solid var(--line); border-radius: 7px; color: var(--navy); background: #FFF; font: inherit; font-weight: 700; cursor: pointer; }
         .dn-preview-note { margin: 0 0 10px; border-left: 3px solid var(--amber); border-radius: 5px; background: #FBF1E3; color: #80510B; padding: 8px 10px; font-size: 11px; line-height: 1.4; }
         .dn-cert-badges { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; max-width: 860px; }
         .dn-cert-badge { flex: 1 1 180px; padding: 13px; border: 1px solid var(--line); border-radius: 9px; background: #FFF; }
@@ -630,14 +608,8 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         @media (max-width: 760px) {
           .dn-main { overflow-x: hidden; overflow-y: auto; }
           .dn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-          .dn-history-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "filters" "records"; gap: 14px; }
-          .dn-history-filters { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; padding-top: 0; }
-          .dn-filter-clear { min-height: 36px; }
         }
         @media (max-width: 640px) {
-          .dn-history-panel { flex: 0 0 auto; overflow: visible; }
-          .dn-history-table-wrap { display: none; }
-          .dn-history-mobile-list { display: flex; flex-direction: column; gap: 8px; }
           .dn-appeals-panel { flex: 0 0 auto; overflow: visible; }
           .dn-appeal-heading { align-items: flex-start; flex-direction: column; gap: 2px; }
         }
@@ -948,71 +920,164 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         )}
 
         {view === "history" && !loading && !error && profile && (
-          <>
-            <div className="dn-history-summary">
-              <Stat tone="navy" icon={<GiftIcon />} figure={profile.totalDonations}
-                    label="Total Donations" note="Donations recorded for your account" />
-              <Stat tone="red" icon={<DropletIcon />} figure={profile.totalUnitsDonated}
-                    label="Total Units Donated" note="Units recorded across all donations" />
+          <div className="dh-view">
+            {/* ---- four cards: how much, where and when last ---- */}
+            <div className="dn-stats dd-stats dh-stats">
+              <Stat tone="navy" icon={<GiftIcon />} figure={profile.totalDonations.toLocaleString()} label="Donations"
+                    note={historyCard.donationsNote} />
+              <Stat tone="red" icon={<BagIcon />} figure={profile.totalUnitsDonated.toLocaleString()} label="Units Given"
+                    note={unitsCard.note} />
+              <Stat tone="wine" icon={<BankIcon />} figure={historyCard.banks}
+                    label={historyCard.banks === 1 ? "Blood Bank" : "Blood Banks"} note={historyCard.banksNote} />
+              <Stat tone="green" icon={<CalendarFillIcon />}
+                    figure={historyCard.lastDate ? formatDay(historyCard.lastDate) : "None yet"}
+                    figureClassName="dd-stat-figure--text" label="Last Donation" note={historyCard.lastNote} />
             </div>
 
-            <section className="dn-panel dn-history-panel" aria-label="Donation records">
-              <div className="dn-history-layout">
-              <div className="dn-history-records">
-              {/* {usesDonationPreview && <div className="dn-preview-note" role="status">Development preview records are shown for layout review only. They are not real donations and do not affect donor totals or certificates.</div>} */}
-              {sortedHistory.length === 0 ? (
-                <div className="dn-history-empty" role="status">No donations on record yet.</div>
-              ) : filteredHistory.length === 0 ? (
-                <div className="dn-history-empty" role="status">No donations match these filters. Clear filters or choose another month or year.</div>
-              ) : (
-                <>
-                  <div className="dn-history-table-wrap">
-                    <table className="dn-history-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">Donation date</th>
-                          <th scope="col">Blood group</th>
-                          <th scope="col">Units donated</th>
-                          <th scope="col">Blood bank</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredHistory.map((donation, index) => (
-                          <tr key={`${donation.donationDate}-${donation.bloodBankName}-${index}`}>
-                            <td><time dateTime={donation.donationDate}>{formatFullDate(donation.donationDate)}</time></td>
-                            <td>{donation.bloodType}</td>
-                            <td>{donation.unitsDonated} unit{donation.unitsDonated === 1 ? "" : "s"}</td>
-                            <td>{donation.bloodBankName}</td>
-                          </tr>
+            <div className="dh-body">
+              {/* ---- the timeline: every donation, newest first, grouped by year ---- */}
+              <section className="dh-panel dh-records" aria-labelledby="dh-records-title">
+                <header className="dh-head">
+                  <div className="dh-heading">
+                    <h2 id="dh-records-title" className="dh-title">Your donations</h2>
+                    <p className="dh-sub">
+                      {historyFiltered
+                        ? `${shownHistory.length} of ${numberedHistory.length} shown`
+                        : numberedHistory.length === 0 ? "Nothing recorded yet"
+                        : `${numberedHistory.length === 1 ? "1 donation" : `All ${numberedHistory.length} donations`}, newest first`}
+                    </p>
+                  </div>
+                  {numberedHistory.length > 0 && (
+                    <div className="dh-filters" role="group" aria-label="Filter donation history">
+                      <div className="dh-years" role="group" aria-label="Year">
+                        <button type="button" aria-pressed={!historyYear} onClick={() => setHistoryYear("")}>All years</button>
+                        {historyYears.map((year) => (
+                          <button type="button" key={year} aria-pressed={historyYear === year} onClick={() => setHistoryYear(year)}>{year}</button>
                         ))}
-                      </tbody>
-                    </table>
+                      </div>
+                      <label className="dh-select">
+                        <span className="dh-sr">Month</span>
+                        <select value={historyMonth} onChange={(event) => setHistoryMonth(event.target.value)}>
+                          <option value="">All months</option>
+                          {MONTH_NAMES.map((month, index) => <option value={String(index + 1).padStart(2, "0")} key={month}>{month}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                  )}
+                </header>
+                {historyBank && (
+                  <div className="dh-active" role="status">
+                    <span><i style={{ background: historyBanks.colourOf.get(historyBank) }} />Showing donations at <strong>{historyBank}</strong></span>
+                    <button type="button" onClick={() => setHistoryBank("")}>Show every bank</button>
                   </div>
-                  <div className="dn-history-mobile-list">
-                    {filteredHistory.map((donation, index) => (
-                      <article className="dn-history-mobile-row" key={`${donation.donationDate}-${donation.bloodBankName}-${index}`}>
-                        <time className="dn-history-mobile-date" dateTime={donation.donationDate}>
-                          {formatFullDate(donation.donationDate)}
-                        </time>
-                        <dl className="dn-history-mobile-fields">
-                          <div><dt>Blood group</dt><dd>{donation.bloodType}</dd></div>
-                          <div><dt>Units donated</dt><dd>{donation.unitsDonated} unit{donation.unitsDonated === 1 ? "" : "s"}</dd></div>
-                          <div><dt>Blood bank</dt><dd>{donation.bloodBankName}</dd></div>
-                        </dl>
-                      </article>
-                    ))}
-                  </div>
-                </>
-              )}
-              </div>
-              <div className="dn-history-filters" aria-label="Filter donation history">
-                <label className="dn-filter"><span className="dn-filter-label">Month</span><select aria-label="Filter by month" value={historyMonth} onChange={(event) => setHistoryMonth(event.target.value)}><option value="">All months</option>{MONTH_NAMES.map((month, index) => <option value={String(index + 1).padStart(2, "0")} key={month}>{month}</option>)}</select></label>
-                <label className="dn-filter"><span className="dn-filter-label">Year</span><select aria-label="Filter by year" value={historyYear} onChange={(event) => setHistoryYear(event.target.value)}><option value="">All years</option>{historyYears.map((year) => <option value={year} key={year}>{year}</option>)}</select></label>
-                <button type="button" className="dn-filter-clear" onClick={() => { setHistoryMonth(""); setHistoryYear(""); }} disabled={!historyMonth && !historyYear}>Clear filters</button>
-              </div>
-              </div>
-            </section>
-          </>
+                )}
+                <div className="dh-scroll">
+                  {numberedHistory.length === 0 ? (
+                    <div className="dh-empty" role="status">
+                      <span className="dh-empty-icon" aria-hidden="true"><GiftIcon /></span>
+                      <strong>No donations yet</strong>
+                      <span>When a blood bank records a donation from you, it appears here with the date and the bank.</span>
+                    </div>
+                  ) : shownHistory.length === 0 ? (
+                    <div className="dh-empty" role="status">
+                      <span className="dh-empty-icon" aria-hidden="true"><CalendarFillIcon /></span>
+                      <strong>No donations match</strong>
+                      <span>Try another year or month, or show every donation.</span>
+                      <button type="button" className="dh-clear" onClick={clearHistoryFilters}>Show every donation</button>
+                    </div>
+                  ) : historyGroups.map((group) => (
+                    <section className="dh-year" key={group.year} aria-label={`${group.year}: ${describeYear(group)}`}>
+                      <h3 className="dh-year-head"><span>{group.year}</span><small>{describeYear(group)}</small></h3>
+                      <ol className="dh-list">
+                        {group.donations.map((donation) => {
+                          const tile = dateTile(donation.donationDate);
+                          return (
+                            <li className="dh-item" key={`${donation.number}-${donation.donationDate}`}>
+                              <div className="dh-date" aria-hidden="true">
+                                <span className="dh-date-month">{tile.month}</span>
+                                <span className="dh-date-day">{tile.day}</span>
+                              </div>
+                              <div className="dh-item-main">
+                                <div className="dh-item-bank">
+                                  <i style={{ background: historyBanks.colourOf.get(donation.bloodBankName) }} aria-hidden="true" />
+                                  <span>{donation.bloodBankName}</span>
+                                </div>
+                                <div className="dh-item-when">
+                                  <time dateTime={donation.donationDate}>{tile.weekday}, {formatFullDate(donation.donationDate)}</time>
+                                  <span className="dh-item-gap">{describeGap(donation.daysSincePrevious)}</span>
+                                </div>
+                              </div>
+                              <div className="dh-item-tags">
+                                <span className="dh-tag dh-tag--group" title="Blood group tested at this donation">{donation.bloodType}</span>
+                                <span className="dh-tag">{donation.unitsDonated} unit{donation.unitsDonated === 1 ? "" : "s"}</span>
+                                <span className="dh-num" title={`Donation number ${donation.number}`}>No. {donation.number}</span>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </section>
+                  ))}
+                </div>
+              </section>
+
+              <aside className="dh-side" aria-label="Your donations in summary">
+                {/* ---- donations per year: one bar each, the count beside it ---- */}
+                <section className="dh-panel dh-mini" aria-labelledby="dh-years-title">
+                  <h2 id="dh-years-title" className="dh-mini-title"><span className="dh-mini-icon dh-mini-icon--navy" aria-hidden="true"><ChartIcon /></span>By year</h2>
+                  {historyPerYear.length === 0 ? (
+                    <p className="dh-mini-empty">Your yearly totals will appear here.</p>
+                  ) : (
+                    <ul className="dh-bars">
+                      {historyPerYear.slice().reverse().map((row) => (
+                        <li key={row.year} title={`${row.year}: ${row.count === 1 ? "1 donation" : `${row.count} donations`}, ${row.units === 1 ? "1 unit" : `${row.units} units`}`}>
+                          <span className="dh-bar-label">{row.year}</span>
+                          <span className="dh-bar-track"><span className="dh-bar-fill" style={{ width: `${(row.count / historyPerYearMax) * 100}%` }} /></span>
+                          <span className="dh-bar-value">{row.count}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                {/* ---- the banks given at; choosing one shows only its donations ---- */}
+                <section className="dh-panel dh-mini" aria-labelledby="dh-banks-title">
+                  <h2 id="dh-banks-title" className="dh-mini-title"><span className="dh-mini-icon dh-mini-icon--wine" aria-hidden="true"><BankIcon /></span>Where you gave</h2>
+                  {historyBanks.slices.length === 0 ? (
+                    <p className="dh-mini-empty">The blood banks you give at will be listed here.</p>
+                  ) : (
+                    <ul className="dh-banks">
+                      {historyBanks.slices.map((bank) => (
+                        <li key={bank.name}>
+                          <button type="button" aria-pressed={historyBank === bank.name}
+                                  onClick={() => setHistoryBank(historyBank === bank.name ? "" : bank.name)}
+                                  title={historyBank === bank.name ? "Show every bank" : `Show only donations at ${bank.name}`}>
+                            <span className="dh-bank-row">
+                              <i style={{ background: bank.colour }} aria-hidden="true" />
+                              <span className="dh-bank-name">{bank.name}</span>
+                              <span className="dh-bank-count">{bank.count} · {bank.pct}%</span>
+                            </span>
+                            <span className="dh-bank-track" aria-hidden="true"><span style={{ width: `${bank.pct}%`, background: bank.colour }} /></span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {historyBanks.slices.length > 1 && <p className="dh-mini-hint">Choose a bank to see only its donations.</p>}
+                </section>
+                {/* ---- three facts: where it began, how often, the busiest year ---- */}
+                {historyFacts && (
+                  <section className="dh-panel dh-mini" aria-labelledby="dh-facts-title">
+                    <h2 id="dh-facts-title" className="dh-mini-title"><span className="dh-mini-icon dh-mini-icon--red" aria-hidden="true"><AwardIcon /></span>Highlights</h2>
+                    <dl className="dh-facts">
+                      <div><dt>First donation</dt><dd>{formatDay(historyFacts.firstDate)}</dd></div>
+                      <div><dt>How often</dt><dd>{describeAverageGap(historyFacts.averageGapDays)}</dd></div>
+                      <div><dt>Busiest year</dt><dd>{historyFacts.busiestYear} · {historyFacts.busiestCount === 1 ? "1 donation" : `${historyFacts.busiestCount} donations`}</dd></div>
+                    </dl>
+                  </section>
+                )}
+              </aside>
+            </div>
+          </div>
         )}
 
         {view === "settings" && <ProfileSettings onUserUpdated={onUserUpdated} />}
@@ -1036,14 +1101,9 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           <div className="dd-view">
             {/* ---- five summary cards, as on the Admin Dashboard, each with a small picture along its foot ---- */}
             <div className="dn-stats dd-stats">
-              {/* Who this group's red cells can be given to, their own group highlighted. */}
-              <Stat tone="red" icon={<DropletIcon />} figure={bloodGroupCard.figure} label="Blood Group" note={giving.note}
-                    figureClassName={profile.bloodType ? "" : "dd-stat-figure--text"}
-                    foot={(
-                      <div className="dd-stat-chips" aria-label={profile.bloodType ? `Can be given to ${giving.chips.map((c) => c.label).join(", ")}` : undefined}>
-                        {giving.chips.map((chip) => <span key={chip.label} className={`is-${chip.kind}`}>{chip.label}</span>)}
-                      </div>
-                    )} />
+              <Stat tone="red" icon={<DropletIcon />} figure={bloodGroupCard.figure} label="Blood Group"
+                    note={profile.bloodType ? (bloodGroupTag(profile.bloodType) ?? "Confirmed by test") : "Tested when you give"}
+                    figureClassName={profile.bloodType ? "" : "dd-stat-figure--text"} />
               {/* One segment per month of the last 12, lit where they gave. */}
               <Stat tone="navy" icon={<GiftIcon />} figure={profile.totalDonations.toLocaleString()} label="Donations"
                     note={profile.firstDonationDate ? `Since ${formatMonthYear(profile.firstDonationDate)}` : "No donations yet"}
@@ -1389,6 +1449,15 @@ function BookingDialog({ onClose, onBooked, onRefused }) {
 }
 
 /* ================= PIECES ================= */
+/**
+ * The one blood-group fact worth a badge: O- is the universal donor, AB+ the universal recipient.
+ */
+function bloodGroupTag(bloodType) {
+  if (bloodType === "O-") return "Universal Donor";
+  if (bloodType === "AB+") return "Universal Recipient";
+  return null;
+}
+
 /**
  * A summary card, as on the Admin Dashboard: figure, label and note on the card's own colour, the icon on the right.
  * With onOpen the whole card is a button (a chevron in its corner says so), as the Milestone card opens Certificate.

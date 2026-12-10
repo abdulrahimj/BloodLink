@@ -1,0 +1,207 @@
+/*
+ * The Donor Portal's Donation History page (Business Rule 40): four summary cards (styled as the dashboard's), then a
+ * timeline of every donation grouped by year beside two small summaries, By year and Where you gave. From 1100 × 720
+ * up it fits the window and the timeline scrolls inside its panel; below that the page scrolls, and phones stack it.
+ * Logic and wording in lib/donationHistory.js; the page's tokens (--navy, --line, …) come from DonorPortal.jsx.
+ */
+
+.dn-root .dh-view {
+  --dd-gap: clamp(8px, .8vw, 14px);
+  flex: 1 1 auto; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; gap: clamp(8px, 1.1vh, 14px);
+  overflow-y: auto; overflow-x: hidden; padding: 0 2px 2px 0;
+}
+.dn-root.dn-root .dn-stats.dh-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dn-root .dh-body {
+  flex: 1 0 auto; min-height: 0; display: grid; gap: clamp(8px, .8vw, 14px);
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 22vw, 320px); align-items: start;
+}
+
+/* ===== PANELS: white, rounded, a soft shadow (the dashboard's chart cards) ===== */
+.dn-root .dh-panel {
+  min-width: 0; background: #FFF; border-radius: 16px; border: 1px solid rgba(28,58,94,.08);
+  box-shadow: 0 1px 2px rgba(17,24,39,.04), 0 8px 22px -6px rgba(28,58,94,.12), inset 0 1px 0 #FFF;
+}
+
+/* ===== THE TIMELINE ===== */
+.dn-root .dh-records { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.dn-root .dh-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: clamp(10px, 1.4vh, 14px) clamp(14px, 1.2vw, 20px); border-bottom: 1px solid var(--line);
+}
+.dn-root .dh-heading { min-width: 0; }
+.dn-root .dh-title { margin: 0; font-size: clamp(15px, 1.1vw, 17px); font-weight: 800; letter-spacing: -.01em; color: #111827; }
+.dn-root .dh-sub { margin: 1px 0 0; font-size: 12px; color: var(--ink-muted); }
+.dn-root .dh-filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+
+/* Years as a row of pills: the chosen one navy. */
+.dn-root .dh-years {
+  display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: #F1F3F6;
+  max-width: 100%; overflow-x: auto; scrollbar-width: none;
+}
+.dn-root .dh-years::-webkit-scrollbar { display: none; }
+.dn-root .dh-years button {
+  flex: 0 0 auto; border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700;
+  color: #4B5563; padding: 5px 11px; border-radius: 999px; white-space: nowrap;
+}
+.dn-root .dh-years button:hover { color: var(--navy); background: rgba(28,58,94,.06); }
+.dn-root .dh-years button[aria-pressed="true"] { background: var(--navy); color: #FFF; box-shadow: 0 2px 6px -2px rgba(28,58,94,.5); }
+.dn-root .dh-select select {
+  font: inherit; font-size: 12px; font-weight: 700; color: #1F2937; cursor: pointer;
+  padding: 6px 28px 6px 12px; border-radius: 999px; border: 1px solid var(--line); background-color: #FFF;
+  appearance: none; -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, #6B7280 50%), linear-gradient(135deg, #6B7280 50%, transparent 50%);
+  background-position: calc(100% - 15px) 52%, calc(100% - 10px) 52%; background-size: 5px 5px; background-repeat: no-repeat;
+}
+.dn-root .dh-select select:hover { border-color: rgba(28,58,94,.35); }
+.dn-root .dh-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.dn-root .dh-years button:focus-visible, .dn-root .dh-select select:focus-visible, .dn-root .dh-banks button:focus-visible,
+.dn-root .dh-active button:focus-visible, .dn-root .dh-clear:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+
+/* The bank chosen under "Where you gave", with a way back to every bank. */
+.dn-root .dh-active {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin: 10px clamp(14px, 1.2vw, 20px) 0; padding: 7px 8px 7px 12px; border-radius: 10px;
+  background: #F4F6FA; font-size: 12.5px; color: #374151;
+}
+.dn-root .dh-active i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }
+.dn-root .dh-active button {
+  border: 1px solid var(--line); background: #FFF; border-radius: 999px; padding: 4px 10px; cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 700; color: var(--navy);
+}
+
+.dn-root .dh-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px clamp(14px, 1.2vw, 20px) 12px; }
+.dn-root .dh-year + .dh-year { margin-top: 4px; }
+.dn-root .dh-year-head {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; gap: 10px; margin: 0;
+  padding: 10px 0 6px; background: linear-gradient(#FFF 80%, rgba(255,255,255,0));
+}
+.dn-root .dh-year-head span { font-size: 15px; font-weight: 800; color: var(--navy); letter-spacing: -.01em; }
+.dn-root .dh-year-head small { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+
+/* One donation: the date tile on a line joining the year's donations, the bank and day, then its tags. */
+.dn-root .dh-list { list-style: none; margin: 0; padding: 0; position: relative; }
+.dn-root .dh-list::before {
+  content: ""; position: absolute; left: 23px; top: 18px; bottom: 18px; width: 2px; border-radius: 1px;
+  background: linear-gradient(rgba(200,16,46,.28), rgba(200,16,46,.08));
+}
+.dn-root .dh-item {
+  position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 14px;
+  padding: 7px 8px 7px 0; border-radius: 12px; transition: background-color .15s ease;
+}
+.dn-root .dh-item:hover { background: #F8F9FB; }
+.dn-root .dh-date {
+  position: relative; z-index: 1; width: 48px; height: 50px; border-radius: 12px; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; background: #FFF;
+  box-shadow: inset 0 0 0 1px rgba(200,16,46,.2), 0 4px 10px -6px rgba(200,16,46,.45);
+}
+.dn-root .dh-date-month {
+  width: 100%; text-align: center; padding: 2px 0 1px; background: linear-gradient(135deg, #A50E26, #D8344E);
+  color: #FFF; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+}
+.dn-root .dh-date-day { flex: 1 1 auto; display: grid; place-items: center; font-size: 19px; font-weight: 800; color: #111827; line-height: 1; }
+.dn-root .dh-item-main { min-width: 0; }
+.dn-root .dh-item-bank { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 700; color: #111827; min-width: 0; }
+.dn-root .dh-item-bank i { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; }
+.dn-root .dh-item-bank span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dn-root .dh-item-when { margin-top: 2px; font-size: 12px; color: var(--ink-muted); display: flex; flex-wrap: wrap; column-gap: 6px; }
+.dn-root .dh-item-gap::before { content: "·"; margin-right: 6px; }
+.dn-root .dh-item-tags { display: flex; align-items: center; gap: 6px; }
+.dn-root .dh-tag {
+  padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap;
+  background: #F1F3F6; color: #374151;
+}
+.dn-root .dh-tag--group { background: #FDECEF; color: #A50E26; }
+.dn-root .dh-num { min-width: 46px; text-align: right; font-size: 11.5px; font-weight: 700; color: #9CA3AF; white-space: nowrap; }
+
+/* Nothing recorded, or nothing matching. */
+.dn-root .dh-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  padding: clamp(28px, 6vh, 56px) 16px; color: var(--ink-muted); font-size: 13px;
+}
+.dn-root .dh-empty strong { color: #111827; font-size: 14px; }
+.dn-root .dh-empty span:not(.dh-empty-icon) { max-width: 340px; line-height: 1.45; }
+.dn-root .dh-empty-icon {
+  width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 4px;
+  color: var(--navy); background: #E9EFF6; box-shadow: inset 0 0 0 1px rgba(28,58,94,.14);
+}
+.dn-root .dh-empty-icon svg { width: 20px; height: 20px; }
+.dn-root .dh-clear {
+  margin-top: 6px; border: 0; border-radius: 999px; padding: 7px 14px; cursor: pointer;
+  font: inherit; font-size: 12.5px; font-weight: 700; color: #FFF; background: var(--navy);
+}
+
+/* ===== BESIDE IT: By year and Where you gave ===== */
+.dn-root .dh-side { display: flex; flex-direction: column; gap: clamp(8px, .8vw, 14px); min-width: 0; min-height: 0; }
+.dn-root .dh-mini { padding: clamp(10px, 1.4vh, 14px) clamp(12px, 1vw, 16px); min-height: 0; overflow-y: auto; }
+.dn-root .dh-mini-title { display: flex; align-items: center; gap: 9px; margin: 0 0 10px; font-size: 14px; font-weight: 800; color: #111827; }
+.dn-root .dh-mini-icon { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; }
+.dn-root .dh-mini-icon svg { width: 15px; height: 15px; }
+.dn-root .dh-mini-icon--navy { color: #1C3A5E; background: #E9EFF6; box-shadow: inset 0 0 0 1px rgba(28,58,94,.14); }
+.dn-root .dh-mini-icon--wine { color: #6B3442; background: #F6ECEF; box-shadow: inset 0 0 0 1px rgba(107,52,66,.16); }
+.dn-root .dh-mini-icon--red { color: #A50E26; background: #FDECEF; box-shadow: inset 0 0 0 1px rgba(200,16,46,.16); }
+.dn-root .dh-mini-empty { margin: 0; font-size: 12.5px; color: var(--ink-muted); }
+.dn-root .dh-facts { margin: 0; display: flex; flex-direction: column; }
+.dn-root .dh-facts div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 0; }
+.dn-root .dh-facts div + div { border-top: 1px dashed var(--line); }
+.dn-root .dh-facts dt { font-size: 12px; color: var(--ink-muted); font-weight: 600; white-space: nowrap; }
+.dn-root .dh-facts dd { margin: 0; font-size: 12.5px; font-weight: 800; color: #111827; text-align: right; }
+.dn-root .dh-mini-hint { margin: 8px 0 0; font-size: 11.5px; color: var(--ink-muted); }
+
+.dn-root .dh-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.dn-root .dh-bars li { display: grid; grid-template-columns: 38px minmax(0, 1fr) 22px; align-items: center; gap: 8px; }
+.dn-root .dh-bar-label { font-size: 12px; font-weight: 700; color: #4B5563; }
+.dn-root .dh-bar-track { height: 8px; border-radius: 4px; background: #F1F3F6; overflow: hidden; }
+.dn-root .dh-bar-fill { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #1C3A5E, #3A6190); }
+.dn-root .dh-bar-value { text-align: right; font-size: 12.5px; font-weight: 800; color: #111827; }
+
+.dn-root .dh-banks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dn-root .dh-banks button {
+  width: 100%; display: flex; flex-direction: column; gap: 6px; text-align: left; cursor: pointer;
+  border: 1px solid transparent; background: #F8F9FB; border-radius: 10px; padding: 8px 10px; font: inherit;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.dn-root .dh-banks button:hover { border-color: rgba(28,58,94,.18); background: #FFF; }
+.dn-root .dh-banks button[aria-pressed="true"] { border-color: var(--navy); background: #FFF; box-shadow: 0 3px 10px -6px rgba(28,58,94,.5); }
+.dn-root .dh-bank-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.dn-root .dh-bank-row i { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; }
+.dn-root .dh-bank-name { flex: 1 1 auto; min-width: 0; font-size: 12.5px; font-weight: 700; color: #111827; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dn-root .dh-bank-count { flex: 0 0 auto; font-size: 12px; font-weight: 700; color: #4B5563; }
+.dn-root .dh-bank-track { height: 5px; border-radius: 3px; background: #E9ECF1; overflow: hidden; }
+.dn-root .dh-bank-track span { display: block; height: 100%; border-radius: 3px; }
+
+/* ===== FITS THE WINDOW from 1100 × 720: the timeline scrolls inside its panel ===== */
+@media (min-width: 1100px) and (min-height: 720px) {
+  .dn-root .dh-view { overflow: hidden; }
+  .dn-root .dh-body { flex: 1 1 0; align-items: stretch; }
+  .dn-root .dh-side { overflow-y: auto; padding-bottom: 2px; }
+  .dn-root .dh-side > .dh-mini { flex: 0 0 auto; overflow: visible; }
+}
+
+/* ===== TABLETS AND PHONES ===== */
+@media (max-width: 1024px) {
+  .dn-root.dn-root .dn-stats.dh-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dn-root .dh-body { grid-template-columns: minmax(0, 1fr); }
+  .dn-root .dh-side { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+}
+@media (max-width: 760px) {
+  .dn-root .dh-view { overflow: visible; flex: 0 0 auto; }
+  .dn-root.dn-root .dn-stats.dh-stats > :last-child { grid-column: auto; }
+  .dn-root .dh-side { grid-template-columns: minmax(0, 1fr); }
+  .dn-root .dh-head { align-items: flex-start; flex-direction: column; }
+  .dn-root .dh-filters { width: 100%; }
+}
+@media (max-width: 560px) {
+  .dn-root .dh-item { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: start; }
+  .dn-root .dh-date { width: 44px; height: 46px; }
+  .dn-root .dh-list::before { left: 21px; }
+  .dn-root .dh-item-tags { grid-column: 2; flex-wrap: wrap; }
+  .dn-root .dh-item-when { flex-direction: column; }
+  .dn-root .dh-item-gap::before { content: none; }
+  .dn-root .dh-item-bank span { white-space: normal; }
+  .dn-root .dh-num { min-width: 0; margin-left: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dn-root .dh-item, .dn-root .dh-banks button { transition: none; }
+}

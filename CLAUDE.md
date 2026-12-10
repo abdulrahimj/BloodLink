@@ -1995,9 +1995,17 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       relative to today).
 40. **The Donor Portal has Donation History, Donation Appeals and Certificate pages.** Added December 2026. No migration.
     Sidebar: Dashboard, Donation History, Donation Appeals, Certificate, Settings ("My Impact" was removed).
-    - **Donation History** reads the existing `GET /api/donors/me/donations` (the donor's own, newest first): totals from the
-      profile (donations and units), then each donation's date, tested blood group, units and bank. Dates only: a donation
-      has no time.
+    - **Donation History** reads the existing `GET /api/donors/me/donations` (the donor's own, newest first). Redesigned in
+      December 2026 (styles in `donationHistory.css`, logic and wording in `lib/donationHistory.js`, tested): four summary
+      cards (Donations with "Since <Mon year>", Units Given with about how many litres, Blood Banks with the one most given
+      at, Last Donation with how many days ago); then a timeline of every donation grouped by year, newest first, each with
+      a date tile, the bank (its dashboard colour), the weekday and date, the days since the one before ("243 days
+      later", "Your first donation"), the tested blood group, the units and its number ("No. 8"). Filters: year pills, a
+      month menu, and a bank chosen under **Where you gave**. Beside it: **By year** (a bar per year from the first to
+      this one), **Where you gave** (each bank's count and share; choosing one shows only its donations) and
+      **Highlights** (first donation, about how often, busiest year). From 1100 × 720 the page fits the window and the
+      timeline scrolls inside its panel; tablets put the three small panels under it, phones stack everything. Dates only:
+      a donation has no time.
     - **Donation Appeals: `GET /api/notifications/appeals`** → every DONATION_APPEAL addressed to the caller, newest first,
       each with `bloodType` and `bloodBankName` (two fields appended to `NotificationResponse`, null on other types and on
       appeals V21 could not attribute). **`GET /api/notifications/unread-appeal-count`** → `{ unreadCount }`, unread appeals
@@ -2073,11 +2081,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       row, from the token. Tested in `DonorGroupNeedIT`.
     - **Frontend (`pages/DonorPortal.jsx`, charts in `components/DonorDashboardCharts.jsx`, styles in `donorDashboard.css`,
       figures and wording in `lib/donorDashboard.js`, tested).** Top to bottom:
-      - **Five summary cards** in the portals' colours, styled as the Admin Dashboard's `.ad-stat`, each with a small picture
+      - **Five summary cards** in the portals' colours, styled as the Admin Dashboard's `.ad-stat`, all but the first with a small picture
         along its foot (`Stat`'s `foot`; logic in `lib/donorDashboard.js`, tested):
-        **Blood Group** ("Gives to 4 groups" and a chip per group its red cells can be given to, the donor's own in solid
-        white: `RED_CELL_RECIPIENTS`, `bloodGroupGiving`; O- "Universal donor", AB+ "Gives to AB+ only"; "Not recorded" /
-        "Tested when you give" and a dashed "Not tested yet" chip until a bank tests it); **Donations** ("Since <Mon year>"
+        **Blood Group** (no picture, by the project owner's choice: "Confirmed by test", or "Universal Donor" for O- and
+        "Universal Recipient" for AB+; "Not recorded" / "Tested when you give" until a bank tests it); **Donations** ("Since <Mon year>"
         and twelve segments, one per month of the last 12, lit where they gave); **Certificate** ("3 of 5" and "2 more
         donations" in amber, "Earned" in green, five segments lit one per donation, `milestoneSegments`; the card opens
         Certificate, Business Rule 40); **Units Given** ("About 1.4 litres in all", a unit counted as 450 ml,

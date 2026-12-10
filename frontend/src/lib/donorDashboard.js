@@ -302,40 +302,8 @@ export function milestoneSummary(milestone, goal = 5) {
   };
 }
 
-/**
- * Whose blood a donor's red cells can be given to, by ABO and RhD group: O- to everyone, AB+ to AB+ alone. The
- * standard red-cell compatibility table, shown on the Blood Group card so the donor sees who their group can help.
- */
-export const RED_CELL_RECIPIENTS = {
-  "O-": ["O-", "O+", "A-", "A+", "B-", "B+", "AB-", "AB+"],
-  "O+": ["O+", "A+", "B+", "AB+"],
-  "A-": ["A-", "A+", "AB-", "AB+"],
-  "A+": ["A+", "AB+"],
-  "B-": ["B-", "B+", "AB-", "AB+"],
-  "B+": ["B+", "AB+"],
-  "AB-": ["AB-", "AB+"],
-  "AB+": ["AB+"],
-};
-
 /** About how much one unit of whole blood is, in millilitres (a standard 450 ml bag). */
 export const WHOLE_BLOOD_UNIT_ML = 450;
-
-/**
- * The Blood Group card's note and chips: "Gives to 4 groups" with a chip per group (their own first, so it can be
- * highlighted). O- reads "Universal donor" with one "All 8 groups" chip, since eight chips would not fit; a donor
- * with no tested group gets one dashed "Not tested yet" chip.
- */
-export function bloodGroupGiving(bloodType) {
-  const recipients = RED_CELL_RECIPIENTS[bloodType];
-  if (!recipients) {
-    return { note: "Tested when you give", chips: [{ label: "Not tested yet", kind: "pending" }] };
-  }
-  if (bloodType === "O-") {
-    return { note: "Universal donor", chips: [{ label: "All 8 groups", kind: "self" }] };
-  }
-  const note = recipients.length === 1 ? `Gives to ${bloodType} only` : `Gives to ${recipients.length} groups`;
-  return { note, chips: recipients.map((group) => ({ label: group, kind: group === bloodType ? "self" : "other" })) };
-}
 
 /**
  * The Units Given card: about how much blood that is ("About 1.4 litres in all"; under a litre in ml) and the

@@ -34,14 +34,6 @@
 .dn-root .dd-meter-bar { flex: 1 1 auto; height: 6px; border-radius: 3px; background: rgba(255,255,255,.22); overflow: hidden; }
 .dn-root .dd-meter-bar span { display: block; height: 100%; border-radius: inherit; background: #FFF; box-shadow: 0 0 6px rgba(255,255,255,.55); }
 
-/* Chips: who the blood group can be given to, the donor's own group in solid white. */
-.dn-root .dd-stat-chips { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
-.dn-root .dd-stat-chips span {
-  flex: 0 0 auto; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; line-height: 15px;
-  background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,.32); white-space: nowrap;
-}
-.dn-root .dd-stat-chips span.is-self { background: #FFF; color: var(--summary-dark); box-shadow: none; }
-.dn-root .dd-stat-chips span.is-pending { background: transparent; box-shadow: none; outline: 1px dashed rgba(255,255,255,.6); outline-offset: -1px; font-weight: 700; }
 
 /* A small frosted label: "2 this year" on Units Given. */
 .dn-root .dd-stat-caption {

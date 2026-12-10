@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  appealAnswer, appealColumns, appealTally, bankShares, bloodGroupGiving, daysBetween, describeGroupNeed, describeRecovery,
+  appealAnswer, appealColumns, appealTally, bankShares, daysBetween, describeGroupNeed, describeRecovery,
   describeRecoveryText, describeTrend, formatDay, formatMonthYear, latestAppeal, milestoneSegments, milestoneSummary,
-  monthlyDonationSeries, nextDonationCard, RED_CELL_RECIPIENTS, recoveryBands, unitsSummary,
+  monthlyDonationSeries, nextDonationCard, recoveryBands, unitsSummary,
 } from "./donorDashboard.js";
 
 test("days are counted in UTC whole days", () => {
@@ -174,24 +174,6 @@ test("the milestone card counts towards five donations", () => {
   assert.deepEqual(milestoneSummary({ progress: 5, earned: true }),
     { percent: 100, figure: "Earned", note: "View and print it" });
   assert.equal(milestoneSummary(null).figure, "0 of 5");
-});
-
-test("the blood group card lists who the donor's red cells can be given to, their own group first", () => {
-  assert.deepEqual(bloodGroupGiving("O+"), {
-    note: "Gives to 4 groups",
-    chips: [{ label: "O+", kind: "self" }, { label: "A+", kind: "other" }, { label: "B+", kind: "other" },
-      { label: "AB+", kind: "other" }],
-  });
-  assert.equal(bloodGroupGiving("A+").note, "Gives to 2 groups");
-  assert.equal(bloodGroupGiving("AB+").note, "Gives to AB+ only");
-  assert.deepEqual(bloodGroupGiving("O-"), { note: "Universal donor", chips: [{ label: "All 8 groups", kind: "self" }] });
-  assert.deepEqual(bloodGroupGiving(null).chips, [{ label: "Not tested yet", kind: "pending" }]);
-  assert.equal(bloodGroupGiving(null).note, "Tested when you give");
-  // Every group can be given to its own group and to AB+, the universal recipient.
-  Object.entries(RED_CELL_RECIPIENTS).forEach(([group, recipients]) => {
-    assert.ok(recipients.includes(group), group);
-    assert.ok(recipients.includes("AB+"), group);
-  });
 });
 
 test("the units card says about how much blood that is and counts this year's units", () => {
