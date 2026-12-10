@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   appealAnswer, appealColumns, appealTally, bankShares, daysBetween, describeGroupNeed, describeRecovery,
-  describeRecoveryText, describeTrend, formatDay, formatMonthYear, latestAppeal, milestoneSegments, milestoneSummary,
+  describeRecoveryText, describeTrend, formatDay, formatMonthYear, latestAppeal,
   monthlyDonationSeries, nextDonationCard, recoveryBands, unitsSummary,
 } from "./donorDashboard.js";
 
@@ -167,15 +167,6 @@ test("the group gauge shows the server's level, one citywide figure, and never r
   assert.deepEqual(describeGroupNeed(null), { state: "unknown" });
 });
 
-test("the milestone card counts towards five donations", () => {
-  assert.deepEqual(milestoneSummary({ progress: 3, earned: false }),
-    { percent: 60, figure: "3 of 5", note: "2 more donations" });
-  assert.equal(milestoneSummary({ progress: 4, earned: false }).note, "1 more donation");
-  assert.deepEqual(milestoneSummary({ progress: 5, earned: true }),
-    { percent: 100, figure: "Earned", note: "View and print it" });
-  assert.equal(milestoneSummary(null).figure, "0 of 5");
-});
-
 test("the units card says about how much blood that is and counts this year's units", () => {
   const history = [
     { donationDate: "2026-12-04", unitsDonated: 1 },
@@ -189,8 +180,3 @@ test("the units card says about how much blood that is and counts this year's un
   assert.equal(unitsSummary(history, 3, "2027-01-02").caption, "0 this year");
 });
 
-test("the certificate card lights one of five segments per donation", () => {
-  assert.deepEqual(milestoneSegments({ progress: 3, earned: false }), [true, true, true, false, false]);
-  assert.deepEqual(milestoneSegments({ progress: 5, earned: true }), [true, true, true, true, true]);
-  assert.deepEqual(milestoneSegments(null), [false, false, false, false, false]);
-});

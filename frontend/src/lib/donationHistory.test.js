@@ -37,7 +37,6 @@ test("filters narrow by year, month and bank, and the timeline groups by year, n
   assert.deepEqual(donationYears(HISTORY), ["2026", "2025", "2023"]);
   assert.equal(filterDonations(numbered, { year: "2026" }).length, 2);
   assert.equal(filterDonations(numbered, { month: "01" }).length, 1);
-  assert.deepEqual(filterDonations(numbered, { bank: HOLY }).map((d) => d.number), [2]);
   assert.equal(filterDonations(numbered, {}).length, 4);
   const groups = groupByYear(numbered);
   assert.deepEqual(groups.map((g) => [g.year, g.count, g.units]), [["2026", 2, 2], ["2025", 1, 2], ["2023", 1, 1]]);

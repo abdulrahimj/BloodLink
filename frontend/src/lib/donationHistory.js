@@ -1,6 +1,7 @@
 /*
  * The Donor Portal's Donation History page (Business Rule 40): the donor's own donations, read from
- * GET /api/donors/me/donations, grouped by year as a timeline, with filters and two small summaries beside it.
+ * GET /api/donors/me/donations, grouped by year as a timeline with filters; also the dashboard's By year and
+ * Highlights cards, worked out from the same list.
  * Everything here is worked out from that list; a donation has a date but no time, so every date is a calendar
  * day (UTC). Bank colours come from bankShares, so a bank keeps the colour it has on the dashboard's donut.
  */
@@ -57,12 +58,11 @@ export function donationYears(history) {
     .sort((a, b) => b.localeCompare(a));
 }
 
-/** The donations matching the filters: year "2026", month "01".."12" and a bank's name; an empty value means any. */
-export function filterDonations(donations, { year = "", month = "", bank = "" } = {}) {
+/** The donations matching the filters: year "2026" and month "01".."12"; an empty value means any. */
+export function filterDonations(donations, { year = "", month = "" } = {}) {
   return (Array.isArray(donations) ? donations : []).filter((donation) => {
     const [donationYear, donationMonth] = donation.donationDate.split("-");
-    return (!year || donationYear === year) && (!month || donationMonth === month)
-      && (!bank || donation.bloodBankName === bank);
+    return (!year || donationYear === year) && (!month || donationMonth === month);
   });
 }
 
@@ -89,7 +89,8 @@ export function describeYear(group) {
 }
 
 /**
- * Donations per year from the first year to this one, years with none included, oldest first: the "By year" bars.
+ * Donations per year from the first year to this one, years with none included, oldest first: the dashboard's By
+ * year card.
  * Empty when there are no donations.
  */
 export function donationsPerYear(history, todayIso) {
@@ -139,7 +140,7 @@ export function historyCards(history, todayIso) {
 }
 
 /**
- * The Highlights panel: the first donation's date, the usual time between donations (the average gap, in whole
+ * The dashboard's Highlights card: the first donation's date, the usual time between donations (the average gap, in whole
  * days; null until there are two) and the busiest year (the latest one on a tie). Null when there are none.
  */
 export function historyHighlights(history) {

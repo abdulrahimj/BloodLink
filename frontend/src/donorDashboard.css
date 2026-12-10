@@ -21,6 +21,12 @@
   box-shadow: 0 10px 22px -12px var(--summary-glow), 0 2px 6px rgba(17,24,39,.08), inset 0 1px 0 rgba(255,255,255,.22);
 }
 .dn-root .dd-stat--foot { flex-wrap: wrap; align-content: space-between; row-gap: clamp(6px, .8vh, 9px); }
+.dn-root .dd-stat--foot .dn-stat-copy { flex: 1 1 0; }
+/* Each card measures its own width: under 180px (a 1100px window) the icon steps aside so the notes are not cut short. */
+.dn-root .dd-stats .dn-stat { container-type: inline-size; }
+@container (max-width: 179px) {
+  .dn-root .dd-stats .dn-stat-icon { display: none; }
+}
 .dn-root .dd-stat-foot { flex: 0 0 100%; min-width: 0; height: 17px; display: flex; align-items: center; }
 
 /* Segments: a month each on Donations, a donation each on Certificate. Lit ones are white with a soft glow. */
@@ -131,66 +137,62 @@
 }
 .dn-root .dd-booked svg { width: 15px; height: 15px; }
 
-/* ===== THE THREE CARDS (summary colours, as the Admin Dashboard's stock alerts) ===== */
+/* ===== THE BOOKED VISIT, in the recovery panel's action column (Business Rule 29) ===== */
+.dn-root .dd-visit {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 220px;
+  padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.75); box-shadow: inset 0 0 0 1px rgba(30,127,69,.2);
+}
+.dn-root .dd-visit .dd-booked { padding: 5px 11px; font-size: 12px; margin-bottom: 2px; }
+.dn-root .dd-visit-when { font-size: 13px; font-weight: 800; color: #111827; }
+.dn-root .dd-visit-where { font-size: 12px; color: #4B5563; }
+.dn-root .dd-visit-error { font-size: 11.5px; font-weight: 700; color: #A50E26; }
+.dn-root .dd-visit-cancel, .dn-root .dd-visit-confirm button {
+  cursor: pointer; font: inherit; font-size: 12px; font-weight: 750; color: var(--navy);
+  padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line); background: #FFF; margin-top: 2px;
+}
+.dn-root .dd-visit-cancel:hover, .dn-root .dd-visit-confirm button:hover { background: #F4F6FA; }
+.dn-root .dd-visit-cancel:focus-visible, .dn-root .dd-visit-confirm button:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.dn-root .dd-visit-confirm { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 700; color: #111827; }
+.dn-root .dd-visit-confirm div { display: flex; gap: 6px; }
+.dn-root .dd-visit-confirm button.is-danger { color: #A50E26; border-color: rgba(200,16,46,.3); }
+.dn-root .dd-visit-confirm button:disabled { opacity: .7; cursor: progress; }
+
+/* ===== BESIDE THE RECOVERY PANEL: By year and Highlights, two small white cards ===== */
 .dn-root .dd-side-cards { grid-column: 5; min-width: 0; min-height: 0; display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; }
-/* A summary card that opens a page (Milestone → Certificate): the same lift and corner chevron as the side cards. */
+.dn-root .dd-mini {
+  --tone: #1C3A5E; --tone-soft: #E9EFF6; --tone-ring: rgba(28,58,94,.14);
+  position: relative; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column;
+  padding: 9px 12px; background: #FFF; border-radius: 14px; border: 1px solid rgba(28,58,94,.08);
+  box-shadow: 0 1px 2px rgba(17,24,39,.04), 0 8px 22px -8px rgba(28,58,94,.14);
+}
+.dn-root .dd-mini--red { --tone: #A50E26; --tone-soft: #FDECEF; --tone-ring: rgba(200,16,46,.16); }
+/* A short accent on the top edge, as the chart cards have. */
+.dn-root .dd-mini::after { content: ""; position: absolute; top: 0; left: 14px; width: 34px; height: 3px; border-radius: 0 0 3px 3px; background: var(--tone); }
+.dn-root .dd-mini-title { display: flex; align-items: center; gap: 8px; margin: 0 0 7px; font-size: 13px; font-weight: 800; color: #111827; }
+.dn-root .dd-mini-icon {
+  flex: 0 0 auto; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center;
+  color: var(--tone); background: var(--tone-soft); box-shadow: inset 0 0 0 1px var(--tone-ring);
+}
+.dn-root .dd-mini-icon svg { width: 14px; height: 14px; }
+.dn-root .dd-mini-empty { margin: 0; font-size: 11.5px; line-height: 1.4; color: var(--ink-muted); }
+.dn-root .dd-mini-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: space-around; gap: 5px; flex: 1 1 auto; }
+.dn-root .dd-mini-bars li { display: grid; grid-template-columns: 34px minmax(0, 1fr) 18px; align-items: center; gap: 7px; }
+.dn-root .dd-mini-label { font-size: 11.5px; font-weight: 700; color: #4B5563; }
+.dn-root .dd-mini-track { height: 7px; border-radius: 4px; background: #F1F3F6; overflow: hidden; }
+.dn-root .dd-mini-track span { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #1C3A5E, #3A6190); }
+.dn-root .dd-mini-value { text-align: right; font-size: 12px; font-weight: 800; color: #111827; }
+.dn-root .dd-mini-facts { margin: 0; display: flex; flex-direction: column; justify-content: space-around; flex: 1 1 auto; }
+.dn-root .dd-mini-facts div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 0; line-height: 1.3; }
+.dn-root .dd-mini-facts div + div { border-top: 1px dashed var(--line); }
+.dn-root .dd-mini-facts dt { font-size: 11.5px; font-weight: 600; color: var(--ink-muted); white-space: nowrap; }
+.dn-root .dd-mini-facts dd { margin: 0; font-size: 12px; font-weight: 800; color: #111827; text-align: right; white-space: nowrap; }
+
+/* A summary card that opens a page (Appeals Waiting → Donation Appeals): a lift and a chevron in its corner. */
 .dn-root .dd-stat--link { cursor: pointer; transition: transform .18s ease, box-shadow .18s ease; }
 .dn-root .dd-stat--link:hover { transform: translateY(-1px); box-shadow: 0 14px 26px -12px var(--summary-glow), 0 3px 8px rgba(17,24,39,.1); }
-/* Each card measures its own width: under 230px (a 1100px window) the icon steps aside for the words, as the Admin
-   Dashboard's alert cards do, and so does it on a card holding a button. */
-.dn-root .dd-side-card { container-type: inline-size; }
-.dn-root .dd-side-card {
-  position: relative; min-width: 0; min-height: 64px; display: flex; align-items: center; gap: 10px;
-  padding: 8px 12px; border-radius: var(--radius); overflow: hidden;
-}
-.dn-root .dd-side-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
-/* The figure and title share a line; a title that does not fit moves under the figure whole, never cut short. */
-.dn-root .dd-side-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 7px; min-width: 0; }
-.dn-root .dd-side-value { flex: 0 0 auto; font-size: 21px; font-weight: 800; line-height: 1; letter-spacing: -.02em; white-space: nowrap; }
-.dn-root .dd-side-top h3 {
-  flex: 0 0 auto; max-width: 100%; margin: 0; font-size: 11px; font-weight: 750; letter-spacing: .045em;
-  text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.dn-root .dd-side-sub {
-  font-size: 11.5px; font-weight: 600; line-height: 1.25; color: rgba(255,255,255,.9);
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
-.dn-root .dd-side-error { font-size: 11px; font-weight: 700; }
-.dn-root .dd-side-icon {
-  flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
-  background: rgba(255,255,255,.18); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35);
-}
-.dn-root .dd-side-icon svg { width: 19px; height: 19px; }
-.dn-root .dd-side-button,
-.dn-root .dd-side-confirm button {
-  position: relative; z-index: 2; align-self: flex-start; cursor: pointer;
-  font: inherit; font-size: 11.5px; font-weight: 750; color: var(--navy);
-  padding: 3px 11px; border: 0; border-radius: 999px; background: #FFF;
-}
-.dn-root .dd-side-button:hover, .dn-root .dd-side-confirm button:hover { background: #EEF2F7; }
-.dn-root .dd-side-button:focus-visible, .dn-root .dd-side-confirm button:focus-visible { outline: 2px solid #FFF; outline-offset: 2px; }
-.dn-root .dd-side-top.is-hidden {
-  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
-}
-.dn-root .dd-side-confirm { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 700; line-height: 1.25; }
-.dn-root .dd-side-confirm div { display: flex; gap: 6px; }
-.dn-root .dd-side-confirm button.is-danger { color: #A50E26; }
-.dn-root .dd-side-confirm button:disabled { opacity: .7; cursor: progress; }
-.dn-root .dd-side-track { height: 5px; border-radius: 999px; background: rgba(255,255,255,.28); overflow: hidden; }
-.dn-root .dd-side-track i { display: block; height: 100%; border-radius: inherit; background: #FFF; }
-/* A whole card that opens a page: a transparent button over it, the chevron as its cue. */
-.dn-root .dd-side-card--link { cursor: pointer; transition: transform .18s ease, box-shadow .18s ease; }
-.dn-root .dd-side-card--link:hover { transform: translateY(-1px); box-shadow: 0 14px 26px -12px var(--summary-glow), 0 3px 8px rgba(17,24,39,.1); }
 .dn-root .dd-side-link { position: absolute; inset: 0; z-index: 1; border: 0; background: transparent; cursor: pointer; border-radius: inherit; }
 .dn-root .dd-side-link:focus-visible { outline: 2px solid #FFF; outline-offset: -4px; }
 .dn-root .dd-side-chevron { position: absolute; right: 7px; top: 4px; font-size: 16px; line-height: 1; opacity: .8; }
-.dn-root .dd-side-card--link .dd-side-icon { margin-right: 6px; }
-/* Last in this section so they win over the rules above. */
-.dn-root .dd-side-card--action .dd-side-icon { display: none; }
-@container (max-width: 229px) {
-  .dn-root .dd-side-icon { display: none; }
-  .dn-root .dd-side-card--link .dd-side-copy { padding-right: 8px; }
-}
 
 /* ===== CHARTS: two by two, as .ad-charts ===== */
 .dn-root .dd-charts {
@@ -348,7 +350,8 @@
 /* Short laptop windows: the recovery panel keeps its words, the ring shrinks. */
 @media (min-width: 1100px) and (min-height: 720px) and (max-height: 820px) {
   .dn-root .dd-tip { display: none; }
-  .dn-root .dd-side-card { padding: 6px 10px; min-height: 0; }
+  .dn-root .dd-mini { padding: 7px 11px; }
+  .dn-root .dd-mini-title { margin-bottom: 4px; }
   /* The chart cards' headers tighten so the charts keep their height. */
   .dn-root .dd-panel-icon { width: 28px; border-radius: 9px; }
   .dn-root .dd-panel-head { padding-bottom: 5px; margin-bottom: 4px; }
@@ -361,7 +364,7 @@
   .dn-root .dd-overview { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .dn-root .dd-recovery { grid-column: 1; }
   .dn-root .dd-side-cards { grid-column: 1; grid-template-rows: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dn-root .dd-side-card { min-height: 84px; }
+  .dn-root .dd-mini { min-height: 118px; }
 }
 @media (max-width: 900px) {
   .dn-root .dd-charts { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: minmax(240px, auto); }
@@ -391,7 +394,7 @@
   .dn-root .dd-chart-wrap:has(> svg) { min-height: 190px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dn-root .dd-panel, .dn-root .dd-side-card--link, .dn-root .dd-stat--link, .dn-root .dd-donate { transition: none; }
+  .dn-root .dd-panel, .dn-root .dd-stat--link, .dn-root .dd-donate { transition: none; }
   .dn-root .dd-chart-loading span, .dn-root .dd-live-dot { animation: none; }
   .dn-root .dd-panel-link, .dn-root .dd-panel-link span { transition: none; }
 }

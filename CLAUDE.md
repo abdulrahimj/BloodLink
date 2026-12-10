@@ -87,7 +87,7 @@ calculation so the count shown before confirming is the set actually notified.
 
 Navy `#1C3A5E`, red `#C8102E`, green `#1E7F45` (sufficient/success), amber `#D98A1F` (low/pending),
 typeface Inter. Consistent sidebar navigation with role label under the logo (on desktop, 1025px and wider, the active item is a tab in the page colour joined to the page by an inward curve above and below it, `responsive.css`; the phone menu keeps a white pill), card-based dashboard
-layout, status badges colour-coded by state. The summary cards at the top of every portal (Admin, Blood Bank dashboard and inventory, Hospital, Donor) are gradients in their own palette colour with white text, from `frontend/src/summaryCards.css` (`bl-summary bl-summary--<tone>`), and so are the Admin Dashboard's three stock alert cards (red, amber, wine; green when there is nothing to report, `getAlertCardSummaryColour`) and the Donor Dashboard's two cards beside its recovery panel (Business Rule 42); the text sits on the darker left side so it stays readable (4.5:1, amber included). **Existing components in `/frontend-mockups` already
+layout, status badges colour-coded by state. The summary cards at the top of every portal (Admin, Blood Bank dashboard and inventory, Hospital, Donor) are gradients in their own palette colour with white text, from `frontend/src/summaryCards.css` (`bl-summary bl-summary--<tone>`), and so are the Admin Dashboard's three stock alert cards (red, amber, wine; green when there is nothing to report, `getAlertCardSummaryColour`) and the Donor Dashboard's five (Business Rule 42); the text sits on the darker left side so it stays readable (4.5:1, amber included). **Existing components in `/frontend-mockups` already
 implement this system — reuse and wire them, don't rebuild from scratch.**
 
 ---
@@ -1549,8 +1549,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       written, so a second run or a second server sends nothing; a suspended donor is skipped and not stamped. Each
       step is its own transaction and a failure is logged without stopping the other.
     - **Frontend.** Donor Portal: "Book a Donation" opens a form (blood bank list, date limited to today..+30 in UTC,
-      Morning/Afternoon, then "Book a donation at X on 31 Oct 2026, morning?"); after booking, a card shows the visit
-      with Cancel and a confirmation ("Cancel your donation visit to X on …?"). A 409 re-reads the profile and booking.
+      Morning/Afternoon, then "Book a donation at X on 31 Oct 2026, morning?"); after booking, the dashboard's Recovery &
+      Eligibility panel shows the visit with Cancel visit and a confirmation ("Cancel this visit?", Business Rule 42). A 409 re-reads the profile and booking.
       Bell dots: booked green, cancelled navy, reminder amber. Blood Bank Dashboard: the left column is Blood Inventory
       (at the height of its rows) with Upcoming Donation Visits under it (compact rows, about five shown, then it
       scrolls; empty: "No upcoming visits"); the right column is Incoming Hospital Requests at full height. On phones and
@@ -2001,11 +2001,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       at, Last Donation with how many days ago); then a timeline of every donation grouped by year, newest first, each with
       a date tile, the bank (its dashboard colour), the weekday and date, the days since the one before ("243 days
       later", "Your first donation"), the tested blood group, the units and its number ("No. 8"). Filters: year pills, a
-      month menu, and a bank chosen under **Where you gave**. Beside it: **By year** (a bar per year from the first to
-      this one), **Where you gave** (each bank's count and share; choosing one shows only its donations) and
-      **Highlights** (first donation, about how often, busiest year). From 1100 × 720 the page fits the window and the
-      timeline scrolls inside its panel; tablets put the three small panels under it, phones stack everything. Dates only:
-      a donation has no time.
+      month menu. The page is the record only, the whole width: summaries live on the dashboard (the project owner's
+      decision), whose By year and Highlights cards come from the same file. From 1100 × 720 the page fits the window and
+      the timeline scrolls inside its panel; phones stack everything. Dates only: a donation has no time.
     - **Donation Appeals: `GET /api/notifications/appeals`** → every DONATION_APPEAL addressed to the caller, newest first,
       each with `bloodType` and `bloodBankName` (two fields appended to `NotificationResponse`, null on other types and on
       appeals V21 could not attribute). **`GET /api/notifications/unread-appeal-count`** → `{ unreadCount }`, unread appeals
@@ -2085,21 +2083,26 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
         along its foot (`Stat`'s `foot`; logic in `lib/donorDashboard.js`, tested):
         **Blood Group** (no picture, by the project owner's choice: "Confirmed by test", or "Universal Donor" for O- and
         "Universal Recipient" for AB+; "Not recorded" / "Tested when you give" until a bank tests it); **Donations** ("Since <Mon year>"
-        and twelve segments, one per month of the last 12, lit where they gave); **Certificate** ("3 of 5" and "2 more
-        donations" in amber, "Earned" in green, five segments lit one per donation, `milestoneSegments`; the card opens
-        Certificate, Business Rule 40); **Units Given** ("About 1.4 litres in all", a unit counted as 450 ml,
+        and twelve segments, one per month of the last 12, lit where they gave); **Appeals Waiting** (red while any is
+        unanswered, green otherwise; the newest one's group and bank, and "Latest 2 hrs ago"; the card opens Donation
+        Appeals); **Units Given** ("About 1.4 litres in all", a unit counted as 450 ml,
         `WHOLE_BLOOD_UNIT_ML`, and a "2 this year" chip for the UTC calendar year, `unitsSummary`); **Next Donation** (amber
         "N days" and the date while recovering, green "Now" when eligible, and a bar filling as the 90 days pass).
-        There is no "lives helped" figure: a donor cannot know whose life their blood saved (the project owner's decision).
+        There is no "lives helped" figure: a donor cannot know whose life their blood saved (the project owner's decision),
+        and no Certificate card (removed in December 2026; the Certificate page is in the sidebar). A card under 180px wide (a
+        1100px window, or a phone) drops its icon so its words are not cut short.
       - **Recovery & Eligibility**, a large panel: a ring (the share of the 90 days passed and the days left, or a green tick
         once eligible), a line of words, a timeline (last donation, today, eligible from), a care tip, and the **Donate** button
-        (Business Rule 29's booking form) while eligible with no visit booked ("Visit booked" once one is). A donor who never
+        (Business Rule 29's booking form) while eligible with no visit booked. Once one is booked, the same place shows it:
+        "Visit booked", the date and half-day, the bank, and Cancel visit with a short confirmation ("Cancel this visit?",
+        Keep it / Yes, cancel); this replaced the Next Visit card. A donor who never
         gave sees "You can donate now" and three steps (book, tested, give). Eligibility is the server's `eligibilityStatus`
         and `eligibleSince` (Business Rule 2); the browser only counts the days between, in UTC.
-      - **Two cards beside it**, exactly as wide as the last summary card: **Next Visit** (the booking, with Cancel visit and a
-        short confirmation; Donate when eligible; "You can book from <date>" while recovering) and **Appeals Waiting** (red
-        while any is unanswered, with the newest; opens Donation Appeals). A card under 230px wide, or holding a button, drops
-        its icon.
+      - **Two small white cards beside it**, exactly as wide as the last summary card (the project owner's choice, December
+        2026, moved from Donation History): **By year** (a bar per year for the latest three years, newest first, with the
+        count; `donationsPerYear` in `lib/donationHistory.js`) and **Highlights** (first donation, the usual gap between
+        donations and the busiest year, `historyHighlights`; the gap row appears from the second donation). Each has a short
+        empty message before the first donation.
       - **Four chart cards, two by two**, each a `ChartPanel`: a tinted icon tile, the title with a one-line explanation under
         it, a chip or a pill link ("View history ›", "View appeals ›") on the right, a hairline under the header, a short
         accent on the top edge and a soft wash in the corner, all in the card's tone (trend red, appeals wine, where you gave
@@ -2190,12 +2193,12 @@ listed so nothing is forgotten when the chapters are next revised.
   account's photo" (administrator); a fifteenth notification type and the AVATAR_REMOVED_BY_ADMIN audit action; the privacy
   narrative: photos re-encoded on the server and seen only by their holder and administrators.
 - **Chapters 3, 4 and 5 — use cases and narrative for the donor dashboard (Business Rule 42).** "View my dashboard" for the
-  donor: recovery countdown, next visit, appeals, milestone, donation trend, where they gave, answers to appeals, and how much
+  donor: recovery countdown and booked visit, appeals waiting, donations by year, highlights, donation trend, where they gave, answers to appeals, and how much
   of their blood group Makeni holds (citywide only, no bank named).
 
 ## Actors (roles) and what each can do
 
-- **Donor** — view own profile/history/eligibility (the blood group as a blood bank recorded it, Business Rule 28), accept donation appeals while eligible (Business Rule 25), book one donation visit at a time while eligible and cancel it (Business Rule 29), see every appeal they were sent on Donation Appeals with an unread count, and print a five-donation milestone certificate (Business Rule 40); see on their dashboard their recovery countdown, next visit, appeals waiting, milestone progress, donation trend, where they gave, how they answered appeals, and how much of their own blood group Makeni holds, citywide (Business Rule 42)
+- **Donor** — view own profile/history/eligibility (the blood group as a blood bank recorded it, Business Rule 28), accept donation appeals while eligible (Business Rule 25), book one donation visit at a time while eligible and cancel it (Business Rule 29), see every appeal they were sent on Donation Appeals with an unread count, and print a five-donation milestone certificate (Business Rule 40); see on their dashboard their recovery countdown and booked visit, appeals waiting, donations by year and highlights, donation trend, where they gave, how they answered appeals, and how much of their own blood group Makeni holds, citywide (Business Rule 42)
 - **Hospital Staff** — submit blood requests, track their hospital's requests including how many units have arrived and from which banks (Business Rule 20), cancel their hospital's open requests with a reason (Business Rule 35), look back over its finished requests on Request history (Business Rule 36), view live inventory across blood banks (read-only; per bank and group on Blood Availability), view a report of its own requests over a date range (Business Rule 38)
 - **Blood Bank/Lab Staff** — manage own bank's inventory, batch by batch (each batch with its own expiry date; view their own bank's batches and each batch's history, and write units off a batch with a reason — Business Rule 24; every stock change — adding, writing off, recording donations, contributing — is theirs alone, Business Rule 8), contribute units to incoming requests or decline them (Business Rule 20), look back over the finished requests their bank contributed to or declined on Request history (Business Rule 36), send donation appeals and be told when a donor accepts one (Business Rule 25), be told daily of their bank's batches 7 days from expiry and of expired batches still to write off (Business Rule 26), view the roster of donors who have given at their own bank and each one's donation history there (Business Rule 21), set or correct any donor's blood group from a test — when recording a donation or by hand with a note (Business Rule 28), see their bank's upcoming booked donation visits and be told when one is booked or cancelled (Business Rule 29), view their own bank's stock, requests, donations and donors reports with CSV export (Business Rule 37)
 - **Administrator** — create staff and administrator accounts (Business Rule 14), add new blood banks and

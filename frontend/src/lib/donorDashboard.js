@@ -288,20 +288,6 @@ export function describeGroupNeed(need) {
   };
 }
 
-/** The Certificate summary card: progress towards the five-donation certificate (Business Rule 40), e.g. "3 of 5" and "2 more donations". */
-export function milestoneSummary(milestone, goal = 5) {
-  if (milestone?.earned) {
-    return { percent: 100, figure: "Earned", note: "View and print it" };
-  }
-  const progress = Math.max(0, Math.min(goal, milestone?.progress ?? 0));
-  const left = goal - progress;
-  return {
-    percent: Math.round((progress / goal) * 100),
-    figure: `${progress} of ${goal}`,
-    note: plural(left, "more donation"),
-  };
-}
-
 /** About how much one unit of whole blood is, in millilitres (a standard 450 ml bag). */
 export const WHOLE_BLOOD_UNIT_ML = 450;
 
@@ -320,14 +306,6 @@ export function unitsSummary(history, totalUnits, todayIso) {
     .filter((donation) => isIsoDate(donation?.donationDate) && donation.donationDate.slice(0, 4) === year)
     .reduce((sum, donation) => sum + (Number(donation.unitsDonated) || 0), 0);
   return { note, thisYear, caption: `${thisYear} this year` };
-}
-
-/**
- * The Certificate card's five segments: one lit per donation towards the certificate, all five once it is earned.
- */
-export function milestoneSegments(milestone, goal = 5) {
-  const lit = milestone?.earned ? goal : Math.max(0, Math.min(goal, milestone?.progress ?? 0));
-  return Array.from({ length: goal }, (_, index) => index < lit);
 }
 
 /** A short spoken summary of the trend for screen readers and the chart's title. */

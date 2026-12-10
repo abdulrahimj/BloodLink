@@ -21,7 +21,7 @@ import {
 } from "../lib/donationHistory.js";
 import {
   appealColumns, appealTally, bankShares, describeGroupNeed, describeRecovery, describeRecoveryText,
-  describeTrend, formatDay, latestAppeal, milestoneSegments, milestoneSummary, monthlyDonationSeries, nextDonationCard,
+  describeTrend, formatDay, latestAppeal, monthlyDonationSeries, nextDonationCard,
   recoveryBands, unitsSummary,
 } from "../lib/donorDashboard.js";
 import { mergeDonationAppeals, sortDonationAppeals } from "../lib/donationAppeals.js";
@@ -298,17 +298,16 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   const bloodGroupCard = describeDonorPortalBloodGroup(profile?.bloodType);
   const usesDonationPreview = import.meta.env.DEV && history.length === 0;
   const donationHistoryForDisplay = usesDonationPreview ? DEVELOPMENT_DONATION_HISTORY_PREVIEW : history;
-  // Donation History: the filters (year, month and a bank chosen under "Where you gave"), and what they leave shown.
+  // Donation History: the filters (year and month), and what they leave shown.
   const [historyMonth, setHistoryMonth] = useState("");
   const [historyYear, setHistoryYear] = useState("");
-  const [historyBank, setHistoryBank] = useState("");
   const numberedHistory = numberedDonations(donationHistoryForDisplay);
-  const shownHistory = filterDonations(numberedHistory, { year: historyYear, month: historyMonth, bank: historyBank });
+  const shownHistory = filterDonations(numberedHistory, { year: historyYear, month: historyMonth });
   const historyGroups = groupByYear(shownHistory);
   const historyYears = donationYears(donationHistoryForDisplay);
   const historyBanks = bankColours(donationHistoryForDisplay);
-  const historyFiltered = Boolean(historyYear || historyMonth || historyBank);
-  const clearHistoryFilters = () => { setHistoryYear(""); setHistoryMonth(""); setHistoryBank(""); };
+  const historyFiltered = Boolean(historyYear || historyMonth);
+  const clearHistoryFilters = () => { setHistoryYear(""); setHistoryMonth(""); };
   const donationMilestone = getDonationMilestone(history);
 
   // The dashboard's figures (Business Rule 42), all from lib/donorDashboard.js and judged on the UTC date. Real
@@ -319,14 +318,14 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   const nextDonation = nextDonationCard(recovery);
   const appeals = appealTally(orderedDonationAppeals);
   const newestAppeal = latestAppeal(orderedDonationAppeals);
-  const milestone = milestoneSummary(donationMilestone);
 
   const trendSeries = monthlyDonationSeries(history, todayIso);
   const unitsCard = unitsSummary(history, profile?.totalUnitsDonated, todayIso);
   const historyCard = historyCards(donationHistoryForDisplay, todayIso);
-  const historyPerYear = donationsPerYear(donationHistoryForDisplay, todayIso);
-  const historyPerYearMax = Math.max(1, ...historyPerYear.map((row) => row.count));
-  const historyFacts = historyHighlights(donationHistoryForDisplay);
+  // The dashboard's By year card (the latest three years, newest first) and Highlights card.
+  const yearRows = donationsPerYear(history, todayIso).slice(-3).reverse();
+  const yearRowsMax = Math.max(1, ...yearRows.map((row) => row.count));
+  const donationFacts = historyHighlights(history);
   const trendBands = recoveryBands(history, trendSeries);
   const trendTotal = trendSeries.reduce((sum, month) => sum + month.count, 0);
   const gauge = describeGroupNeed(groupNeed);
@@ -965,12 +964,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                     </div>
                   )}
                 </header>
-                {historyBank && (
-                  <div className="dh-active" role="status">
-                    <span><i style={{ background: historyBanks.colourOf.get(historyBank) }} />Showing donations at <strong>{historyBank}</strong></span>
-                    <button type="button" onClick={() => setHistoryBank("")}>Show every bank</button>
-                  </div>
-                )}
                 <div className="dh-scroll">
                   {numberedHistory.length === 0 ? (
                     <div className="dh-empty" role="status">
@@ -1021,61 +1014,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                 </div>
               </section>
 
-              <aside className="dh-side" aria-label="Your donations in summary">
-                {/* ---- donations per year: one bar each, the count beside it ---- */}
-                <section className="dh-panel dh-mini" aria-labelledby="dh-years-title">
-                  <h2 id="dh-years-title" className="dh-mini-title"><span className="dh-mini-icon dh-mini-icon--navy" aria-hidden="true"><ChartIcon /></span>By year</h2>
-                  {historyPerYear.length === 0 ? (
-                    <p className="dh-mini-empty">Your yearly totals will appear here.</p>
-                  ) : (
-                    <ul className="dh-bars">
-                      {historyPerYear.slice().reverse().map((row) => (
-                        <li key={row.year} title={`${row.year}: ${row.count === 1 ? "1 donation" : `${row.count} donations`}, ${row.units === 1 ? "1 unit" : `${row.units} units`}`}>
-                          <span className="dh-bar-label">{row.year}</span>
-                          <span className="dh-bar-track"><span className="dh-bar-fill" style={{ width: `${(row.count / historyPerYearMax) * 100}%` }} /></span>
-                          <span className="dh-bar-value">{row.count}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-                {/* ---- the banks given at; choosing one shows only its donations ---- */}
-                <section className="dh-panel dh-mini" aria-labelledby="dh-banks-title">
-                  <h2 id="dh-banks-title" className="dh-mini-title"><span className="dh-mini-icon dh-mini-icon--wine" aria-hidden="true"><BankIcon /></span>Where you gave</h2>
-                  {historyBanks.slices.length === 0 ? (
-                    <p className="dh-mini-empty">The blood banks you give at will be listed here.</p>
-                  ) : (
-                    <ul className="dh-banks">
-                      {historyBanks.slices.map((bank) => (
-                        <li key={bank.name}>
-                          <button type="button" aria-pressed={historyBank === bank.name}
-                                  onClick={() => setHistoryBank(historyBank === bank.name ? "" : bank.name)}
-                                  title={historyBank === bank.name ? "Show every bank" : `Show only donations at ${bank.name}`}>
-                            <span className="dh-bank-row">
-                              <i style={{ background: bank.colour }} aria-hidden="true" />
-                              <span className="dh-bank-name">{bank.name}</span>
-                              <span className="dh-bank-count">{bank.count} · {bank.pct}%</span>
-                            </span>
-                            <span className="dh-bank-track" aria-hidden="true"><span style={{ width: `${bank.pct}%`, background: bank.colour }} /></span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {historyBanks.slices.length > 1 && <p className="dh-mini-hint">Choose a bank to see only its donations.</p>}
-                </section>
-                {/* ---- three facts: where it began, how often, the busiest year ---- */}
-                {historyFacts && (
-                  <section className="dh-panel dh-mini" aria-labelledby="dh-facts-title">
-                    <h2 id="dh-facts-title" className="dh-mini-title"><span className="dh-mini-icon dh-mini-icon--red" aria-hidden="true"><AwardIcon /></span>Highlights</h2>
-                    <dl className="dh-facts">
-                      <div><dt>First donation</dt><dd>{formatDay(historyFacts.firstDate)}</dd></div>
-                      <div><dt>How often</dt><dd>{describeAverageGap(historyFacts.averageGapDays)}</dd></div>
-                      <div><dt>Busiest year</dt><dd>{historyFacts.busiestYear} · {historyFacts.busiestCount === 1 ? "1 donation" : `${historyFacts.busiestCount} donations`}</dd></div>
-                    </dl>
-                  </section>
-                )}
-              </aside>
             </div>
           </div>
         )}
@@ -1115,14 +1053,17 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                         ))}
                       </div>
                     )} />
-              {/* The five-donation certificate (Business Rule 40): amber on the way, green once earned; opens Certificate. */}
-              <Stat tone={donationMilestone.earned ? "green" : "amber"} icon={<AwardFillIcon />} figure={milestone.figure}
-                    label="Certificate" note={milestone.note}
-                    onOpen={() => navigateToView("certificate")} openLabel="Open your certificate"
+              {/* Appeals from blood banks (Business Rules 1 and 25): red while any is unanswered; opens Donation Appeals. */}
+              <Stat tone={appeals.unanswered > 0 ? "red" : "green"} icon={<MegaphoneIcon />} figure={appeals.unanswered}
+                    label={appeals.unanswered === 1 ? "Appeal Waiting" : "Appeals Waiting"}
+                    note={newestAppeal
+                      ? `${newestAppeal.bloodType ?? "Blood"} · ${newestAppeal.bloodBankName ?? "a blood bank"}`
+                      : "None so far"}
+                    onOpen={() => navigateToView("appeals")} openLabel="Open Donation Appeals"
                     foot={(
-                      <div className="dd-meter dd-meter--steps" role="img" aria-label={`${milestone.percent}% of the way to your certificate`}>
-                        {milestoneSegments(donationMilestone).map((lit, index) => <i key={index} className={lit ? "is-on" : ""} />)}
-                      </div>
+                      <span className="dd-stat-caption">
+                        {newestAppeal ? `Latest ${formatAppealTime(newestAppeal.createdAt)}` : "Blood banks ask here"}
+                      </span>
                     )} />
               {/* About how much blood that is, and this year's units. */}
               <Stat tone="wine" icon={<BagIcon />} figure={profile.totalUnitsDonated.toLocaleString()} label="Units Given"
@@ -1165,11 +1106,34 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                     )}
                     <div className="dd-tip"><BulbIcon />{recoveryText.tip}</div>
                   </div>
-                  {/* Eligible donors only, and only one open visit at a time (Business Rule 29); the server checks both. */}
-                  {recovery.state !== "recovering" && (
+                  {/* Eligible donors only, and only one open visit at a time (Business Rule 29); the server checks both.
+                      A booked visit is shown here with Cancel (it had its own card before December 2026). */}
+                  {(recovery.state !== "recovering" || booking) && (
                     <div className="dd-recovery-action">
                       {booking ? (
-                        <span className="dd-booked"><CheckSmallIcon />Visit booked</span>
+                        <div className="dd-visit" aria-label="Your booked visit">
+                          <span className="dd-booked"><CheckSmallIcon />Visit booked</span>
+                          <div className="dd-visit-when">{formatDay(booking.bookingDate)} · {timeOfDayLabel(booking.timeOfDay)}</div>
+                          <div className="dd-visit-where">{booking.bloodBankName}</div>
+                          {cancelStep.error && <div className="dd-visit-error" role="alert">{cancelStep.error}</div>}
+                          {cancelStep.confirming ? (
+                            <div className="dd-visit-confirm" role="alert" aria-label={describeCancelQuestion(booking)}>
+                              <span>Cancel this visit?</span>
+                              <div>
+                                <button type="button" disabled={cancelStep.busy}
+                                        onClick={() => setCancelStep({ confirming: false, busy: false, error: null })}>Keep it</button>
+                                <button type="button" className="is-danger" disabled={cancelStep.busy} onClick={confirmCancelBooking}>
+                                  {cancelStep.busy ? "Cancelling…" : "Yes, cancel"}
+                                </button>
+                              </div>
+                            </div>
+                          ) : canCancelBooking(booking) && (
+                            <button type="button" className="dd-visit-cancel"
+                                    onClick={() => setCancelStep({ confirming: true, busy: false, error: null })}>
+                              Cancel visit
+                            </button>
+                          )}
+                        </div>
                       ) : (
                         <button type="button" className="dd-donate" onClick={() => setBookingFormOpen(true)}>
                           <DropletIcon />Donate
@@ -1180,68 +1144,39 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                 </div>
               </div>
 
-              <aside className="dd-side-cards" aria-label="Your next visit and appeals">
-                {/* Next visit (Business Rule 29): the booking with Cancel, or Donate while eligible. */}
-                <article className={`dd-side-card bl-summary bl-summary--navy${booking || isEligible ? " dd-side-card--action" : ""}`}
-                         aria-labelledby="dd-card-visit">
-                  <div className="dd-side-copy">
-                    {/* While asking to cancel, the question takes the card's whole space; the heading stays for screen readers. */}
-                    <div className={`dd-side-top${cancelStep.confirming && booking ? " is-hidden" : ""}`}>
-                      {booking && <span className="dd-side-value">{formatDay(booking.bookingDate).slice(0, -5)}</span>}
-                      <h3 id="dd-card-visit">Next Visit</h3>
-                    </div>
-                    {cancelStep.confirming && booking ? (
-                      <div className="dd-side-confirm" role="alert" aria-label={describeCancelQuestion(booking)}>
-                        <span>Cancel your {formatDay(booking.bookingDate).slice(0, -5)} visit?</span>
-                        <div>
-                          <button type="button" disabled={cancelStep.busy}
-                                  onClick={() => setCancelStep({ confirming: false, busy: false, error: null })}>Keep it</button>
-                          <button type="button" className="is-danger" disabled={cancelStep.busy} onClick={confirmCancelBooking}>
-                            {cancelStep.busy ? "Cancelling…" : "Yes, cancel"}
-                          </button>
-                        </div>
-                      </div>
-                    ) : booking ? (
-                      <>
-                        <div className="dd-side-sub">{timeOfDayLabel(booking.timeOfDay)} · {booking.bloodBankName}</div>
-                        {cancelStep.error && <div className="dd-side-error" role="alert">{cancelStep.error}</div>}
-                        {canCancelBooking(booking) && (
-                          <button type="button" className="dd-side-button"
-                                  onClick={() => setCancelStep({ confirming: true, busy: false, error: null })}>
-                            Cancel visit
-                          </button>
-                        )}
-                      </>
-                    ) : isEligible ? (
-                      <>
-                        <div className="dd-side-sub">No visit booked yet</div>
-                        <button type="button" className="dd-side-button" onClick={() => setBookingFormOpen(true)}>Donate</button>
-                      </>
-                    ) : (
-                      <div className="dd-side-sub">You can book from {formatDay(recovery.eligibleFrom)}</div>
-                    )}
-                  </div>
-                  <div className="dd-side-icon" aria-hidden="true"><CalendarFillIcon /></div>
-                </article>
-
-                {/* Appeals from blood banks (Business Rules 1 and 25); the page holds the answers. */}
-                <article className={`dd-side-card dd-side-card--link bl-summary bl-summary--${appeals.unanswered > 0 ? "red" : "green"}`}
-                         aria-labelledby="dd-card-appeals">
-                  <div className="dd-side-copy">
-                    <div className="dd-side-top">
-                      <span className="dd-side-value">{appeals.unanswered}</span>
-                      <h3 id="dd-card-appeals">{appeals.unanswered === 1 ? "Appeal Waiting" : "Appeals Waiting"}</h3>
-                    </div>
-                    <div className="dd-side-sub">
-                      {newestAppeal
-                        ? `Latest: ${newestAppeal.bloodType ?? "Blood"} · ${newestAppeal.bloodBankName ?? "a blood bank"} · ${formatAppealTime(newestAppeal.createdAt)}`
-                        : "None so far"}
-                    </div>
-                  </div>
-                  <div className="dd-side-icon" aria-hidden="true"><MegaphoneIcon /></div>
-                  <button type="button" className="dd-side-link" aria-label="Open Donation Appeals" onClick={() => navigateToView("appeals")} />
-                  <span className="dd-side-chevron" aria-hidden="true">›</span>
-                </article>
+              <aside className="dd-side-cards" aria-label="Your donations by year and highlights">
+                {/* Donations per year, the latest three years with this one; the history page lists them all. */}
+                <section className="dd-mini dd-mini--navy" aria-labelledby="dd-mini-years">
+                  <h2 id="dd-mini-years" className="dd-mini-title"><span className="dd-mini-icon" aria-hidden="true"><ChartIcon /></span>By year</h2>
+                  {yearRows.length === 0 ? (
+                    <p className="dd-mini-empty">Your yearly totals appear after your first donation.</p>
+                  ) : (
+                    <ul className="dd-mini-bars">
+                      {yearRows.map((row) => (
+                        <li key={row.year} title={`${row.year}: ${row.count === 1 ? "1 donation" : `${row.count} donations`}, ${row.units === 1 ? "1 unit" : `${row.units} units`}`}>
+                          <span className="dd-mini-label">{row.year}</span>
+                          <span className="dd-mini-track"><span style={{ width: `${(row.count / yearRowsMax) * 100}%` }} /></span>
+                          <span className="dd-mini-value">{row.count}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                {/* Three facts from the donation history: where it began, the usual gap, the busiest year. */}
+                <section className="dd-mini dd-mini--red" aria-labelledby="dd-mini-facts">
+                  <h2 id="dd-mini-facts" className="dd-mini-title"><span className="dd-mini-icon" aria-hidden="true"><AwardIcon /></span>Highlights</h2>
+                  {!donationFacts ? (
+                    <p className="dd-mini-empty">Your highlights appear after your first donation.</p>
+                  ) : (
+                    <dl className="dd-mini-facts">
+                      <div><dt>First donation</dt><dd>{formatDay(donationFacts.firstDate)}</dd></div>
+                      {donationFacts.averageGapDays !== null && (
+                        <div><dt>Usual gap</dt><dd title={describeAverageGap(donationFacts.averageGapDays)}>{donationFacts.averageGapDays} days</dd></div>
+                      )}
+                      <div><dt>Busiest year</dt><dd>{donationFacts.busiestYear} · {donationFacts.busiestCount}</dd></div>
+                    </dl>
+                  )}
+                </section>
               </aside>
             </section>
 
@@ -1557,4 +1492,3 @@ function MegaphoneIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><path d=
 function MegaphoneOutlineIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M17 9a4 4 0 0 1 0 6M7 14l1 6h3l-1-5"/></svg>); }
 function ChartIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>); }
 function BankIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M3 21h18M4 21V9l8-5 8 5v12M9 21v-6h6v6"/></svg>); }
-function AwardFillIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W} strokeWidth="1.9"><circle cx="12" cy="9" r="6"/><path d="M8.2 14.3 7 22l5-2.6L17 22l-1.2-7.7"/></svg>); }
