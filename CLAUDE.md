@@ -2163,8 +2163,17 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       Critical lines) beside Needs attention (open emergencies, oldest open request, critical groups, each opening
       the page that deals with it); then Request Trend, Requested vs Received, Request Outcomes and Who Supplied You. Re-read on
       request notices and the 30-second poll. Fits the window from 1100×720; stacks on tablets and phones (checked at 1920×1080,
-      1366×768, 1280×720, 1100×720, 820×1180, 390×844). **Blood Requests** holds the request form and the open requests with
-      Cancel request (Business Rule 35), moved off the dashboard.
+      1366×768, 1280×720, 1100×720, 820×1180, 390×844). **Blood Requests** (`pages/HospitalBloodRequests.jsx`, styles
+      `bloodRequests.css`, checks and wording `lib/bloodRequestDesk.js`, tested; the form's values and the actions stay in
+      `HospitalDashboard.jsx`, so a half-typed request survives a visit elsewhere), redesigned December 2026: a **New blood
+      request** card (blood group as eight buttons, units with a − / + stepper kept to 1–500, urgency as three buttons with
+      their colours, an optional ward or patient reference, then "You are requesting 2 units of O- · Emergency" and **Send
+      request**, disabled while the units or reference would be refused; the outcome line clears on the next change) beside
+      **Open requests** (a strip of open, emergencies, units needed and units received; then one row per request with an
+      urgency edge and tag, the reference, ward and age, a bar of units received with each bank's units added up, the status
+      — Pending or Partly filled — and Cancel request, Business Rule 35). From 1025px the cards share the window and only the
+      list scrolls; a narrow list card puts each row's status and button underneath (a container query). Checked at the six
+      sizes above.
 
 ## Pending documentation updates (dissertation chapters — not acted on here)
 
