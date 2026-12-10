@@ -397,7 +397,30 @@ class AccountSettingsIT {
     }
 
     @Test
-    void staffAndDonorsCannotChangeTheirOwnPhone() throws Exception {
+    void aDonorChangesTheirOwnPhoneWithTheirPasswordAndSignsInWithTheNewOneOnly() throws Exception {
+        String registeredAs = uniqueLocalPhone();
+        String token = registerDonor(registeredAs);
+        User donor = userRepository.findByPhone(PhoneNumber.normalize(registeredAs)).orElseThrow();
+        String oldPhone = donor.getPhone();
+        String typed = uniqueLocalPhone();
+        String stored = PhoneNumber.normalize(typed);
+
+        // Without the right password nothing changes, and the session survives (a field 401).
+        changePhone(token, typed, "not-my-password")
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.fieldErrors.currentPassword").exists());
+        assertThat(userRepository.findById(donor.getId()).orElseThrow().getPhone()).isEqualTo(oldPhone);
+
+        changePhone(token, typed, PASSWORD)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.phone").value(stored));
+        assertThat(userRepository.findById(donor.getId()).orElseThrow().getPhone()).isEqualTo(stored);
+        login(oldPhone, PASSWORD).andExpect(status().isUnauthorized());
+        login(typed, PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void staffCannotChangeTheirOwnPhone() throws Exception {
         User hospitalStaff = seed("Hospital Desk Clerk", Role.HOSPITAL_STAFF);
         User bankStaff = seed("Lab Technician", Role.BLOOD_BANK_STAFF);
 
@@ -405,7 +428,6 @@ class AccountSettingsIT {
             changePhone(signIn(caller), uniqueLocalPhone(), PASSWORD).andExpect(status().isForbidden());
             assertThat(userRepository.findById(caller.getId()).orElseThrow().getPhone()).isEqualTo(caller.getPhone());
         }
-        changePhone(registerDonor(), uniqueLocalPhone(), PASSWORD).andExpect(status().isForbidden());
     }
 
     @Test
@@ -457,10 +479,15 @@ class AccountSettingsIT {
 
     /** A donor, created the only way donors are: public registration. */
     private String registerDonor() throws Exception {
+        return registerDonor(uniqueLocalPhone());
+    }
+
+    /** The same, registered with the given phone number (typed as a person would). */
+    private String registerDonor(String phone) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new RegisterRequest(
-                    "Aminata Sesay", uniqueLocalPhone(), uniqueEmail(),
+                    "Aminata Sesay", phone, uniqueEmail(),
                     LocalDate.of(1998, 3, 12), Gender.FEMALE, "O+", "Wusum, Makeni", PASSWORD
                 ))))
             .andExpect(status().isCreated())

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { changeMyPassword, changeMyPhone, getMyAccount, updateMyDetails } from "../api/account.js";
 import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
 import { meetsPasswordRule, passwordProblem } from "../lib/passwordRules.js";
-import { canChangeOwnPhone, phoneChangeProblems, phoneChangedMessage } from "../lib/phoneChange.js";
+import { canChangeOwnPhone, phoneChangeNote, phoneChangeProblems, phoneChangedMessage } from "../lib/phoneChange.js";
 import PasswordChecklist from "./PasswordChecklist.jsx";
 import Avatar from "./Avatar.jsx";
 import PhotoEditorDialog from "./PhotoEditorDialog.jsx";
@@ -216,7 +216,7 @@ function PhotoButton({ account, onSaved }) {
 }
 
 /**
- * An administrator's own sign-in phone number: the number now under the title, then the new one and the current
+ * An administrator's or a donor's own sign-in phone number (staff see it read-only): the number now under the title, then the new one and the current
  * password (the phone is a credential, so an open session alone is not enough). A wrong password is a field 401 that
  * keeps the session and clears only that box; a malformed number, the same number or one in use is the server's
  * answer. Every session keeps working afterwards, so only the next sign-in uses the new number.
@@ -284,7 +284,7 @@ function PhoneSection({ account, onSaved }) {
           </Field>
         </div>
         <div className="ps-actions">
-          <FooterStatus error={error} ok={savedMessage} note="Recorded in the Audit Log." />
+          <FooterStatus error={error} ok={savedMessage} note={phoneChangeNote(account)} />
           <button type="submit" className="ps-btn" disabled={saving || !phone.trim() || !currentPassword}>
             {saving ? "Changing…" : "Change number"}
           </button>
@@ -305,8 +305,8 @@ function CurrentPhone({ phone }) {
 }
 
 /**
- * Everyone but an administrator: the sign-in phone and the facility, read-only, since an administrator sets both
- * (Business Rules 8, 9, 13). Donors have no facility. The role is not listed: the sidebar shows it.
+ * Hospital and blood bank staff: the sign-in phone and the facility, read-only, since an administrator sets both
+ * (Business Rules 8, 9, 13). The role is not listed: the sidebar shows it.
  */
 function SignInFactsSection({ account }) {
   const facility = account.hospitalName ?? account.bloodBankName;

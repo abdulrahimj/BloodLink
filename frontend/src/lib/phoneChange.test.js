@@ -1,12 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { canChangeOwnPhone, phoneChangeProblems, phoneChangedMessage } from './phoneChange.js';
+import { canChangeOwnPhone, phoneChangeNote, phoneChangeProblems, phoneChangedMessage } from './phoneChange.js';
 
-test('only an administrator is offered the change', () => {
+test('administrators and donors are offered the change; staff are not', () => {
   assert.equal(canChangeOwnPhone({ role: 'ADMIN' }), true);
-  for (const role of ['DONOR', 'HOSPITAL_STAFF', 'BLOOD_BANK_STAFF']) assert.equal(canChangeOwnPhone({ role }), false);
+  assert.equal(canChangeOwnPhone({ role: 'DONOR' }), true);
+  for (const role of ['HOSPITAL_STAFF', 'BLOOD_BANK_STAFF']) assert.equal(canChangeOwnPhone({ role }), false);
   assert.equal(canChangeOwnPhone(null), false);
+});
+
+test('the note beside the button suits who is changing it', () => {
+  assert.equal(phoneChangeNote({ role: 'ADMIN' }), 'Recorded in the Audit Log.');
+  assert.match(phoneChangeNote({ role: 'DONOR' }), /next time you sign in/);
 });
 
 test('both boxes must be filled in; the number itself is left to the server', () => {

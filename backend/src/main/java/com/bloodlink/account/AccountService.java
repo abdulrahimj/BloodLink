@@ -111,12 +111,13 @@ public class AccountService {
     }
 
     /**
-     * Changes an ADMINISTRATOR's own sign-in phone number (Business Rule 16's one exception). Every other role is refused
-     * (403) before anything is checked: their number is set by an administrator. In this order, nothing written on any
+     * Changes an ADMINISTRATOR's or a DONOR's own sign-in phone number (Business Rule 16's one exception; donors added
+     * December 2026, the project owner's decision). Hospital and blood bank staff are refused (403) before anything is
+     * checked: their number is set by an administrator. In this order, nothing written on any
      * refusal: the number through Business Rule 13's PhoneNumber.normalize (400 on phone); the current password, since
      * the phone is a credential (401 on currentPassword); the same number as now (400); one another account holds (409).
      * The row is locked first, so an administrator's edit of this account (Business Rule 17) cannot interleave with it.
-     * Audited as ACCOUNT_EDITED with the administrator as both actor and subject. Tokens name the account by id, so
+     * Audited as ACCOUNT_EDITED with the account holder as both actor and subject. Tokens name the account by id, so
      * every session keeps working; only the next sign-in uses the new number.
      */
     @Transactional
@@ -125,8 +126,8 @@ public class AccountService {
 
         User user = userRepository.lockById(userId)
             .orElseThrow(() -> new NotFoundException("No account found for this user."));
-        if (user.getRole() != Role.ADMIN) {
-            throw new AccessDeniedException("Only an administrator can change their own phone number. "
+        if (!canChangeOwnPhone(user.getRole())) {
+            throw new AccessDeniedException("Staff phone numbers are changed by an administrator. "
                 + "Ask an administrator to change yours.");
         }
 
@@ -147,6 +148,14 @@ public class AccountService {
         auditLogService.record(saved.getId(), AuditAction.ACCOUNT_EDITED, saved,
             "Phone changed from " + oldPhone + " to " + phone + " by the account holder in Profile Settings.");
         return response(saved);
+    }
+
+    /**
+     * Whether this role changes its own sign-in number in Profile Settings: administrators and donors. Staff numbers are
+     * an administrator's edit (Business Rule 17), since they belong to a facility's records.
+     */
+    static boolean canChangeOwnPhone(Role role) {
+        return role == Role.ADMIN || role == Role.DONOR;
     }
 
     /**

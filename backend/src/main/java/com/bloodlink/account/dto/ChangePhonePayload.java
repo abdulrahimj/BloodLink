@@ -8,7 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * PATCH /api/users/me/phone (Business Rule 16, administrators only): the new sign-in number, and the current password,
+ * PATCH /api/users/me/phone (Business Rule 16, administrators and donors only): the new sign-in number, and the current password,
  * because the phone is a credential and an open session alone must not be enough to change it. The number is checked
  * by the shared PhoneNumber.normalize (Business Rule 13), not here; currentPassword is capped at 100 like the password change.
  */

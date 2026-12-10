@@ -720,20 +720,21 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       properties with `@JsonAnySetter` precisely so they can be refused, because the JSON mapper would
       otherwise drop them and report success. No endpoint edits anyone's role after an account exists;
       another account's phone and facility are an administrator's edit (Business Rule 17).
-    - **One exception, added December 2026 (the project owner's decision): an ADMIN may change their own
+    - **One exception, added December 2026 (the project owner's decision): an ADMIN or a DONOR may change their own
       phone, on its own endpoint, `PATCH /api/users/me/phone` `{ phone, currentPassword }`**
-      (`AccountService.changeMyPhone`). Every other role is refused (403) before anything else is checked:
-      their number is set by an administrator. Then, nothing written on any refusal: the number through
+      (`AccountService.changeMyPhone`; donors were added later the same month). Hospital and blood bank staff are refused
+      (403) before anything else is checked: their number is set by an administrator. **The current password is always
+      required**: without the right one nothing changes. Then, nothing written on any refusal: the number through
       `PhoneNumber.normalize` (400 on `phone`, Business Rule 13); the current password, because the phone is
       a credential (401 on `currentPassword`, keeping the session); the number they already have (400,
       "This is already your phone number."); one another account holds (409). The row is locked first
-      (`UserRepository.lockById`). Audited as **ACCOUNT_EDITED with the administrator as both actor and
+      (`UserRepository.lockById`). Audited as **ACCOUNT_EDITED with the account holder as both actor and
       subject** ("Phone changed from … to … by the account holder in Profile Settings."). Tokens name the
       account by id, so every session keeps working and only the next sign-in uses the new number; an
       account that must change its password (Business Rule 27) is refused by the gate first. **Frontend:**
-      Profile Settings shows administrators a "Sign-in phone number" section (the number now as a chip under its
-      text; the new one and the current password; Change number; "Recorded in the Audit Log."); other roles see
-      their phone read-only. Checks and wording in
+      Profile Settings shows administrators and donors a "Sign-in phone number" section (the number now as a chip under its
+      text; the new one and the current password; Change number; beside it "Recorded in the Audit Log." for an administrator, "You stay signed in here. Use the new number
+      the next time you sign in." for a donor, `phoneChangeNote`); staff see their phone read-only. Checks and wording in
       `lib/phoneChange.js` (tested).
     - **A password change must prove the current password**, checked with `PasswordEncoder.matches`
       against the stored BCrypt hash — the same comparison login uses. A session left open on a shared
@@ -2220,7 +2221,7 @@ listed so nothing is forgotten when the chapters are next revised.
 
 ## Actors (roles) and what each can do
 
-- **Donor** — view own profile/history/eligibility (the blood group as a blood bank recorded it, Business Rule 28), accept donation appeals while eligible (Business Rule 25), book one donation visit at a time while eligible and cancel it (Business Rule 29), see every appeal they were sent on Donation Appeals with an unread count, and print a five-donation milestone certificate (Business Rule 40); see on their dashboard their recovery countdown and booked visit, appeals waiting, donations by year and highlights, donation trend, where they gave, how they answered appeals, and how much of their own blood group Makeni holds, citywide (Business Rule 42)
+- **Donor** — view own profile/history/eligibility (the blood group as a blood bank recorded it, Business Rule 28), change their own sign-in phone number with their current password (Business Rule 16), accept donation appeals while eligible (Business Rule 25), book one donation visit at a time while eligible and cancel it (Business Rule 29), see every appeal they were sent on Donation Appeals with an unread count, and print a five-donation milestone certificate (Business Rule 40); see on their dashboard their recovery countdown and booked visit, appeals waiting, donations by year and highlights, donation trend, where they gave, how they answered appeals, and how much of their own blood group Makeni holds, citywide (Business Rule 42)
 - **Hospital Staff** — submit blood requests, track their hospital's requests including how many units have arrived and from which banks (Business Rule 20), cancel their hospital's open requests with a reason (Business Rule 35), look back over its finished requests on Request history (Business Rule 36), view live inventory across blood banks (read-only; per bank and group on Blood Availability), view a report of its own requests over a date range (Business Rule 38)
 - **Blood Bank/Lab Staff** — manage own bank's inventory, batch by batch (each batch with its own expiry date; view their own bank's batches and each batch's history, and write units off a batch with a reason — Business Rule 24; every stock change — adding, writing off, recording donations, contributing — is theirs alone, Business Rule 8), contribute units to incoming requests or decline them (Business Rule 20), look back over the finished requests their bank contributed to or declined on Request history (Business Rule 36), send donation appeals and be told when a donor accepts one (Business Rule 25), be told daily of their bank's batches 7 days from expiry and of expired batches still to write off (Business Rule 26), view the roster of donors who have given at their own bank and each one's donation history there (Business Rule 21), set or correct any donor's blood group from a test — when recording a donation or by hand with a note (Business Rule 28), see their bank's upcoming booked donation visits and be told when one is booked or cancelled (Business Rule 29), view their own bank's stock, requests, donations and donors reports with CSV export (Business Rule 37)
 - **Administrator** — create staff and administrator accounts (Business Rule 14), add new blood banks and
