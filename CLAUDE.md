@@ -2160,7 +2160,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Frontend:** sidebar Dashboard, Blood Requests, Request History, Blood Availability, Reports, Settings. The Dashboard
       (`pages/HospitalOverview.jsx`, charts `components/HospitalDashboardCharts.jsx`, styles `hospitalDashboard.css`, logic
       `lib/hospitalDashboard.js`, tested): five summary cards; "Blood Across Makeni" (usable units per group with the Low and
-      Critical lines) beside Needs attention (Request blood, open emergencies, oldest open request, critical groups, each opening
+      Critical lines) beside Needs attention (open emergencies, oldest open request, critical groups, each opening
       the page that deals with it); then Request Trend, Requested vs Received, Request Outcomes and Who Supplied You. Re-read on
       request notices and the 30-second poll. Fits the window from 1100×720; stacks on tablets and phones (checked at 1920×1080,
       1366×768, 1280×720, 1100×720, 820×1180, 390×844). **Blood Requests** holds the request form and the open requests with

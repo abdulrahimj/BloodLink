@@ -36,15 +36,7 @@
 .hp-root .hd-attention { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto repeat(3, minmax(0, 1fr)); gap: clamp(6px, .8vh, 9px); }
 .hp-root .hd-attention-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .hp-root .hd-attention-title { white-space: nowrap; font-size: 12px; font-weight: 800; letter-spacing: .02em; color: #3A4452; text-transform: uppercase; }
-.hp-root .hd-request-btn {
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
-  font: inherit; font-size: 12.5px; font-weight: 700; color: #FFF; cursor: pointer; white-space: nowrap;
-  background: var(--red); border: 0; box-shadow: 0 6px 14px -8px rgba(200,16,46,.8);
-  transition: background-color .15s ease, transform .15s ease;
-}
-.hp-root .hd-request-btn svg { width: 14px; height: 14px; }
-.hp-root .hd-request-btn:hover { background: var(--red-dark); transform: translateY(-1px); }
-.hp-root .hd-request-btn:focus-visible, .hp-root .hd-alert:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.hp-root .hd-alert:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 
 /* An alert card: summary-coloured, the whole card opens the page that deals with it. */
 .hp-root .hd-alert {
@@ -275,5 +267,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .hp-root .hd-live-dot { animation: none; }
-  .hp-root .hd-alert, .hp-root .hd-bar, .hp-root .hd-pair-bar, .hp-root .hd-request-btn { transition: none; }
+  .hp-root .hd-alert, .hp-root .hd-bar, .hp-root .hd-pair-bar { transition: none; }
 }

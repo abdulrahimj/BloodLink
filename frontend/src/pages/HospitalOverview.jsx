@@ -121,9 +121,6 @@ export default function HospitalOverview({ refreshRef, onNavigate }) {
         <aside className="hd-attention" aria-label="Needs attention">
           <div className="hd-attention-head">
             <span className="hd-attention-title">Needs attention</span>
-            <button type="button" className="hd-request-btn" onClick={() => onNavigate("requests")}>
-              <PlusIcon /> Request blood
-            </button>
           </div>
           {alerts.map((alert) => (
             <button
@@ -187,7 +184,6 @@ function TrendIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M3 17l6-
 function ScaleIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>); }
 function PieIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M21 12a9 9 0 1 1-9-9v9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg>); }
 function BankIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M3 10l9-6 9 6M5 10v9M19 10v9M9 10v9M15 10v9M3 21h18" /></svg>); }
-function PlusIcon() { return (<svg viewBox="0 0 24 24" {...S} strokeWidth="2.6" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>); }
 
 const STAT_ICONS = {
   month: <svg viewBox="0 0 24 24" {...W}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 14h6M9 18h4" /></svg>,
