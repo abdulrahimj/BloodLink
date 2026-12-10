@@ -1998,12 +1998,12 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Donation History** reads the existing `GET /api/donors/me/donations` (the donor's own, newest first). Redesigned in
       December 2026 (styles in `donationHistory.css`, logic and wording in `lib/donationHistory.js`, tested): four summary
       cards (Donations with "Since <Mon year>", Units Given with about how many litres, Blood Banks with the one most given
-      at, Last Donation with how many days ago); then a timeline of every donation grouped by year, newest first, each with
-      a date tile, the bank (its dashboard colour), the weekday and date, the days since the one before ("243 days
+      at, Last Donation with how many days ago); then every donation, newest first, one row each with a hairline between
+      rows and a tint under the pointer as the admin tables have (no year headings), each with a date tile, the bank (its dashboard colour), the weekday and date, the days since the one before ("243 days
       later", "Your first donation"), the tested blood group, the units and its number ("No. 8"). Filters: year pills, a
       month menu. The page is the record only, the whole width: summaries live on the dashboard (the project owner's
       decision), whose By year and Highlights cards come from the same file. From 1100 × 720 the page fits the window and
-      the timeline scrolls inside its panel; phones stack everything. Dates only: a donation has no time.
+      the list scrolls inside its panel; phones stack everything. Dates only: a donation has no time.
     - **Donation Appeals: `GET /api/notifications/appeals`** → every DONATION_APPEAL addressed to the caller, newest first,
       each with `bloodType` and `bloodBankName` (two fields appended to `NotificationResponse`, null on other types and on
       appeals V21 could not attribute). **`GET /api/notifications/unread-appeal-count`** → `{ unreadCount }`, unread appeals

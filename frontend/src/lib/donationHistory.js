@@ -1,6 +1,6 @@
 /*
  * The Donor Portal's Donation History page (Business Rule 40): the donor's own donations, read from
- * GET /api/donors/me/donations, grouped by year as a timeline with filters; also the dashboard's By year and
+ * GET /api/donors/me/donations, one row each with filters; also the dashboard's By year and
  * Highlights cards, worked out from the same list.
  * Everything here is worked out from that list; a donation has a date but no time, so every date is a calendar
  * day (UTC). Bank colours come from bankShares, so a bank keeps the colour it has on the dashboard's donut.
@@ -64,28 +64,6 @@ export function filterDonations(donations, { year = "", month = "" } = {}) {
     const [donationYear, donationMonth] = donation.donationDate.split("-");
     return (!year || donationYear === year) && (!month || donationMonth === month);
   });
-}
-
-/** Donations grouped by year, newest year first, each with its count and units: the timeline's sections. */
-export function groupByYear(donations) {
-  const groups = [];
-  (Array.isArray(donations) ? donations : []).forEach((donation) => {
-    const year = donation.donationDate.slice(0, 4);
-    let group = groups.find((item) => item.year === year);
-    if (!group) {
-      group = { year, donations: [], count: 0, units: 0 };
-      groups.push(group);
-    }
-    group.donations.push(donation);
-    group.count += 1;
-    group.units += Number(donation.unitsDonated) || 0;
-  });
-  return groups.sort((a, b) => b.year.localeCompare(a.year));
-}
-
-/** "2 donations · 2 units" for a year's heading. */
-export function describeYear(group) {
-  return `${plural(group.count, "donation")} · ${plural(group.units, "unit")}`;
 }
 
 /**

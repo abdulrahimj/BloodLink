@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  bankColours, dateTile, describeGap, describeYear, donationsPerYear, donationYears, filterDonations, groupByYear,
+  bankColours, dateTile, describeGap, donationsPerYear, donationYears, filterDonations,
   describeAverageGap, historyCards, historyHighlights, numberedDonations,
 } from "./donationHistory.js";
 
@@ -32,16 +32,12 @@ test("the date tile names the day, the short month and the weekday", () => {
   assert.deepEqual(dateTile(undefined), { day: "", month: "", weekday: "" });
 });
 
-test("filters narrow by year, month and bank, and the timeline groups by year, newest first", () => {
+test("filters narrow by year and month, and the years are listed newest first", () => {
   const numbered = numberedDonations(HISTORY);
   assert.deepEqual(donationYears(HISTORY), ["2026", "2025", "2023"]);
   assert.equal(filterDonations(numbered, { year: "2026" }).length, 2);
   assert.equal(filterDonations(numbered, { month: "01" }).length, 1);
   assert.equal(filterDonations(numbered, {}).length, 4);
-  const groups = groupByYear(numbered);
-  assert.deepEqual(groups.map((g) => [g.year, g.count, g.units]), [["2026", 2, 2], ["2025", 1, 2], ["2023", 1, 1]]);
-  assert.equal(describeYear(groups[0]), "2 donations · 2 units");
-  assert.equal(describeYear(groups[2]), "1 donation · 1 unit");
 });
 
 test("the by-year bars run from the first year to this one, empty years included", () => {

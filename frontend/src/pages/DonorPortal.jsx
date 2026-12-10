@@ -16,7 +16,7 @@ import { describeDonorPortalBloodGroup } from "../lib/bloodGroup.js";
 import { getDonationMilestone } from "../lib/donorCertificate.js";
 import { DEVELOPMENT_DONATION_HISTORY_PREVIEW } from "../lib/donorHistoryPreview.js";
 import {
-  bankColours, dateTile, describeGap, describeYear, donationsPerYear, donationYears, filterDonations, groupByYear,
+  bankColours, dateTile, describeGap, donationsPerYear, donationYears, filterDonations,
   describeAverageGap, historyCards, historyHighlights, numberedDonations,
 } from "../lib/donationHistory.js";
 import {
@@ -303,7 +303,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   const [historyYear, setHistoryYear] = useState("");
   const numberedHistory = numberedDonations(donationHistoryForDisplay);
   const shownHistory = filterDonations(numberedHistory, { year: historyYear, month: historyMonth });
-  const historyGroups = groupByYear(shownHistory);
   const historyYears = donationYears(donationHistoryForDisplay);
   const historyBanks = bankColours(donationHistoryForDisplay);
   const historyFiltered = Boolean(historyYear || historyMonth);
@@ -934,7 +933,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
             </div>
 
             <div className="dh-body">
-              {/* ---- the timeline: every donation, newest first, grouped by year ---- */}
+              {/* ---- every donation, newest first, one row each with a line between, as the admin tables ---- */}
               <section className="dh-panel dh-records" aria-labelledby="dh-records-title">
                 <header className="dh-head">
                   <div className="dh-heading">
@@ -978,39 +977,36 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                       <span>Try another year or month, or show every donation.</span>
                       <button type="button" className="dh-clear" onClick={clearHistoryFilters}>Show every donation</button>
                     </div>
-                  ) : historyGroups.map((group) => (
-                    <section className="dh-year" key={group.year} aria-label={`${group.year}: ${describeYear(group)}`}>
-                      <h3 className="dh-year-head"><span>{group.year}</span><small>{describeYear(group)}</small></h3>
-                      <ol className="dh-list">
-                        {group.donations.map((donation) => {
-                          const tile = dateTile(donation.donationDate);
-                          return (
-                            <li className="dh-item" key={`${donation.number}-${donation.donationDate}`}>
-                              <div className="dh-date" aria-hidden="true">
-                                <span className="dh-date-month">{tile.month}</span>
-                                <span className="dh-date-day">{tile.day}</span>
+                  ) : (
+                    <ol className="dh-list">
+                      {shownHistory.map((donation) => {
+                        const tile = dateTile(donation.donationDate);
+                        return (
+                          <li className="dh-item" key={`${donation.number}-${donation.donationDate}`}>
+                            <div className="dh-date" aria-hidden="true">
+                              <span className="dh-date-month">{tile.month}</span>
+                              <span className="dh-date-day">{tile.day}</span>
+                            </div>
+                            <div className="dh-item-main">
+                              <div className="dh-item-bank">
+                                <i style={{ background: historyBanks.colourOf.get(donation.bloodBankName) }} aria-hidden="true" />
+                                <span>{donation.bloodBankName}</span>
                               </div>
-                              <div className="dh-item-main">
-                                <div className="dh-item-bank">
-                                  <i style={{ background: historyBanks.colourOf.get(donation.bloodBankName) }} aria-hidden="true" />
-                                  <span>{donation.bloodBankName}</span>
-                                </div>
-                                <div className="dh-item-when">
-                                  <time dateTime={donation.donationDate}>{tile.weekday}, {formatFullDate(donation.donationDate)}</time>
-                                  <span className="dh-item-gap">{describeGap(donation.daysSincePrevious)}</span>
-                                </div>
+                              <div className="dh-item-when">
+                                <time dateTime={donation.donationDate}>{tile.weekday}, {formatFullDate(donation.donationDate)}</time>
+                                <span className="dh-item-gap">{describeGap(donation.daysSincePrevious)}</span>
                               </div>
-                              <div className="dh-item-tags">
-                                <span className="dh-tag dh-tag--group" title="Blood group tested at this donation">{donation.bloodType}</span>
-                                <span className="dh-tag">{donation.unitsDonated} unit{donation.unitsDonated === 1 ? "" : "s"}</span>
-                                <span className="dh-num" title={`Donation number ${donation.number}`}>No. {donation.number}</span>
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ol>
-                    </section>
-                  ))}
+                            </div>
+                            <div className="dh-item-tags">
+                              <span className="dh-tag dh-tag--group" title="Blood group tested at this donation">{donation.bloodType}</span>
+                              <span className="dh-tag">{donation.unitsDonated} unit{donation.unitsDonated === 1 ? "" : "s"}</span>
+                              <span className="dh-num" title={`Donation number ${donation.number}`}>No. {donation.number}</span>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
                 </div>
               </section>
 

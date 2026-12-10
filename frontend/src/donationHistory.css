@@ -1,6 +1,6 @@
 /*
  * The Donor Portal's Donation History page (Business Rule 40): four summary cards (styled as the dashboard's), then a
- * timeline of every donation grouped by year, the whole width. From 1100 × 720 up it fits the window and the timeline
+ * list of every donation, newest first, the whole width. From 1100 × 720 up it fits the window and the list
  * scrolls inside its panel; below that the page scrolls.
  * Logic and wording in lib/donationHistory.js; the page's tokens (--navy, --line, …) come from DonorPortal.jsx.
  */
@@ -20,7 +20,7 @@
   box-shadow: 0 1px 2px rgba(17,24,39,.04), 0 8px 22px -6px rgba(28,58,94,.12), inset 0 1px 0 #FFF;
 }
 
-/* ===== THE TIMELINE ===== */
+/* ===== THE LIST ===== */
 .dn-root .dh-records { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .dn-root .dh-head {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
@@ -54,28 +54,18 @@
 .dn-root .dh-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .dn-root .dh-years button:focus-visible, .dn-root .dh-select select:focus-visible, .dn-root .dh-clear:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 
-.dn-root .dh-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px clamp(14px, 1.2vw, 20px) 12px; }
-.dn-root .dh-year + .dh-year { margin-top: 4px; }
-.dn-root .dh-year-head {
-  position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline; gap: 10px; margin: 0;
-  padding: 10px 0 6px; background: linear-gradient(#FFF 80%, rgba(255,255,255,0));
-}
-.dn-root .dh-year-head span { font-size: 15px; font-weight: 800; color: var(--navy); letter-spacing: -.01em; }
-.dn-root .dh-year-head small { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.dn-root .dh-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 
-/* One donation: the date tile on a line joining the year's donations, the bank and day, then its tags. */
-.dn-root .dh-list { list-style: none; margin: 0; padding: 0; position: relative; }
-.dn-root .dh-list::before {
-  content: ""; position: absolute; left: 23px; top: 18px; bottom: 18px; width: 2px; border-radius: 1px;
-  background: linear-gradient(rgba(200,16,46,.28), rgba(200,16,46,.08));
-}
+/* One donation per row, a hairline between rows and a tint under the pointer, as the admin tables (`ad-dt`) have. */
+.dn-root .dh-list { list-style: none; margin: 0; padding: 0; }
 .dn-root .dh-item {
-  position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 14px;
-  padding: 7px 8px 7px 0; border-radius: 12px; transition: background-color .15s ease;
+  display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 14px;
+  padding: 9px clamp(14px, 1.2vw, 20px); border-bottom: 1px solid var(--line); transition: background-color .12s ease;
 }
-.dn-root .dh-item:hover { background: #F8F9FB; }
+.dn-root .dh-item:last-child { border-bottom: 0; }
+.dn-root .dh-item:hover { background: #F9FAFB; }
 .dn-root .dh-date {
-  position: relative; z-index: 1; width: 48px; height: 50px; border-radius: 12px; overflow: hidden;
+  width: 48px; height: 50px; border-radius: 12px; overflow: hidden;
   display: flex; flex-direction: column; align-items: center; background: #FFF;
   box-shadow: inset 0 0 0 1px rgba(200,16,46,.2), 0 4px 10px -6px rgba(200,16,46,.45);
 }
@@ -115,7 +105,7 @@
   font: inherit; font-size: 12.5px; font-weight: 700; color: #FFF; background: var(--navy);
 }
 
-/* ===== FITS THE WINDOW from 1100 × 720: the timeline scrolls inside its panel ===== */
+/* ===== FITS THE WINDOW from 1100 × 720: the list scrolls inside its panel ===== */
 @media (min-width: 1100px) and (min-height: 720px) {
   .dn-root .dh-view { overflow: hidden; }
   .dn-root .dh-body { flex: 1 1 0; }
@@ -135,7 +125,6 @@
 @media (max-width: 560px) {
   .dn-root .dh-item { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: start; }
   .dn-root .dh-date { width: 44px; height: 46px; }
-  .dn-root .dh-list::before { left: 21px; }
   .dn-root .dh-item-tags { grid-column: 2; flex-wrap: wrap; }
   .dn-root .dh-item-when { flex-direction: column; }
   .dn-root .dh-item-gap::before { content: none; }
