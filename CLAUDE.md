@@ -2000,8 +2000,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       cards (Donations with "Since <Mon year>", Units Given with about how many litres, Blood Banks with the one most given
       at, Last Donation with how many days ago); then every donation, newest first, one row each with a hairline between
       rows and a tint under the pointer as the admin tables have (no year headings), each with a date tile, the bank (its dashboard colour), the weekday and date, the days since the one before ("243 days
-      later", "Your first donation"), the tested blood group, the units and its number ("No. 8"). Filters: year pills, and
-      a month menu that is the Admin Console's `FilterMenu` (Business Rule 22), dressed as the User Accounts filters. The page is the record only, the whole width: summaries live on the dashboard (the project owner's
+      later", "Your first donation"), the tested blood group, the units and its number ("No. 8"). Filters: a year menu (the
+      years with a donation, newest first) and a month menu, both the Admin Console's `FilterMenu` (Business Rule 22), dressed
+      as the User Accounts filters. The page is the record only, the whole width: summaries live on the dashboard (the project owner's
       decision), whose By year and Highlights cards come from the same file. From 1100 × 720 the page fits the window and
       the list scrolls inside its panel; phones stack everything. Dates only: a donation has no time.
     - **Donation Appeals: `GET /api/notifications/appeals`** → every DONATION_APPEAL addressed to the caller, newest first,

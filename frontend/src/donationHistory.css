@@ -31,32 +31,21 @@
 .dn-root .dh-sub { margin: 1px 0 0; font-size: 12px; color: var(--ink-muted); }
 .dn-root .dh-filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 
-/* Years as a row of pills: the chosen one navy. */
-.dn-root .dh-years {
-  display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: #F1F3F6;
-  max-width: 100%; overflow-x: auto; scrollbar-width: none;
-}
-.dn-root .dh-years::-webkit-scrollbar { display: none; }
-.dn-root .dh-years button {
-  flex: 0 0 auto; border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700;
-  color: #4B5563; padding: 5px 11px; border-radius: 999px; white-space: nowrap;
-}
-.dn-root .dh-years button:hover { color: var(--navy); background: rgba(28,58,94,.06); }
-.dn-root .dh-years button[aria-pressed="true"] { background: var(--navy); color: #FFF; box-shadow: 0 2px 6px -2px rgba(28,58,94,.5); }
-/* The month menu (components/FilterMenu.jsx), dressed as the Admin Console's User Accounts filters: a white button
-   with a fine border and a chevron that turns over while open, a focus ring, and a navy tint while a month is chosen. */
-.dn-root .dh-month { flex: 0 0 auto; min-width: 0; width: 150px; }
-.dn-root .dh-month .fm-trigger {
+/* The year and month menus (components/FilterMenu.jsx), dressed as the Admin Console's User Accounts filters: a white button
+   with a fine border and a chevron that turns over while open, a focus ring, and a navy tint while one is chosen. */
+.dn-root .dh-menu { flex: 0 0 auto; min-width: 0; width: 150px; }
+.dn-root .dh-menu--year { width: 130px; }
+.dn-root .dh-menu .fm-trigger {
   padding: 6px 10px 6px 12px; font-size: 13px; color: #344054; line-height: normal; background: #FFF;
   border: 1px solid #D0D5DD; border-radius: 8px; box-shadow: 0 1px 2px rgba(16,24,40,.05);
   transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
 }
-.dn-root .dh-month .fm-trigger:hover { border-color: #98A2B3; }
-.dn-root .dh-month .fm-trigger.is-set { background: #EEF2F7; border-color: rgba(28,58,94,.45); color: var(--navy); }
-.dn-root .dh-month .fm-trigger.is-set .fm-chevron { color: var(--navy); }
-.dn-root .dh-month .fm-trigger[aria-expanded="true"],
-.dn-root .dh-month .fm-trigger:focus-visible { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
-.dn-root .dh-years button:focus-visible, .dn-root .dh-clear:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+.dn-root .dh-menu .fm-trigger:hover { border-color: #98A2B3; }
+.dn-root .dh-menu .fm-trigger.is-set { background: #EEF2F7; border-color: rgba(28,58,94,.45); color: var(--navy); }
+.dn-root .dh-menu .fm-trigger.is-set .fm-chevron { color: var(--navy); }
+.dn-root .dh-menu .fm-trigger[aria-expanded="true"],
+.dn-root .dh-menu .fm-trigger:focus-visible { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
+.dn-root .dh-clear:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 
 .dn-root .dh-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 
@@ -137,5 +126,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dn-root .dh-item, .dn-root .dh-month .fm-trigger { transition: none; }
+  .dn-root .dh-item, .dn-root .dh-menu .fm-trigger { transition: none; }
 }

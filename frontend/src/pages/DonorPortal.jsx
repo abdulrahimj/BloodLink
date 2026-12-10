@@ -948,16 +948,16 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                   </div>
                   {numberedHistory.length > 0 && (
                     <div className="dh-filters" role="group" aria-label="Filter donation history">
-                      <div className="dh-years" role="group" aria-label="Year">
-                        <button type="button" aria-pressed={!historyYear} onClick={() => setHistoryYear("")}>All years</button>
-                        {historyYears.map((year) => (
-                          <button type="button" key={year} aria-pressed={historyYear === year} onClick={() => setHistoryYear(year)}>{year}</button>
-                        ))}
-                      </div>
-                      {/* The Admin Console's filter menu (components/FilterMenu.jsx): a designed list in place of the
-                          browser's own drop-down, tinted navy while it narrows the list. */}
+                      {/* Year and month: the Admin Console's filter menu (components/FilterMenu.jsx), a designed list in
+                          place of the browser's own drop-down, tinted navy while it narrows the list. The years are
+                          those with a donation, newest first. */}
                       <FilterMenu
-                        className="dh-month" buttonClassName="dh-month-button" ariaLabel="Filter by month" allLabel="All months"
+                        className="dh-menu dh-menu--year" buttonClassName="dh-menu-button" ariaLabel="Filter by year" allLabel="All years"
+                        groups={[{ options: historyYears.map((year) => ({ value: year, label: year })) }]}
+                        value={historyYear} onChange={setHistoryYear}
+                      />
+                      <FilterMenu
+                        className="dh-menu" buttonClassName="dh-menu-button" ariaLabel="Filter by month" allLabel="All months"
                         groups={[{ options: MONTH_NAMES.map((month, index) => ({ value: String(index + 1).padStart(2, "0"), label: month })) }]}
                         value={historyMonth} onChange={setHistoryMonth}
                       />
