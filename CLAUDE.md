@@ -2009,7 +2009,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       each with `bloodType` and `bloodBankName` (two fields appended to `NotificationResponse`, null on other types and on
       appeals V21 could not attribute). **`GET /api/notifications/unread-appeal-count`** → `{ unreadCount }`, unread appeals
       only. Both DONOR only (SecurityConfig, matched before the general notifications rule; other roles 403). The page
-      (redesigned December 2026, no summary cards; styles in `donationAppeals.css`, logic and wording in
+      (redesigned December 2026, no summary cards; styles in `donationAppeals.css`, imported by `DonorPortal.jsx`, logic and wording in
       `lib/donationAppeals.js`, tested) is one panel: "Your appeals" with an All / Waiting / Answered switch and counts;
       notes ("Saying you can donate tells the blood bank you are willing; it does not book or record a donation.", an amber
       one naming the date a recovering donor may say yes from, and a green one confirming an answer just sent); then

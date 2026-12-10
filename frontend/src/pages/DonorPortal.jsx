@@ -8,6 +8,8 @@ import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
 import AccountMenu from "../components/AccountMenu.jsx";
 import FilterMenu from "../components/FilterMenu.jsx";
+// The Donation Appeals page's styles, loaded with the page that uses them.
+import "../donationAppeals.css";
 import ProfileSettings from "../components/ProfileSettings.jsx";
 import {
   AppealAnswersChart, BankDonut, ChartEmpty, DonationTrendChart, GroupNeedGauge, RecoveryRing,
