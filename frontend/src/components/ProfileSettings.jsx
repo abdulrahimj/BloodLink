@@ -3,7 +3,7 @@ import { changeMyPassword, changeMyPhone, getMyAccount, updateMyDetails } from "
 import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
 import { meetsPasswordRule, passwordProblem } from "../lib/passwordRules.js";
 import {
-  canChangeOwnPhone, phoneSectionDescription, phoneChangeNote, phoneChangeProblems, phoneChangedMessage,
+  workplaceOf, workplaceNote, phoneChangeNote, phoneChangeProblems, phoneChangedMessage,
 } from "../lib/phoneChange.js";
 import PasswordChecklist from "./PasswordChecklist.jsx";
 import Avatar from "./Avatar.jsx";
@@ -11,8 +11,8 @@ import PhotoEditorDialog from "./PhotoEditorDialog.jsx";
 import { onPhotoChange } from "../api/avatars.js";
 
 /* BloodLink — Profile Settings (Business Rule 16), one screen for all four roles: editable name and email, the
-   sign-in phone (an administrator, a donor or a hospital staff member may change their own, with their current
-   password; a blood bank staff member's is shown read-only with their bank), and password change; the profile photo (Business Rule 41) sits beside the name and
+   sign-in phone (every role changes their own, with their current password; a staff member's workplace is shown
+   beside it, read-only), and password change; the profile photo (Business Rule 41) sits beside the name and
    email and opens the shared photo editor. Styles scoped under .ps-root (the photo button's in avatars.css).
 
    Layout: one row per section, the section's title and explanation on the left and its form on the right, the
@@ -69,17 +69,13 @@ export default function ProfileSettings({ onUserUpdated }) {
             }}
             onPhotoSaved={(saved) => onUserUpdated?.({ avatarVersion: saved.avatarVersion })}
           />
-          {canChangeOwnPhone(account) ? (
-            <PhoneSection
-              account={account}
-              onSaved={(saved) => {
-                setAccount(saved);
-                onUserUpdated?.({ phone: saved.phone });
-              }}
-            />
-          ) : (
-            <SignInFactsSection account={account} />
-          )}
+          <PhoneSection
+            account={account}
+            onSaved={(saved) => {
+              setAccount(saved);
+              onUserUpdated?.({ phone: saved.phone });
+            }}
+          />
           <PasswordSection />
         </div>
       )}
@@ -230,6 +226,7 @@ function PhoneSection({ account, onSaved }) {
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [savedMessage, setSavedMessage] = useState(null);
+  const workplace = workplaceOf(account);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -265,18 +262,15 @@ function PhoneSection({ account, onSaved }) {
   return (
     <Section
       icon={<PhoneIcon />} title="Sign-in phone number"
-      description={phoneSectionDescription(account)}
+      description="The number you sign in with. Changing it needs your current password."
       extra={(
-        <div className="ps-current-list">
+        <>
           <CurrentPhone phone={account.phone} />
-          {/* Hospital staff still see their workplace, read-only: only an administrator moves them. */}
-          {account.hospitalName && (
-            <div className="ps-current">
-              <span className="ps-current-label">Hospital</span>
-              <span className="ps-current-value">{account.hospitalName}</span>
-            </div>
+          {/* Staff still see their workplace, read-only: only an administrator moves them. */}
+          {workplace && (
+            <p className="ps-workplace"><b>{workplace.label}:</b> {workplaceNote(workplace)}</p>
           )}
-        </div>
+        </>
       )}
     >
       <form className="ps-card" onSubmit={handleSubmit} noValidate>
@@ -314,39 +308,6 @@ function CurrentPhone({ phone }) {
       <span className="ps-current-label">Current</span>
       <span className="ps-phone">{formatPhoneForDisplay(phone)}</span>
     </div>
-  );
-}
-
-/**
- * Blood bank staff: the sign-in phone and the bank, read-only, since an administrator sets both (Business Rules 8,
- * 13). (Hospital staff change their own phone since December 2026, in the section above.) The role is not listed: the sidebar shows it.
- */
-function SignInFactsSection({ account }) {
-  const facility = account.hospitalName ?? account.bloodBankName;
-  const facilityLabel = account.hospitalName ? "Hospital" : "Blood bank";
-
-  return (
-    <Section
-      icon={<PhoneIcon />} title={facility ? "Sign-in and workplace" : "Sign-in phone number"}
-      description={facility
-        ? "Set by an administrator. Ask one if your phone number or workplace needs to change."
-        : "The number you sign in with. Ask a BloodLink administrator if it needs to change."}
-    >
-      <div className="ps-card">
-        <dl className="ps-card-body ps-facts">
-          <div className="ps-fact">
-            <dt><LockIcon /> Phone number</dt>
-            <dd className="ps-phone">{formatPhoneForDisplay(account.phone)}</dd>
-          </div>
-          {facility && (
-            <div className="ps-fact">
-              <dt><LockIcon /> {facilityLabel}</dt>
-              <dd>{facility}</dd>
-            </div>
-          )}
-        </dl>
-      </div>
-    </Section>
   );
 }
 
@@ -534,15 +495,6 @@ function AlertIcon() {
   );
 }
 
-function LockIcon() {
-  return (
-    <svg {...SVG} width="13" height="13" strokeWidth="2.2">
-      <rect x="4" y="11" width="16" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-    </svg>
-  );
-}
-
 const STYLES = `
   .ps-root {
     --navy: #1C3A5E; --navy-soft: #2A4E77;
@@ -582,8 +534,8 @@ const STYLES = `
     padding: 3px 8px; border-radius: 999px; background: #F2F4F7;
   }
   .ps-current .ps-phone { font-size: 14px; font-weight: 700; color: #101828; }
-  .ps-current-list { display: flex; flex-wrap: wrap; gap: 0 8px; }
-  .ps-current-value { font-size: 13.5px; font-weight: 650; color: #101828; }
+  .ps-workplace { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: #667085; }
+  .ps-workplace b { color: #344054; font-weight: 650; }
   .ps-phone { font-variant-numeric: tabular-nums; letter-spacing: .01em; white-space: nowrap; }
 
   /* Each form: the fields, then a grey footer with the outcome on the left and the button on the right. */
@@ -646,10 +598,6 @@ const STYLES = `
   .ps-btn:focus-visible, .ps-input:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 
   /* Read-only facts (staff and donors): label over value, side by side, a lock beside each label. */
-  .ps-facts { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
-  .ps-fact { min-width: 0; }
-  .ps-fact dt { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 650; color: #667085; }
-  .ps-fact dd { margin: 5px 0 0; font-size: 15px; font-weight: 650; color: #101828; }
 
   .ps-loading { color: var(--ink-muted); font-size: 14px; padding: 20px 2px; }
   .ps-load-error { color: var(--red); font-weight: 600; padding: 14px 18px; }
@@ -663,7 +611,7 @@ const STYLES = `
     .ps-checklist .pwc-list { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
   }
   @media (max-width: 620px) {
-    .ps-fields, .ps-fields--three, .ps-facts { grid-template-columns: 1fr; }
+    .ps-fields, .ps-fields--three { grid-template-columns: 1fr; }
     .ps-card-body.ps-details { grid-template-columns: 1fr; justify-items: start; }
     .ps-card-body.ps-details .bl-photo-btn { margin: 4px 0 6px 4px; }
     .ps-actions { flex-wrap: wrap; }

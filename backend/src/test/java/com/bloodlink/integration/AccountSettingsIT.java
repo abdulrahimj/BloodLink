@@ -448,11 +448,31 @@ class AccountSettingsIT {
     }
 
     @Test
-    void bloodBankStaffCannotChangeTheirOwnPhone() throws Exception {
-        User bankStaff = seed("Lab Technician", Role.BLOOD_BANK_STAFF);
+    void bloodBankStaffChangeTheirOwnPhoneOnlyWithTheirPasswordAndKeepTheirBank() throws Exception {
+        User staff = seed("Lab Technician", Role.BLOOD_BANK_STAFF);
+        staff.setBloodBank(bloodBankRepository.findAllByOrderByNameAsc().get(0));
+        staff = userRepository.save(staff);
+        String token = signIn(staff);
+        String oldPhone = staff.getPhone();
+        String typed = uniqueLocalPhone();
+        String stored = PhoneNumber.normalize(typed);
 
-        changePhone(signIn(bankStaff), uniqueLocalPhone(), PASSWORD).andExpect(status().isForbidden());
-        assertThat(userRepository.findById(bankStaff.getId()).orElseThrow().getPhone()).isEqualTo(bankStaff.getPhone());
+        // Without the right password nothing changes, and the session survives (a field 401).
+        changePhone(token, typed, "not-my-password")
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.fieldErrors.currentPassword").exists());
+        assertThat(userRepository.findById(staff.getId()).orElseThrow().getPhone()).isEqualTo(oldPhone);
+
+        changePhone(token, typed, PASSWORD)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.phone").value(stored))
+            .andExpect(jsonPath("$.bloodBankName").value(staff.getBloodBank().getName()));
+        User saved = userRepository.findById(staff.getId()).orElseThrow();
+        assertThat(saved.getPhone()).isEqualTo(stored);
+        assertThat(saved.getRole()).isEqualTo(Role.BLOOD_BANK_STAFF);
+        assertThat(saved.getBloodBank().getId()).isEqualTo(staff.getBloodBank().getId());
+        login(oldPhone, PASSWORD).andExpect(status().isUnauthorized());
+        login(typed, PASSWORD).andExpect(status().isOk());
     }
 
     @Test

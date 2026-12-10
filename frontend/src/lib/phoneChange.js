@@ -1,19 +1,20 @@
-/* BloodLink — an administrator, a donor or a hospital staff member changing their own sign-in phone number in Profile
-   Settings (Business Rule 16's one exception; donors and hospital staff since December 2026), always with their
-   current password. Only "something typed" is checked here: the number's format is the server's PhoneNumber.normalize
+/* BloodLink — any account holder changing their own sign-in phone number in Profile Settings (Business Rule 16's one
+   exception: administrators first, then donors, hospital staff and blood bank staff, December 2026), always with
+   their current password. Only "something typed" is checked here: the number's format is the server's PhoneNumber.normalize
    (Business Rule 13), one implementation, and the server decides everything else. */
 
 import { formatPhoneForDisplay } from "./phoneDisplay.js";
 
-/** Administrators, donors and hospital staff change their own number; a blood bank staff member's is set by an administrator. */
-export function canChangeOwnPhone(account) {
-  return account?.role === "ADMIN" || account?.role === "DONOR" || account?.role === "HOSPITAL_STAFF";
+/** The workplace shown read-only beside the number: { label, name } for staff, null for administrators and donors. */
+export function workplaceOf(account) {
+  if (account?.hospitalName) return { label: "Hospital", name: account.hospitalName };
+  if (account?.bloodBankName) return { label: "Blood bank", name: account.bloodBankName };
+  return null;
 }
 
-/** The phone section's explanation; hospital staff are also told their hospital is still an administrator's to change. */
-export function phoneSectionDescription(account) {
-  const base = "The number you sign in with. Changing it needs your current password.";
-  return account?.role === "HOSPITAL_STAFF" ? `${base} Your hospital is set by an administrator.` : base;
+/** The line under the number for staff: their workplace, and that only an administrator moves them. */
+export function workplaceNote(workplace) {
+  return workplace ? `${workplace.name}. Only an administrator can change it.` : null;
 }
 
 /** The line beside "Change number": an administrator's change is in the Audit Log; anyone else is told what happens next. */

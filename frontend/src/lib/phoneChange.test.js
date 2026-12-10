@@ -2,25 +2,29 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  canChangeOwnPhone, phoneSectionDescription, phoneChangeNote, phoneChangeProblems, phoneChangedMessage,
+  workplaceOf, workplaceNote, phoneChangeNote, phoneChangeProblems, phoneChangedMessage,
 } from './phoneChange.js';
 
-test('administrators, donors and hospital staff are offered the change; blood bank staff are not', () => {
-  for (const role of ['ADMIN', 'DONOR', 'HOSPITAL_STAFF']) assert.equal(canChangeOwnPhone({ role }), true);
-  assert.equal(canChangeOwnPhone({ role: 'BLOOD_BANK_STAFF' }), false);
-  assert.equal(canChangeOwnPhone(null), false);
+test('staff see their workplace beside the number; administrators and donors have none', () => {
+  assert.deepEqual(workplaceOf({ role: 'HOSPITAL_STAFF', hospitalName: 'Holy Spirit Hospital' }),
+    { label: 'Hospital', name: 'Holy Spirit Hospital' });
+  assert.deepEqual(workplaceOf({ role: 'BLOOD_BANK_STAFF', bloodBankName: 'Makeni Regional Blood Bank' }),
+    { label: 'Blood bank', name: 'Makeni Regional Blood Bank' });
+  assert.equal(workplaceOf({ role: 'ADMIN' }), null);
+  assert.equal(workplaceOf(null), null);
 });
 
-test('the section says the password is needed, and hospital staff that their hospital is not theirs to change', () => {
-  assert.equal(phoneSectionDescription({ role: 'ADMIN' }),
-    'The number you sign in with. Changing it needs your current password.');
-  assert.match(phoneSectionDescription({ role: 'HOSPITAL_STAFF' }), /current password. Your hospital is set by an administrator.$/);
+test('staff are told their workplace is not theirs to change', () => {
+  assert.equal(workplaceNote({ label: 'Blood bank', name: 'Makeni Regional Blood Bank' }),
+    'Makeni Regional Blood Bank. Only an administrator can change it.');
+  assert.equal(workplaceNote(null), null);
 });
 
 test('the note beside the button suits who is changing it', () => {
   assert.equal(phoneChangeNote({ role: 'ADMIN' }), 'Recorded in the Audit Log.');
-  assert.match(phoneChangeNote({ role: 'DONOR' }), /next time you sign in/);
-  assert.match(phoneChangeNote({ role: 'HOSPITAL_STAFF' }), /next time you sign in/);
+  for (const role of ['DONOR', 'HOSPITAL_STAFF', 'BLOOD_BANK_STAFF']) {
+    assert.match(phoneChangeNote({ role }), /next time you sign in/);
+  }
 });
 
 test('both boxes must be filled in; the number itself is left to the server', () => {

@@ -26,7 +26,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import com.bloodlink.account.dto.AccountResponse;
@@ -372,11 +371,24 @@ class AccountServiceTest {
     }
 
     @Test
-    void bloodBankStaffAreRefusedBeforeThePasswordIsEvenChecked() {
+    void bloodBankStaffChangeTheirOwnPhoneWithTheirCurrentPasswordAndItIsAudited() {
+        account.setRole(Role.BLOOD_BANK_STAFF);
+        when(userRepository.existsByPhone("+23277123456")).thenReturn(false);
+
+        AccountResponse response = service.changeMyPhone(account.getId(), phone("077 123 456", CURRENT_PASSWORD));
+
+        assertThat(response.phone()).isEqualTo("+23277123456");
+        assertThat(account.getPhone()).isEqualTo("+23277123456");
+        verify(auditLogService).record(eq(account.getId()), eq(AuditAction.ACCOUNT_EDITED), eq(account),
+            eq("Phone changed from +23276900005 to +23277123456 by the account holder in Profile Settings."));
+    }
+
+    @Test
+    void bloodBankStaffWithAWrongCurrentPasswordChangeNothing() {
         account.setRole(Role.BLOOD_BANK_STAFF);
 
         assertThatThrownBy(() -> service.changeMyPhone(account.getId(), phone("077123456", "wrong-password")))
-            .isInstanceOf(AccessDeniedException.class);
+            .isInstanceOf(IncorrectCurrentPasswordException.class);
 
         assertThat(account.getPhone()).isEqualTo(PHONE);
         verify(userRepository, never()).save(any(User.class));

@@ -48,7 +48,7 @@ public class AccountController {
     }
 
     /**
-     * Changes the caller's own sign-in phone number, ADMINISTRATORS, DONORS AND HOSPITAL STAFF ONLY (blood bank staff a 403), given their current
+     * Changes the caller's own sign-in phone number, any role, given their current
      * password (wrong: a 401 on currentPassword). The number is normalised as everywhere (Business Rule 13); in use
      * by another account a 409. Recorded in the Audit Log. The token names the account by id, so it keeps working.
      */

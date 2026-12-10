@@ -8,7 +8,6 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -111,10 +110,10 @@ public class AccountService {
     }
 
     /**
-     * Changes an ADMINISTRATOR's, a DONOR's or a HOSPITAL_STAFF member's own sign-in phone number (Business Rule 16's
-     * one exception; donors and then hospital staff added December 2026, the project owner's decisions). Blood bank
-     * staff are refused (403) before anything is checked: their number is set by an administrator. The current password
-     * is always required. In this order, nothing written on any
+     * Changes the caller's own sign-in phone number, whatever their role (Business Rule 16's one exception: first
+     * administrators, then donors, hospital staff and blood bank staff, December 2026, the project owner's decisions).
+     * A staff member's facility is not touched: it stays an administrator's edit. The current password is always
+     * required. In this order, nothing written on any
      * refusal: the number through Business Rule 13's PhoneNumber.normalize (400 on phone); the current password, since
      * the phone is a credential (401 on currentPassword); the same number as now (400); one another account holds (409).
      * The row is locked first, so an administrator's edit of this account (Business Rule 17) cannot interleave with it.
@@ -127,11 +126,6 @@ public class AccountService {
 
         User user = userRepository.lockById(userId)
             .orElseThrow(() -> new NotFoundException("No account found for this user."));
-        if (!canChangeOwnPhone(user.getRole())) {
-            throw new AccessDeniedException("Blood bank staff phone numbers are changed by an administrator. "
-                + "Ask an administrator to change yours.");
-        }
-
         String phone = PhoneNumber.normalize(payload.phone());
         if (!passwordEncoder.matches(payload.currentPassword(), user.getPasswordHash())) {
             throw new IncorrectCurrentPasswordException("Your current password is incorrect.");
@@ -151,14 +145,6 @@ public class AccountService {
         return response(saved);
     }
 
-    /**
-     * Whether this role changes its own sign-in number in Profile Settings: administrators, donors and hospital staff
-     * (the last since December 2026, the project owner's decision). A blood bank staff member's number stays an
-     * administrator's edit (Business Rule 17). An administrator may still change any of them from Manage.
-     */
-    static boolean canChangeOwnPhone(Role role) {
-        return role == Role.ADMIN || role == Role.DONOR || role == Role.HOSPITAL_STAFF;
-    }
 
     /**
      * Changes the password after verifying the current one (401 if wrong, nothing written); clears must-change (Rule 27).
