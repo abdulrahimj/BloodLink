@@ -22,7 +22,9 @@
 .bb-root .bk-pill-link:hover { background: #E9EFF6; }
 .bb-root .bk-pill-link:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 /* An alert card under 240px wide (a laptop window) drops its icon, which only repeats what its colour says. */
-.bb-root .bk-alert { container-type: inline-size; }
+/* The stock alert cards only inform (Blood Inventory is where staff act), so they are plain cards: no pointer, no lift. */
+.bb-root .bk-alert { container-type: inline-size; cursor: default; padding-right: clamp(10px, .9vw, 14px); }
+.bb-root .bk-alert:hover { transform: none; }
 @container (max-width: 239px) { .bb-root .bk-alert .hd-alert-icon { display: none; } }
 .bb-root .bk-alert-note { font-size: 11px; font-weight: 700; color: #FFF; opacity: .95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

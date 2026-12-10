@@ -86,27 +86,8 @@ export function bankStockView(overview) {
 }
 
 /**
- * Where the appeals for the critical groups stand (Business Rules 12 and 25): "Donor responded: A-", "Appeal sent:
- * O-", "Not appealed: B-", joined by " · ". A group the server says has no shortage to appeal for is left out.
- */
-export function appealSummary(criticalGroups) {
-  const responded = criticalGroups.filter((group) => group.appealAccepted).map((group) => group.bloodType);
-  const sent = criticalGroups
-    .filter((group) => !group.appealAccepted && group.appealAvailability === "COOLING_DOWN")
-    .map((group) => group.bloodType);
-  const notSent = criticalGroups
-    .filter((group) => !group.appealAccepted && group.appealAvailability === "AVAILABLE")
-    .map((group) => group.bloodType);
-  return [
-    responded.length > 0 && `Donor responded: ${responded.join(", ")}`,
-    sent.length > 0 && `Appeal sent: ${sent.join(", ")}`,
-    notSent.length > 0 && `Not appealed: ${notSent.join(", ")}`,
-  ].filter(Boolean).join(" · ");
-}
-
-/**
- * The three stock alert cards beside the chart: critical groups (with their appeals), units expiring soon, and expired
- * units awaiting write-off. Each is green when there is nothing to report; each opens Blood Inventory.
+ * The three stock alert cards at the right of the stock chart: critical groups, units expiring soon, and expired units
+ * awaiting write-off. Each is green when there is nothing to report. They only inform; Blood Inventory is where staff act.
  */
 export function stockAlertCards(overview) {
   const stock = overview?.stock ?? [];
@@ -119,8 +100,7 @@ export function stockAlertCards(overview) {
   return [
     critical.length > 0
       ? { key: "critical", tone: "red", title: "Critical Groups", value: count(critical.length),
-          detail: `${critical.map((group) => group.bloodType).join(", ")} under ${criticalBelow} units`,
-          note: appealSummary(critical) }
+          detail: `${critical.map((group) => group.bloodType).join(", ")} under ${criticalBelow} units`, note: "" }
       : { key: "critical", tone: "green", title: "Critical Groups", value: "0",
           detail: `Every group at ${criticalBelow}+ units`, note: "" },
     soon.units > 0

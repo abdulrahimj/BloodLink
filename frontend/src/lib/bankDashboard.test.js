@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  appealSummary, attentionItems, bankDashboardCards, bankOutcomeSlices, bankStockView, donationChangeNote, flowFoot,
+  attentionItems, bankDashboardCards, bankOutcomeSlices, bankStockView, donationChangeNote, flowFoot,
   FLOW_SERIES, monthColumns, nextVisitText, shortDate, stockAlertCards,
 } from "./bankDashboard.js";
 
@@ -88,16 +88,11 @@ test("bankStockView maps Sufficient to the shared columns' Healthy and keeps the
   assert.equal(view.top, 50);
 });
 
-test("appealSummary says where each critical group's appeal stands", () => {
-  const critical = overview.stock.filter((group) => group.status === "CRITICAL");
-  assert.equal(appealSummary(critical), "Donor responded: A- · Appeal sent: O- · Not appealed: B-");
-  assert.equal(appealSummary([]), "");
-});
-
 test("stock alert cards report each alert and turn green when clear", () => {
   const [critical, expiring, expired] = stockAlertCards(overview);
   assert.equal(critical.value, "3");
   assert.equal(critical.detail, "O-, A-, B- under 15 units");
+  assert.equal(critical.note, "");
   assert.equal(expiring.tone, "amber");
   assert.equal(expiring.detail, "1 batch within 28 days");
   assert.equal(expiring.note, "First: Sun 20 Dec");

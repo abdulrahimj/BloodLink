@@ -140,12 +140,7 @@ export default function BloodBankOverview({ bloodBankId, refreshRef, onNavigate 
         <aside className="hd-attention bk-alerts" aria-label="Stock alerts">
           <div className="hd-attention-head"><span className="hd-attention-title">Stock alerts</span></div>
           {alerts.map((alert) => (
-            <button
-              key={alert.key} type="button"
-              className={`hd-alert bk-alert bl-summary bl-summary--${alert.tone}`}
-              onClick={() => onNavigate("inventory")}
-              aria-label={`${alert.title}: ${alert.value}. ${alert.detail}. ${alert.note}. Open Blood Inventory.`}
-            >
+            <div key={alert.key} className={`hd-alert bk-alert bl-summary bl-summary--${alert.tone}`}>
               <span className="hd-alert-icon" aria-hidden="true">{ALERT_ICONS[alert.tone === "green" ? "clear" : alert.key]}</span>
               <span className="hd-alert-copy">
                 <span className="hd-alert-title">{alert.title}</span>
@@ -153,8 +148,7 @@ export default function BloodBankOverview({ bloodBankId, refreshRef, onNavigate 
                 <span className="hd-alert-detail">{alert.detail}</span>
                 {alert.note && <span className="bk-alert-note">{alert.note}</span>}
               </span>
-              <span className="hd-alert-go" aria-hidden="true">›</span>
-            </button>
+            </div>
           ))}
         </aside>
       </div>
