@@ -120,7 +120,7 @@ export function stockAlertCards(overview) {
 
 /**
  * The "Needs attention" list: the oldest open emergency, today's donation visits and expired stock to write off. Each
- * names the page that deals with it (`target`) and is marked `calm` when there is nothing to do.
+ * is marked `calm` when there is nothing to do. They only inform; staff act on Requests & Visits and Blood Inventory.
  */
 export function attentionItems(overview, now = new Date()) {
   const cards = overview?.cards ?? {};
@@ -132,25 +132,22 @@ export function attentionItems(overview, now = new Date()) {
     emergency
       ? { key: "emergency", calm: false, title: "Oldest emergency",
           text: `#${emergency.reference} · ${emergency.bloodType} · ${plural(emergency.unitsOutstanding, "unit")} needed`,
-          meta: `${emergency.hospitalName} · waiting ${waitedFor(emergency.createdAt, now)}`,
-          action: "Open requests", target: "requests" }
+          meta: `${emergency.hospitalName} · waiting ${waitedFor(emergency.createdAt, now)}` }
       : { key: "emergency", calm: true, title: "Emergencies",
           text: "No emergency is waiting", meta: cards.openRequests > 0
-            ? `${plural(cards.openRequests, "open request")} to answer` : "No open requests",
-          action: "Open requests", target: "requests" },
+            ? `${plural(cards.openRequests, "open request")} to answer` : "No open requests" },
     visitsToday > 0
       ? { key: "visits", calm: false, title: "Visits today",
           text: `${plural(visitsToday, "donor")} booked to give today`,
-          meta: "Record each donation as they arrive", action: "See visits", target: "requests" }
+          meta: "Record each donation as they arrive" }
       : { key: "visits", calm: true, title: "Visits today", text: "No visits booked today",
-          meta: cards.upcomingVisits > 0 ? `${plural(cards.upcomingVisits, "visit")} coming up` : "None coming up",
-          action: "See visits", target: "requests" },
+          meta: cards.upcomingVisits > 0 ? `${plural(cards.upcomingVisits, "visit")} coming up` : "None coming up" },
     expired.units > 0
       ? { key: "expired", calm: false, title: "Expired stock",
           text: `${plural(expired.units, "unit")} in ${plural(expired.batches, "batch", "batches")} to write off`,
-          meta: `Expired since ${shortDate(expired.earliestExpiry)}`, action: "Write off", target: "inventory" }
+          meta: `Expired since ${shortDate(expired.earliestExpiry)}` }
       : { key: "expired", calm: true, title: "Expired stock", text: "Nothing to write off",
-          meta: "Every batch on the shelf is in date", action: "Inventory", target: "inventory" },
+          meta: "Every batch on the shelf is in date" },
   ];
 }
 

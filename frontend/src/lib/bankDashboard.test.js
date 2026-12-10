@@ -103,9 +103,9 @@ test("stock alert cards report each alert and turn green when clear", () => {
   assert.equal(clear[1].detail, "Nothing expires within 28 days");
 });
 
-test("attention items name the emergency, today's visits and expired stock, each with its page", () => {
+test("attention items name the emergency, today's visits and expired stock", () => {
   const items = attentionItems(overview, new Date("2026-12-10T10:00:00Z"));
-  assert.deepEqual(items.map((item) => item.target), ["requests", "requests", "inventory"]);
+  assert.deepEqual(items.map((item) => item.key), ["emergency", "visits", "expired"]);
   assert.equal(items[0].text, "#3F2A9C1B · O- · 3 units needed");
   assert.equal(items[0].meta, "Holy Spirit Hospital · waiting 2 days");
   assert.equal(items[1].text, "3 donors booked to give today");

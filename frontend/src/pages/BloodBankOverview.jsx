@@ -121,17 +121,14 @@ export default function BloodBankOverview({ bloodBankId, refreshRef, onNavigate 
           <ul className="bk-todo-list">
             {todo.map((item) => (
               <li key={item.key}>
-                <button type="button" className={`bk-todo-item${item.calm ? " is-calm" : ` is-${item.key}`}`}
-                        onClick={() => onNavigate(item.target)}
-                        aria-label={`${item.title}: ${item.text}. ${item.meta}. ${item.action}.`}>
+                <div className={`bk-todo-item${item.calm ? " is-calm" : ` is-${item.key}`}`}>
                   <span className="bk-todo-icon" aria-hidden="true">{item.calm ? ALERT_ICONS.clear : TODO_ICONS[item.key]}</span>
                   <span className="bk-todo-copy">
                     <span className="bk-todo-title">{item.title}</span>
                     <span className="bk-todo-text">{item.text}</span>
                     <span className="bk-todo-meta">{item.meta}</span>
                   </span>
-                  <span className="bk-todo-action" aria-hidden="true">{item.action} ›</span>
-                </button>
+                </div>
               </li>
             ))}
           </ul>
