@@ -1950,16 +1950,31 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     Added December 2026. No migration. `HospitalReportController` / `HospitalReportSummaryService` (package `com.bloodlink.hospital`).
     - **`GET /api/hospital/reports/requests?from&to`** → `HospitalRequestReportResponse` `{ from, to, totalRequests,
       unitsRequested, unitsReceived, openRequests, openEmergencies, byMonth[{ month, label, requestCount, unitsRequested }],
-      byBloodType[{ bloodType, requestedUnits, receivedUnits }], byStatus[{ label, count }] }`, every month, group and status
-      zero-filled. Range as Business Rule 23 (`ReportRange`, UTC, both ends inclusive, 400 naming the field).
+      byBloodType[{ bloodType, requestedUnits, receivedUnits }], byStatus[{ label, count }], fulfilmentRate, medianHoursToFill,
+      byUrgency[{ urgency, raised, fulfilled, rejected, fulfilmentRate, medianHoursToFill }], unitsByBank[{ label, count }] }`
+      (the last four, and `byMonth`'s `unitsReceived` and `fulfilledCount`, appended in December 2026 for the redesigned
+      page), every month, group, status, urgency and bank zero-filled. The fulfilment rate is Business Rule 23's formula
+      (null when nothing is decided) and the time to fill its median from raised to closed over FULFILLED requests; units
+      by bank are the units the cohort received from each bank, most first. Range as Business Rule 23 (`ReportRange`, UTC, both ends inclusive, 400 naming the field).
     - **The range picks a cohort of requests by when they were raised** (`created_at`); units received count every
       contribution to those requests, **even one that arrived after the range** — the page says so under the dates. Open
       requests and open emergencies are PENDING / PARTIALLY_FULFILLED requests of that cohort.
     - **Who:** HOSPITAL_STAFF only (SecurityConfig `/api/hospital/reports/**`), and again in the service: ACTIVE and assigned
       to a hospital, or a 403. The hospital comes from the account, never the request. Aggregates only; no CSV export.
-    - **Frontend:** the Hospital Portal's dead "Report" sidebar link opens `pages/HospitalReports.jsx` (four figure cards,
-      monthly trend, demand by blood group requested against received, outcomes; From / To, Apply, "Last 6 months", Refresh);
-      call in `api/hospitalReports.js`, range checks from `lib/reports.js`. The inert "New Request" sidebar item was removed
+    - **Frontend:** the Hospital Portal's "Reports" sidebar link opens `pages/HospitalReports.jsx`, **redesigned in December
+      2026 in the Admin Reports look** (Business Rule 23): it imports that page's toolbar pieces, headline card (`Kpi`),
+      `MiniStat`, `Skeleton`, icons and styles (`REPORT_PAGE_STYLES`, exported from `AdminReports.jsx`) and the charts of
+      `ReportCharts.jsx`, so the two cannot drift apart. A sticky toolbar (the period shortcuts, Custom From / To with Apply,
+      Compare with previous period, on by default, Print, and "Units received include any that arrived after these dates");
+      four headline figures with their change against the previous period of the same length (the same endpoint fetched
+      for those dates): Requests raised (with a monthly sparkline), Units received, Fulfilment rate (in points) and Typical
+      time to fill; then **Requests** (still open with its emergencies, fully supplied, declined by every bank, the
+      emergencies' time to fill; requests raised per month against the previous period; how they ended; a By urgency table)
+      and **Blood received** (units requested, received, not received, banks that supplied; requested against received by
+      blood group; Who supplied you, each bank's share; requested against received by month raised). Every chart has the
+      Chart / Table switch; each section has its loading, empty and error-with-Try-again states; Print prints the report
+      alone with the hospital's name. No CSV. Call in `api/hospitalReports.js`; wording and arrangement in
+      `lib/hospitalReports.js` (tested); range checks and comparisons from `lib/reports.js`. The inert "New Request" sidebar item was removed
       (requests are raised from the dashboard's form). **Blood Availability** shows a stock trend chart above a table (redesigned
       December 2026, Business Rule 43); the table gives, for each blood group, every bank's usable units with its status badge and
       the citywide total, plus the most recent stock change; it is re-read by the 30-second poll while open, as the dashboard is. Sidebar since Business Rule 43: Dashboard, Blood Requests, Request History, Blood Availability, Reports, Settings.

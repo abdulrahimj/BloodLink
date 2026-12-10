@@ -36,7 +36,7 @@ const PAGE_SUBTITLES = {
   requests: "Send a request and follow it until the blood arrives",
   history: "Your hospital's fulfilled, rejected and cancelled requests",
   availability: "Current usable stock across Makeni blood banks",
-  reports: "Request demand and fulfillment over time",
+  reports: "Your requests and the blood they received, over time",
   settings: "Your name, email and password",
 };
 
@@ -415,7 +415,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
 
         {view === "history" && <RequestHistoryPanel side="hospital" />}
 
-        {view === "reports" && <HospitalReports />}
+        {view === "reports" && <HospitalReports hospitalName={hospital.name ?? "Your hospital"} />}
 
         {view === "availability" && (
           <HospitalBloodAvailability loading={loading} error={error} rows={availabilityRows} stockUpdatedAt={stockUpdatedAt} />

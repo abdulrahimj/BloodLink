@@ -37,7 +37,7 @@ const fmt = (n) => n.toLocaleString("en-GB");
  * Loads one section with its own { status, data, error }; reload re-runs it, and responses from superseded
  * requests are dropped. A reload keeps the previous data, so the page can show it dimmed while the new arrives.
  */
-function useSection(load) {
+export function useSection(load) {
   const [state, setState] = useState({ status: "loading", data: null, error: null });
   const [attempt, setAttempt] = useState(0);
 
@@ -279,7 +279,7 @@ export default function AdminReports({ bankId = null }) {
  * A headline figure in the portals' summary-card style (summaryCards.css): label and icon, the value, then how it
  * moved against the previous period, or the period itself when not comparing.
  */
-function Kpi({ tone, icon, label, value, state, change, compare, prevRange, spark, noData = false, emptyChange }) {
+export function Kpi({ tone, icon, label, value, state, change, compare, prevRange, spark, noData = false, emptyChange }) {
   const loadingFirst = state.status === "loading" && !state.data;
   const failed = state.status === "error" && !state.data;
   return (
@@ -380,7 +380,7 @@ function Section({ section, title, sub, icon, range, bankId, state, onRetry, emp
 }
 
 /** Grey placeholders in the shape of a section, shown on its first load. */
-function Skeleton() {
+export function Skeleton() {
   return (
     <div className="ar-skeleton">
       <span className="ar-sr-only" role="status">Loading…</span>
@@ -393,7 +393,7 @@ function Skeleton() {
 }
 
 /** A small figure inside a section, with a coloured dot for its meaning and an optional note under it. */
-function MiniStat({ value, label, note, tone = "navy", muted = false }) {
+export function MiniStat({ value, label, note, tone = "navy", muted = false }) {
   return (
     <div className={`ar-mini is-${tone}`}>
       <div className="ar-mini-label">{label}</div>
@@ -546,7 +546,7 @@ function AppealsBlock({ appeals, bankScoped }) {
   );
 }
 
-const URGENCY_COLOUR = { ROUTINE: REPORT_COLOURS.navy, URGENT: REPORT_COLOURS.amber, EMERGENCY: REPORT_COLOURS.red };
+export const URGENCY_COLOUR = { ROUTINE: REPORT_COLOURS.navy, URGENT: REPORT_COLOURS.amber, EMERGENCY: REPORT_COLOURS.red };
 
 /**
  * Requests: four figures (the typical time to fill among them); raised against filled, month by month; how they
@@ -870,17 +870,17 @@ function DonorsBody({ data, requests, range }) {
 
 // ---------- icons ----------
 
-function CalendarIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>); }
-function AlertIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.01" /></svg>); }
+export function CalendarIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></svg>); }
+export function AlertIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.01" /></svg>); }
 function DownloadIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>); }
-function PrinterIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" /><rect x="7" y="14" width="10" height="7" rx="1" /></svg>); }
-function DropIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z" /></svg>); }
-function ClipboardIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3" /></svg>); }
+export function PrinterIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" /><rect x="7" y="14" width="10" height="7" rx="1" /></svg>); }
+export function DropIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z" /></svg>); }
+export function ClipboardIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3" /></svg>); }
 function HeartIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>); }
 function PeopleIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8" /></svg>); }
 function BinIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>); }
-function TruckIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="18" r="2" /><circle cx="17.5" cy="18" r="2" /></svg>); }
-function CheckCircleIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="12" cy="12" r="9" /><path d="m8 12.5 3 3 5-6" /></svg>); }
+export function TruckIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="18" r="2" /><circle cx="17.5" cy="18" r="2" /></svg>); }
+export function CheckCircleIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="12" cy="12" r="9" /><path d="m8 12.5 3 3 5-6" /></svg>); }
 
 // ---------- styles ----------
 
@@ -1131,3 +1131,7 @@ const STYLES = `
     .ar-root, .ar-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 `;
+
+/* The page's look, with useSection, Kpi, MiniStat, Skeleton, URGENCY_COLOUR and the icons above, is shared with the
+   Hospital Portal's Reports page (Business Rule 38, pages/HospitalReports.jsx), so the two cannot drift apart. */
+export { STYLES as REPORT_PAGE_STYLES };

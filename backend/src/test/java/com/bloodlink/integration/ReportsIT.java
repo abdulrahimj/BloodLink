@@ -541,6 +541,8 @@ class ReportsIT {
         contribution(partlyFilled, contributingBank, 2, Instant.parse("2001-05-01T00:00:00Z"));
         contribution(fulfilled, contributingBank, 3, Instant.parse("2001-04-13T12:00:00Z"));
         contribution(outsideRange, contributingBank, 9, Instant.parse("2001-04-15T12:00:00Z"));
+        // Filled a day after it was raised: the cohort's only fill time.
+        fulfilled.close(RequestStatus.FULFILLED, Instant.parse("2001-04-13T12:00:00Z"));
         flush();
 
         mockMvc.perform(get("/api/hospital/reports/requests?from=2001-02-01&to=2001-04-30")
@@ -567,6 +569,25 @@ class ReportsIT {
             .andExpect(jsonPath("$.byStatus.length()").value(5))
             .andExpect(jsonPath("$.byStatus[1].label").value("PARTIALLY_FULFILLED"))
             .andExpect(jsonPath("$.byStatus[1].count").value(1))
+            // The redesigned page's figures (December 2026): one fulfilled and one rejected, filled in 24 hours; the
+            // April cohort received 5 units and one of its requests is fulfilled; by urgency, one each.
+            .andExpect(jsonPath("$.fulfilmentRate").value(0.5))
+            .andExpect(jsonPath("$.medianHoursToFill").value(24.0))
+            .andExpect(jsonPath("$.byMonth[2].unitsReceived").value(5))
+            .andExpect(jsonPath("$.byMonth[2].fulfilledCount").value(1))
+            .andExpect(jsonPath("$.byMonth[0].unitsReceived").value(0))
+            .andExpect(jsonPath("$.byUrgency.length()").value(3))
+            .andExpect(jsonPath("$.byUrgency[0].urgency").value("ROUTINE"))
+            .andExpect(jsonPath("$.byUrgency[0].fulfilled").value(1))
+            .andExpect(jsonPath("$.byUrgency[0].medianHoursToFill").value(24.0))
+            .andExpect(jsonPath("$.byUrgency[1].urgency").value("URGENT"))
+            .andExpect(jsonPath("$.byUrgency[1].rejected").value(1))
+            .andExpect(jsonPath("$.byUrgency[1].fulfilmentRate").value(0.0))
+            .andExpect(jsonPath("$.byUrgency[2].urgency").value("EMERGENCY"))
+            .andExpect(jsonPath("$.byUrgency[2].raised").value(1))
+            .andExpect(jsonPath("$.byUrgency[2].fulfilmentRate").doesNotExist())
+            // Only the cohort's units count for the bank: the 9 units to the request outside the range do not.
+            .andExpect(jsonPath("$.unitsByBank[?(@.label == 'Hospital Report Bank " + mark + "')].count").value(5))
             .andExpect(jsonPath("$.patientReference").doesNotExist());
 
         mockMvc.perform(get("/api/hospital/reports/requests?from=2001-05-01&to=2001-04-30")
