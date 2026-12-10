@@ -2250,8 +2250,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
         needed (requested minus received from every bank); donations this month and last month (by `donation_date`);
         BOOKED visits dated today or later, today's, and the first one after today with its half-day (Business Rule 29);
         its roster (Business Rule 21) and, of it, the donors Business Rule 2 lets give today (`Donor.eligibilityCutoff`).
-      - `stock`: all eight groups' usable units with Business Rule 3's level and the Send Appeal state
-        (`appealAvailability`, `appealAccepted`, Business Rules 12 and 25).
+      - `stock`: all eight groups' usable units with Business Rule 3's level.
       - `alerts`: expiring soon (usable batches with units expiring today to today + 28) and expired (past expiry, units
         left): units, batches, groups and the earliest expiry date of each.
       - `attention`: the oldest open emergency and the oldest open request it can act on (display reference, hospital, group,

@@ -18,7 +18,7 @@ public record BankDashboardResponse(
     LocalDate from,
     LocalDate to,
     Cards cards,
-    /** All eight groups, usable units only (Business Rule 24), with Business Rule 3's level and the appeal state. */
+    /** All eight groups, usable units only (Business Rule 24), with Business Rule 3's level. */
     List<StockGroup> stock,
     int criticalBelow,
     int lowBelow,
@@ -51,9 +51,8 @@ public record BankDashboardResponse(
         long eligibleDonors
     ) {}
 
-    /** One group's usable units, level (CRITICAL, LOW or SUFFICIENT) and Send Appeal state (Business Rules 12, 25). */
-    public record StockGroup(String bloodType, int units, String status, String appealAvailability,
-                             boolean appealAccepted) {}
+    /** One group's usable units and level (CRITICAL, LOW or SUFFICIENT, Business Rule 3). */
+    public record StockGroup(String bloodType, int units, String status) {}
 
     /** Expiring soon: usable batches with units expiring within {@code windowDays}; expired: past expiry, units left. */
     public record Alerts(ExpiryAlert expiringSoon, ExpiryAlert expired, int windowDays) {}

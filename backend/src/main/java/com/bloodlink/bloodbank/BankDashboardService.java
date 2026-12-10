@@ -107,8 +107,7 @@ public class BankDashboardService {
 
         List<InventoryItemResponse> inventory = inventoryService.listInventory(bank.getId());
         List<StockGroup> stock = inventory.stream()
-            .map(item -> new StockGroup(item.bloodType(), item.unitsAvailable(), item.status().name(),
-                item.appealAvailability().name(), item.appealAccepted()))
+            .map(item -> new StockGroup(item.bloodType(), item.unitsAvailable(), item.status().name()))
             .toList();
 
         return new BankDashboardResponse(bank.getId(), bank.getName(), today, period.from(), period.to(),

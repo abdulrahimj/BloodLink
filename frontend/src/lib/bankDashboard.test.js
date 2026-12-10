@@ -20,11 +20,11 @@ const overview = {
     nextVisitDate: "2026-12-11", nextVisitTimeOfDay: "AFTERNOON", registeredDonors: 40, eligibleDonors: 31,
   },
   stock: [
-    { bloodType: "O+", units: 45, status: "SUFFICIENT", appealAvailability: "NO_SHORTAGE", appealAccepted: false },
-    { bloodType: "O-", units: 4, status: "CRITICAL", appealAvailability: "COOLING_DOWN", appealAccepted: false },
-    { bloodType: "A-", units: 0, status: "CRITICAL", appealAvailability: "COOLING_DOWN", appealAccepted: true },
-    { bloodType: "B-", units: 2, status: "CRITICAL", appealAvailability: "AVAILABLE", appealAccepted: false },
-    { bloodType: "A+", units: 30, status: "LOW", appealAvailability: "NO_SHORTAGE", appealAccepted: false },
+    { bloodType: "O+", units: 45, status: "SUFFICIENT" },
+    { bloodType: "O-", units: 4, status: "CRITICAL" },
+    { bloodType: "A-", units: 0, status: "CRITICAL" },
+    { bloodType: "B-", units: 2, status: "CRITICAL" },
+    { bloodType: "A+", units: 30, status: "LOW" },
   ],
   alerts: {
     windowDays: 28,
