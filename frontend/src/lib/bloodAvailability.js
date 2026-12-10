@@ -4,13 +4,8 @@
 
 export const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
 
-/** The periods the trend offers, as the server accepts them (7, 30 or 90 days, today included). */
-export const TREND_PERIODS = [
-  { value: 7, label: "7 days" },
-  { value: 30, label: "30 days" },
-  { value: 90, label: "90 days" },
-];
-export const DEFAULT_TREND_DAYS = 30;
+/** The trend's period: the last 30 days, today included (the server also accepts 7 and 90). */
+export const TREND_DAYS = 30;
 
 /** Business Rule 3's badge thresholds: Critical under 15 units, Low under 40. */
 export const CRITICAL_BELOW = 15;

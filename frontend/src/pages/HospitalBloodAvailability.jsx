@@ -2,14 +2,14 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { getHospitalStockTrend } from "../api/hospitalReports.js";
 import { formatDateTime } from "../lib/dates.js";
 import {
-  BLOOD_GROUPS, CRITICAL_BELOW, DEFAULT_TREND_DAYS, EXPIRING_SOON_DAYS, LOW_BELOW, expiringSoonCell, todayUtcIso, TREND_PERIODS, availabilityTotals, changeAmount,
+  BLOOD_GROUPS, CRITICAL_BELOW, EXPIRING_SOON_DAYS, LOW_BELOW, TREND_DAYS, expiringSoonCell, todayUtcIso, availabilityTotals, changeAmount,
   dateTickIndexes, largestTotal, statusLabel, trendDate, trendLines, trendScale, trendSummary, trendTitle, unitsText,
 } from "../lib/bloodAvailability.js";
 import FilterMenu from "../components/FilterMenu.jsx";
 import "../bloodAvailability.css";
 
 /* BloodLink — Hospital Portal › Blood Availability (Business Rule 43). Top: a line chart of usable stock day by day
-   over the last 7, 30 or 90 days, citywide and per blood bank, for every group or one (GET /api/hospital/stock-trend).
+   over the last 30 days, citywide and per blood bank, for every group or one (GET /api/hospital/stock-trend).
    Below: the current usable units of each group at each bank with Business Rule 3's status, the citywide total, and
    the units expiring within 28 days (Business Rule 24); choosing a row shows that group's trend. One of the two is shown
    at a time, chosen with the Admin Reports' Chart / Table switch at the top right of the card. Read-only. Figures from the server; arranging and wording in
@@ -22,7 +22,8 @@ const STATUS_TONES = { CRITICAL: "critical", LOW: "low", SUFFICIENT: "sufficient
  * the chart re-reads its trend whenever the latest stock change moves, or the period or group changes.
  */
 export default function HospitalBloodAvailability({ loading, error, rows, stockUpdatedAt }) {
-  const [days, setDays] = useState(DEFAULT_TREND_DAYS);
+  // The chart always covers the last 30 days (the project owner's choice: no period switch).
+  const days = TREND_DAYS;
   const [group, setGroup] = useState("");
   const [trend, setTrend] = useState(null);
   const [trendLoading, setTrendLoading] = useState(true);
@@ -88,14 +89,6 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
               groups={[{ options: BLOOD_GROUPS.map((g) => ({ value: g, label: g })) }]}
               value={group} onChange={setGroup}
             />
-            <div className="ba-seg" role="group" aria-label="Period">
-              {TREND_PERIODS.map((p) => (
-                <button key={p.value} type="button" className={days === p.value ? "is-on" : ""}
-                        aria-pressed={days === p.value} onClick={() => setDays(p.value)}>
-                  {p.label}
-                </button>
-              ))}
-            </div>
             <ViewSwitch view={view} onChange={setView} />
           </div>
         </header>
@@ -275,14 +268,13 @@ const PAD = { top: 14, right: 16, bottom: 28, left: 46 };
 
 /**
  * Usable units per day: the citywide line (navy, with a light area under it) and one line per bank, on one y-axis.
- * A legend with today's value names every line, and a click hides or shows a bank's. Hover or the arrow keys move a
+ * A legend names every line, as on Admin Reports: a short line in its colour and its name. Hover or the arrow keys move a
  * crosshair with a tooltip of that day's figures; a hidden table gives the same numbers to screen readers. With one
  * blood group chosen, dashed lines mark Business Rule 3's Low and Critical levels, which apply to each bank.
  */
 function StockTrendChart({ trend, showThresholds }) {
   const boxRef = useRef(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [hidden, setHidden] = useState(() => new Set());
   const [hover, setActive] = useState(null);
 
   // Drawn in real pixels from the box's measured size, so text never scales with the chart.
@@ -297,7 +289,7 @@ function StockTrendChart({ trend, showThresholds }) {
   }, []);
 
   const lines = useMemo(() => trendLines(trend), [trend]);
-  const shown = lines.filter((line) => !hidden.has(line.key));
+  const shown = lines;
   const count = trend.dates.length;
   // The highlighted day; a day kept from a longer period that no longer exists is dropped.
   const active = Number.isInteger(hover) && hover >= 0 && hover < count ? hover : null;
@@ -309,15 +301,6 @@ function StockTrendChart({ trend, showThresholds }) {
   const path = (values) => values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
   const labelled = dateTickIndexes(count, size.width < 520 ? 4 : 6);
   const total = lines[0];
-
-  function toggle(key) {
-    setHidden((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else if (lines.length - next.size > 1) next.add(key); // never hide the last line
-      return next;
-    });
-  }
 
   function pointAt(event) {
     const rect = boxRef.current.getBoundingClientRect();
@@ -342,20 +325,12 @@ function StockTrendChart({ trend, showThresholds }) {
   return (
     <div className="ba-chart">
       <ul className="ba-chart-legend" aria-label="Lines in the chart">
-        {lines.map((line) => {
-          const off = hidden.has(line.key);
-          return (
-            <li key={line.key}>
-              <button type="button" className={`ba-key${off ? " is-off" : ""}${line.total ? " ba-key--total" : ""}`}
-                      aria-pressed={!off} onClick={() => toggle(line.key)}
-                      title={off ? `Show ${line.label}` : `Hide ${line.label}`}>
-                <i style={{ background: line.colour }} aria-hidden="true" />
-                <span className="ba-key-name">{line.label}</span>
-                <span className="ba-key-value">{line.values[count - 1].toLocaleString("en-GB")}</span>
-              </button>
-            </li>
-          );
-        })}
+        {lines.map((line) => (
+          <li key={line.key} className="ba-legend-item">
+            <i style={{ background: line.colour }} aria-hidden="true" />
+            {line.label}
+          </li>
+        ))}
       </ul>
 
       <div className="ba-plot" ref={boxRef}
@@ -396,9 +371,7 @@ function StockTrendChart({ trend, showThresholds }) {
                 </g>
               ))}
 
-            {!hidden.has("total") && (
-              <path d={`${path(total.values)}L${x(count - 1)},${y(0)}L${x(0)},${y(0)}Z`} fill="url(#ba-area)" />
-            )}
+            <path d={`${path(total.values)}L${x(count - 1)},${y(0)}L${x(0)},${y(0)}Z`} fill="url(#ba-area)" />
             {/* Banks first, so the citywide line is drawn over them. */}
             {[...shown].reverse().map((line) => (
               <path key={line.key} d={path(line.values)} fill="none" stroke={line.colour}

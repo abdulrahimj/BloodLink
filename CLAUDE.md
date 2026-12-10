@@ -2199,10 +2199,11 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       tested; the table's rows still come from the portal's quiet re-read). **One card at a time**, chosen with the Admin
       Reports' **Chart / Table** switch (`ReportCharts.jsx` `ChartBlock`'s look) at the top right of the card shown: Chart
       (the default) is the stock trend, Table the stock by blood group. Chart: a **stock trend** card — title naming the group,
-      a blood group menu (the console's `FilterMenu`) and a 7 / 30 / 90 days switch; three figures (today citywide, the
+      a blood group menu (the console's `FilterMenu`); always the last 30 days (`TREND_DAYS`; the period switch was removed
+      in December 2026, the project owner's choice, though the endpoint still takes 7 and 90); three figures (today citywide, the
       change over the period, with a percentage only from a start of 20 units or more, and the lowest day), plus the
-      citywide level when one group is shown; a legend of lines with today's value, each a button that hides or shows its
-      line; then the chart drawn in SVG at the box's real pixel size: the citywide line in navy with a light area, one line per
+      citywide level when one group is shown; a plain legend as on Admin Reports (a short line in each colour and its name;
+      the lines can no longer be hidden); then the chart drawn in SVG at the box's real pixel size: the citywide line in navy with a light area, one line per
       bank (its colour chosen by its name), one y-axis ending on a round number, about six dated ticks ending on "Today",
       and, for one group, dashed Low (40) and Critical (15) lines, which apply to each bank. Hover, or focus and the arrow
       keys / Home / End, moves a crosshair with a tooltip of that day; a hidden table gives screen readers the same figures.

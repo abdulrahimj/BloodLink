@@ -37,16 +37,6 @@
 .ba-menu .fm-trigger[aria-expanded="true"],
 .ba-menu .fm-trigger:focus-visible { outline: none; border-color: #1C3A5E; box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
 
-/* The period: a segmented control, the chosen period white on a grey track. */
-.ba-seg { display: inline-flex; padding: 3px; gap: 2px; background: #F2F4F7; border: 1px solid #EAECF0; border-radius: 9px; }
-.ba-seg button {
-  height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; cursor: pointer;
-  font: inherit; font-size: 13px; font-weight: 600; color: #475467; white-space: nowrap;
-}
-.ba-seg button:hover { color: #101828; }
-.ba-seg button.is-on { background: #FFF; color: #1C3A5E; box-shadow: 0 1px 2px rgba(16,24,40,.08), 0 1px 3px rgba(16,24,40,.06); }
-.ba-seg button:focus-visible { outline: 2px solid #1C3A5E; outline-offset: 1px; }
-
 /* The Chart / Table switch, as on Admin Reports (ReportCharts.jsx .rc-view-switch). */
 .ba-view-switch { flex: 0 0 auto; display: inline-flex; padding: 2px; border-radius: 8px; background: #F2F4F7; }
 .ba-view-switch button {
@@ -69,20 +59,10 @@
 .ba-chart-area { padding: 12px 20px 16px; transition: opacity .15s ease; }
 .ba-chart-area.is-updating { opacity: .55; }
 .ba-chart { display: flex; flex-direction: column; gap: 10px; }
-.ba-chart-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.ba-key {
-  display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 9px; cursor: pointer;
-  border: 1px solid #EAECF0; border-radius: 999px; background: #FFF; font: inherit; font-size: 13px; color: #344054;
-}
-.ba-key:hover { border-color: #D0D5DD; background: #F9FAFB; }
-.ba-key:focus-visible { outline: 2px solid #1C3A5E; outline-offset: 1px; }
-.ba-key i { width: 14px; height: 3px; border-radius: 2px; }
-.ba-key--total i { height: 4px; }
-.ba-key--total .ba-key-name { font-weight: 700; color: #101828; }
-.ba-key-value { font-weight: 700; color: #101828; font-variant-numeric: tabular-nums; }
-.ba-key.is-off { color: #98A2B3; background: #F9FAFB; }
-.ba-key.is-off i { background: #D0D5DD !important; }
-.ba-key.is-off .ba-key-name, .ba-key.is-off .ba-key-value { color: #98A2B3; text-decoration: line-through; }
+/* The legend, as on Admin Reports (ReportCharts.jsx .rc-legend): a short line in each colour and the line's name. */
+.ba-chart-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: #475467; }
+.ba-legend-item { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.ba-legend-item i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; flex: 0 0 auto; }
 
 .ba-plot { position: relative; height: clamp(190px, 30vh, 300px); touch-action: pan-y; }
 .ba-plot svg { display: block; overflow: visible; }
