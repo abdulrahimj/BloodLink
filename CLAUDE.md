@@ -2196,7 +2196,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       today's usable stock. Per-bank totals only, never a batch. Tested in `HospitalStockTrendIT` (a week of known answers
       with a write-off, an issue, an expired batch and another group; the refusals). **Frontend**
       (`pages/HospitalBloodAvailability.jsx`, styles `bloodAvailability.css`, logic and wording `lib/bloodAvailability.js`,
-      tested; the table's rows still come from the portal's quiet re-read): a **stock trend** card — title naming the group,
+      tested; the table's rows still come from the portal's quiet re-read). **One card at a time**, chosen with the Admin
+      Reports' **Chart / Table** switch (`ReportCharts.jsx` `ChartBlock`'s look) at the top right of the card shown: Chart
+      (the default) is the stock trend, Table the stock by blood group. Chart: a **stock trend** card — title naming the group,
       a blood group menu (the console's `FilterMenu`) and a 7 / 30 / 90 days switch; three figures (today citywide, the
       change over the period, with a percentage only from a start of 20 units or more, and the lowest day), plus the
       citywide level when one group is shown; a legend of lines with today's value, each a button that hides or shows its
@@ -2209,7 +2211,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       in its level's colour, **Expiring soon** (the citywide units expiring within 28 days, Business Rule 24's figure summed
       from each bank's `expiringSoonUnits` — a per-group total, never a batch — with "First on 14 Dec", "First tomorrow" or
       "First today" from the earliest usable expiry date, amber when that is within 7 days, grey "None" otherwise, and each
-      bank's share in the tooltip and for screen readers; `expiringSoonCell`), and a trend button per row that shows that group in the chart (the row is then marked); a
+      bank's share in the tooltip and for screen readers; `expiringSoonCell`), and a trend button per row that opens the Chart view on that group (the row is then marked); a
       status key underneath, with what "Expiring soon" means; the card's line under its title adds the citywide units
       expiring. The page scrolls inside the portal when the window is short; narrow cards stack the controls, and on a phone
       the table scrolls sideways with the blood group column held in place (container queries). Checked at the six sizes above. **Known limit:** the chart joins days with

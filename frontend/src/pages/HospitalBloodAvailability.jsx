@@ -11,7 +11,8 @@ import "../bloodAvailability.css";
 /* BloodLink — Hospital Portal › Blood Availability (Business Rule 43). Top: a line chart of usable stock day by day
    over the last 7, 30 or 90 days, citywide and per blood bank, for every group or one (GET /api/hospital/stock-trend).
    Below: the current usable units of each group at each bank with Business Rule 3's status, the citywide total, and
-   the units expiring within 28 days (Business Rule 24); choosing a row shows that group's trend. Read-only. Figures from the server; arranging and wording in
+   the units expiring within 28 days (Business Rule 24); choosing a row shows that group's trend. One of the two is shown
+   at a time, chosen with the Admin Reports' Chart / Table switch at the top right of the card. Read-only. Figures from the server; arranging and wording in
    lib/bloodAvailability.js (tested). Styles in bloodAvailability.css. */
 
 const STATUS_TONES = { CRITICAL: "critical", LOW: "low", SUFFICIENT: "sufficient" };
@@ -27,7 +28,12 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
   const [trendLoading, setTrendLoading] = useState(true);
   const [trendError, setTrendError] = useState(null);
   const [retryKey, setRetryKey] = useState(0);
-  const chartRef = useRef(null);
+  // Chart (the stock trend) or Table (stock by blood group): one at a time, as on Admin Reports.
+  const [view, setView] = useState("chart");
+  const pageRef = useRef(null);
+
+  // A new view starts at the top of the page, so its card's head and switch are in sight.
+  useEffect(() => { if (pageRef.current) pageRef.current.scrollTop = 0; }, [view]);
 
   useEffect(() => {
     let cancelled = false;
@@ -50,10 +56,10 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
   // trend arrives they show nothing rather than numbers for a different group.
   const shownFor = trend && (trend.bloodType ?? "") === group && trend.days === days;
 
-  /** A row's "Show trend": pick that group and bring the chart into view on a page that scrolls. */
+  /** A row's trend button: show that group's trend in the Chart view. */
   function showGroup(next) {
     setGroup(next);
-    chartRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    setView("chart");
   }
 
   if (loading) {
@@ -66,9 +72,10 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
   }
 
   return (
-    <div className="ba-page">
-      {/* ===== TREND ===== */}
-      <section className="ba-card ba-trend" ref={chartRef} aria-labelledby="ba-trend-title">
+    <div className="ba-page" ref={pageRef}>
+      {/* ===== TREND (Chart) ===== */}
+      {view === "chart" && (
+      <section className="ba-card ba-trend" aria-labelledby="ba-trend-title">
         <header className="ba-card-head">
           <div className="ba-head-icon" aria-hidden="true"><TrendIcon /></div>
           <div className="ba-head-text">
@@ -89,6 +96,7 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
                 </button>
               ))}
             </div>
+            <ViewSwitch view={view} onChange={setView} />
           </div>
         </header>
 
@@ -129,8 +137,10 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
           )}
         </div>
       </section>
+      )}
 
-      {/* ===== CURRENT STOCK TABLE ===== */}
+      {/* ===== CURRENT STOCK (Table) ===== */}
+      {view === "table" && (
       <section className="ba-card ba-stock" aria-labelledby="ba-stock-title">
         <header className="ba-card-head">
           <div className="ba-head-icon" aria-hidden="true"><DropIcon /></div>
@@ -148,6 +158,7 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
             <span>Latest stock change</span>
             <strong>{stockUpdatedAt ? formatDateTime(stockUpdatedAt) : "None recorded"}</strong>
           </div>
+          <ViewSwitch view={view} onChange={setView} />
         </header>
 
         {bankNames.length === 0 ? (
@@ -191,10 +202,9 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
                       </td>
                       <ExpiringCell cell={expiringSoonCell(row, todayIso)} />
                       <td className="ba-col-action">
-                        <button type="button" className={`ba-trend-btn${chosen ? " is-on" : ""}`} aria-pressed={chosen}
-                                onClick={() => showGroup(chosen ? "" : row.group)}
-                                aria-label={chosen ? `Show all blood groups in the chart` : `Show the ${row.group} trend`}
-                                title={chosen ? "Show all blood groups" : `Show the ${row.group} trend`}>
+                        <button type="button" className={`ba-trend-btn${chosen ? " is-on" : ""}`}
+                                onClick={() => showGroup(row.group)}
+                                aria-label={`Show the ${row.group} trend`} title={`Show the ${row.group} trend`}>
                           <TrendIcon />
                         </button>
                       </td>
@@ -212,6 +222,17 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
           <span className="ba-legend ba-legend--note">Expiring soon: usable units that expire within {EXPIRING_SOON_DAYS} days</span>
         </footer>
       </section>
+      )}
+    </div>
+  );
+}
+
+/** The Admin Reports' Chart / Table switch (ReportCharts.jsx ChartBlock), in the same look. */
+function ViewSwitch({ view, onChange }) {
+  return (
+    <div className="ba-view-switch" role="group" aria-label="Blood availability: show as">
+      <button type="button" aria-pressed={view === "chart"} onClick={() => onChange("chart")}>Chart</button>
+      <button type="button" aria-pressed={view === "table"} onClick={() => onChange("table")}>Table</button>
     </div>
   );
 }
@@ -410,7 +431,9 @@ function StockTrendChart({ trend, showThresholds }) {
         )}
       </div>
 
-      <table className="ba-sr">
+      {/* Wrapped: a table cannot be shrunk to 1px itself, so the hidden box around it is. */}
+      <div className="ba-sr">
+      <table>
         <caption>{trendTitle(trend.bloodType)}, usable units at the end of each day</caption>
         <thead>
           <tr><th scope="col">Date</th>{lines.map((line) => <th scope="col" key={line.key}>{line.label}</th>)}</tr>
@@ -424,6 +447,7 @@ function StockTrendChart({ trend, showThresholds }) {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
