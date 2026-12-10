@@ -1,30 +1,45 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getRequestHistory } from "../api/requests.js";
 import { getHospitals } from "../api/hospitals.js";
-import { formatDateTime, formatFullDate } from "../lib/dates.js";
+import { formatDateTime } from "../lib/dates.js";
 import {
   canGoToPreviousPage, canGoToNextPage, clampPageToAvailable, describePage, describeShowingRange,
 } from "../lib/pagination.js";
 import {
   DATE_PRESETS, HISTORY_PAGE_SIZE, HISTORY_STATUSES, applyHistoryFilterChange, buildHistoryParams, closingExplanation,
-  customRangeProblem, describeHistoryEmptyState, goToHistoryPage, initialHistoryState, outcomeBadge, suppliedBy,
-  unitsAndGroup,
+  customRangeProblem, describeHistoryEmptyState, goToHistoryPage, hasActiveHistoryFilters, historyTotalLabel,
+  initialHistoryState, outcomeParts, suppliedBy, suppliedShare, supplierLines, unitsAndGroup,
 } from "../lib/requestHistory.js";
+import FilterMenu from "./FilterMenu.jsx";
+import "../requestHistory.css";
 
 /* BloodLink — Request history (Business Rule 36): finished requests, newest closed first, 20 a page, with filters and
-   a details box. Shared by the Blood Bank and Hospital portals; side is "bank" or "hospital". */
+   a details box. Shared by the Blood Bank and Hospital portals; side is "bank" or "hospital". Redesigned in December
+   2026 in the Admin Console's table style (its filter menus, type sizes, pager and empty states); styles in
+   requestHistory.css, wording in lib/requestHistory.js (tested). */
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
+const OUTCOME_TONES = { FULFILLED: "green", REJECTED: "red", CANCELLED: "grey" };
+const URGENCY_TONES = { EMERGENCY: "red", URGENT: "amber", ROUTINE: "grey" };
 
 function titleCase(value) {
   return value.charAt(0) + value.slice(1).toLowerCase();
+}
+
+/** "28 Aug 2026" and "09:40" from an instant, for a date with its time under it. */
+function dateAndTime(instantIso) {
+  if (!instantIso) return { date: "—", time: null };
+  const [date, time] = formatDateTime(instantIso).split(", ");
+  return { date, time };
 }
 
 export default function RequestHistoryPanel({ side }) {
   const isBank = side === "bank";
   const [filters, setFilters] = useState(initialHistoryState());
   const [pageData, setPageData] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [hospitals, setHospitals] = useState([]);
   const [selected, setSelected] = useState(null);
   const [today] = useState(() => new Date());
@@ -40,16 +55,20 @@ export default function RequestHistoryPanel({ side }) {
     return () => { cancelled = true; };
   }, [isBank]);
 
-  // One read per change of filters or page; an answer arriving after a newer request started is dropped.
+  // One read per change of filters or page (or Try again); an answer arriving after a newer request started is dropped.
+  // The last page stays on screen, dimmed, until the new one arrives.
   useEffect(() => {
-    if (rangeProblem) return undefined;
+    // A backwards range is not sent (the server would refuse it), so nothing is loading while it stands.
+    if (rangeProblem) { setLoading(false); return undefined; }
     let cancelled = false;
     setError(null);
+    setLoading(true);
     getRequestHistory(buildHistoryParams(filters, today, side))
       .then((data) => { if (!cancelled) setPageData(data); })
-      .catch((err) => { if (!cancelled) setError(err.message); });
+      .catch((err) => { if (!cancelled) setError(err.message); })
+      .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [filters, today, side, rangeProblem]);
+  }, [filters, today, side, rangeProblem, reloadKey]);
 
   // A page number past the end (the list shrank) is pulled back to the last page.
   useEffect(() => {
@@ -66,208 +85,177 @@ export default function RequestHistoryPanel({ side }) {
   const totalElements = pageData?.totalElements ?? 0;
   const totalPages = pageData?.totalPages ?? 0;
   const emptyMessage = pageData ? describeHistoryEmptyState(totalElements, filters) : null;
+  const filtered = hasActiveHistoryFilters(filters);
+  const firstLoad = !pageData && !error;
 
   return (
-    <div className="rh-wrap">
-      <style>{`
-        .rh-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: clamp(9px, 1.4vh, 16px); }
-        .rh-controls { flex: 0 0 auto; display: flex; align-items: flex-end; gap: clamp(8px, 1vw, 14px); flex-wrap: wrap; }
-        .rh-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-        .rh-field-label { font-size: clamp(9px, 1.25vh, 11px); font-weight: 700; color: var(--ink-muted);
-          text-transform: uppercase; letter-spacing: .05em; }
-        .rh-select, .rh-date {
-          font-family: inherit; font-size: clamp(10.5px, 1.5vh, 13px); font-weight: 600;
-          padding: clamp(6px, 1vh, 9px) 10px; border: 1.5px solid var(--line); border-radius: 7px;
-          background: #FFF; color: var(--ink); min-width: 0;
-        }
-        .rh-select:focus, .rh-date:focus { outline: none; border-color: var(--navy); }
-        .rh-range-error { font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 600; color: var(--red); }
+    <section className="rh-card" aria-labelledby="rh-title">
+      <header className="rh-card-head">
+        <span className="rh-head-icon" aria-hidden="true"><ArchiveIcon /></span>
+        <div className="rh-head-text">
+          <h2 id="rh-title" className="rh-title">Finished requests</h2>
+          <p className="rh-sub">
+            {isBank ? "Requests your bank supplied or declined, newest closed first." : "Your hospital's requests, newest closed first."}
+            {" "}Select one to see who supplied it and how it ended.
+          </p>
+        </div>
+        {pageData && <span className="rh-total">{historyTotalLabel(totalElements)}</span>}
+      </header>
 
-        .rh-panel {
-          flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
-          background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
-          padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
-        }
-        .rh-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-        .rh-row {
-          display: grid; align-items: center; gap: 4px clamp(8px, .9vw, 14px);
-          grid-template-columns: minmax(78px, .7fr) minmax(0, 1.7fr) minmax(0, .9fr) minmax(0, 1.5fr) minmax(0, .8fr) minmax(0, .9fr);
-          grid-template-areas: "ref who group outcome urgency closed";
-          padding: clamp(6px, 1vh, 10px) 8px; border-bottom: 1px solid var(--line);
-          font-size: clamp(10px, 1.48vh, 13px);
-        }
-        .rh-head { font-size: clamp(8.5px, 1.22vh, 11px); font-weight: 700; color: var(--ink-muted);
-          text-transform: uppercase; letter-spacing: .05em; position: sticky; top: 0; background: var(--card-bg);
-          border-bottom: 1.5px solid var(--line); z-index: 1; }
-        button.rh-row {
-          width: 100%; text-align: left; background: transparent; border: none; border-bottom: 1px solid var(--line);
-          font-family: inherit; color: inherit; cursor: pointer;
-        }
-        button.rh-row:hover { background: #F6F7F8; }
-        button.rh-row:focus-visible { outline: 2px solid var(--navy); outline-offset: -2px; }
-        .rh-ref { grid-area: ref; font-weight: 700; color: var(--navy); }
-        .rh-who { grid-area: who; overflow-wrap: anywhere; }
-        .rh-group { grid-area: group; font-weight: 800; letter-spacing: -.01em; }
-        .rh-outcome { grid-area: outcome; }
-        .rh-urgency { grid-area: urgency; font-weight: 700; }
-        .rh-closed { grid-area: closed; color: var(--ink-muted); }
-        .rh-u-emergency { color: var(--red); }
-        .rh-u-urgent { color: #A8690F; }
-        .rh-u-routine { color: var(--green); }
-        .rh-badge { display: inline-block; font-size: clamp(8.5px, 1.18vh, 11px); font-weight: 700; color: #FFF;
-          padding: 3px clamp(7px, .7vw, 11px); border-radius: 20px; line-height: 1.35; }
-        .rh-b-fulfilled { background: var(--navy); }
-        .rh-b-cancelled { background: #5F6570; }
-        .rh-b-rejected { background: var(--red); }
-        .rh-empty { font-size: clamp(10px, 1.5vh, 13px); color: var(--ink-muted); padding: clamp(10px, 1.6vh, 16px) 4px; }
-        .rh-error { color: var(--red); font-weight: 600; font-size: clamp(11px, 1.6vh, 14px); padding: 12px 4px; }
-
-        .rh-pager { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
-          gap: clamp(8px, 1.2vw, 16px); margin-top: clamp(8px, 1.2vh, 14px); padding-top: clamp(7px, 1.1vh, 12px);
-          border-top: 1px solid var(--line); }
-        .rh-pager-count, .rh-pager-label { font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 600; color: #3A3A3A; }
-        .rh-pager-nav { display: flex; align-items: center; gap: clamp(7px, .9vw, 12px); }
-        .rh-btn { background: transparent; border: 1.5px solid rgba(28,58,94,.35); color: var(--navy); border-radius: 6px;
-          cursor: pointer; font-family: inherit; font-weight: 700; font-size: clamp(9px, 1.28vh, 11.5px);
-          padding: clamp(4px, .7vh, 7px) clamp(8px, .8vw, 12px); }
-        .rh-btn:hover { background: rgba(28,58,94,.07); }
-        .rh-btn:disabled { border-color: var(--line); color: var(--ink-muted); cursor: not-allowed; background: transparent; }
-
-        .rh-scrim { position: fixed; inset: 0; z-index: 40; background: rgba(17,17,17,.45);
-          display: flex; align-items: center; justify-content: center; padding: 16px; }
-        .rh-dialog { background: var(--card-bg); border-radius: var(--radius); box-shadow: 0 12px 40px rgba(0,0,0,.25);
-          width: min(480px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto;
-          padding: clamp(16px, 2.6vh, 24px); display: flex; flex-direction: column; gap: 12px; color: var(--ink); }
-        .rh-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-        .rh-dialog-title { font-size: clamp(15px, 2.2vh, 19px); font-weight: 800; letter-spacing: -.02em; }
-        .rh-dialog-sub { font-size: clamp(10.5px, 1.5vh, 13px); color: var(--ink-muted); margin-top: 3px; }
-        .rh-close { background: transparent; border: none; cursor: pointer; color: var(--ink-muted);
-          font-size: 22px; line-height: 1; padding: 2px 6px; }
-        .rh-close:focus-visible { outline: 2px solid var(--navy); }
-        .rh-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: clamp(10.5px, 1.5vh, 13px); margin: 0; }
-        .rh-facts dt { font-weight: 700; color: #3A3A3A; }
-        .rh-facts dd { margin: 0; overflow-wrap: anywhere; }
-        .rh-section-title { font-size: clamp(10px, 1.4vh, 12px); font-weight: 700; color: var(--ink-muted);
-          text-transform: uppercase; letter-spacing: .05em; }
-        .rh-gift { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-          padding: 7px 0; border-bottom: 1px solid var(--line); font-size: clamp(10.5px, 1.5vh, 13px); }
-        .rh-gift:last-child { border-bottom: none; }
-        .rh-gift-when { color: var(--ink-muted); }
-
-        /* Phones: rows become small cards that wrap; filters stack one per line. */
-        @media (max-width: 720px) {
-          .rh-head { display: none; }
-          .rh-row {
-            grid-template-columns: minmax(0, 1fr) auto;
-            grid-template-areas: "ref closed" "who who" "group urgency" "outcome outcome";
-            padding: 10px 6px;
-          }
-          .rh-closed { text-align: right; }
-          .rh-urgency { text-align: right; }
-          .rh-controls { flex-direction: column; align-items: stretch; }
-          .rh-field, .rh-select, .rh-date { width: 100%; }
-          .rh-pager { justify-content: center; }
-          .rh-btn { min-height: 36px; }
-        }
-      `}</style>
-
-      <div className="rh-controls">
-        <label className="rh-field">
-          <span className="rh-field-label">Outcome</span>
-          <select className="rh-select" value={filters.status} onChange={(e) => update({ status: e.target.value })}>
-            <option value="">All outcomes</option>
-            {HISTORY_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>
-        </label>
-        <label className="rh-field">
-          <span className="rh-field-label">Closed</span>
-          <select className="rh-select" value={filters.preset} onChange={(e) => update({ preset: e.target.value })}>
-            {DATE_PRESETS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-          </select>
-        </label>
+      <div className="rh-toolbar" role="group" aria-label="Filter request history">
+        <FilterMenu
+          className="rh-menu" ariaLabel="Filter by outcome" allLabel="All outcomes"
+          groups={[{ options: HISTORY_STATUSES.map((s) => ({ value: s.value, label: s.label, tone: OUTCOME_TONES[s.value] })) }]}
+          value={filters.status} onChange={(status) => update({ status })}
+        />
+        {/* "All time" is the menu's All option, so the menu is tinted while a period narrows the list. */}
+        <FilterMenu
+          className="rh-menu" ariaLabel="Filter by closed date" allLabel="Closed any time"
+          groups={[{ options: DATE_PRESETS.filter((p) => p.value !== "all").map((p) => ({ value: p.value, label: p.label })) }]}
+          value={filters.preset === "all" ? "" : filters.preset} onChange={(preset) => update({ preset: preset || "all" })}
+        />
         {filters.preset === "custom" && (
-          <>
-            <label className="rh-field">
-              <span className="rh-field-label">From</span>
-              <input type="date" className="rh-date" value={filters.from} onChange={(e) => update({ from: e.target.value })} />
+          <div className="rh-range">
+            <label className="rh-date-field">
+              <span>From</span>
+              <input type="date" className={`rh-date${rangeProblem ? " is-invalid" : ""}`} value={filters.from}
+                     onChange={(e) => update({ from: e.target.value })} />
             </label>
-            <label className="rh-field">
-              <span className="rh-field-label">To</span>
-              <input type="date" className="rh-date" value={filters.to} onChange={(e) => update({ to: e.target.value })} />
+            <label className="rh-date-field">
+              <span>To</span>
+              <input type="date" className={`rh-date${rangeProblem ? " is-invalid" : ""}`} value={filters.to}
+                     onChange={(e) => update({ to: e.target.value })} />
             </label>
-          </>
+          </div>
         )}
-        <label className="rh-field">
-          <span className="rh-field-label">Blood group</span>
-          <select className="rh-select" value={filters.bloodType} onChange={(e) => update({ bloodType: e.target.value })}>
-            <option value="">All groups</option>
-            {BLOOD_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}
-          </select>
-        </label>
+        <FilterMenu
+          className="rh-menu rh-menu--group" ariaLabel="Filter by blood group" allLabel="All blood groups"
+          groups={[{ options: BLOOD_GROUPS.map((g) => ({ value: g, label: g })) }]}
+          value={filters.bloodType} onChange={(bloodType) => update({ bloodType })}
+        />
         {isBank && (
-          <label className="rh-field">
-            <span className="rh-field-label">Hospital</span>
-            <select className="rh-select" value={filters.hospitalId} onChange={(e) => update({ hospitalId: e.target.value })}>
-              <option value="">All hospitals</option>
-              {hospitals.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
-            </select>
-          </label>
+          <FilterMenu
+            className="rh-menu rh-menu--wide" ariaLabel="Filter by hospital" allLabel="All hospitals"
+            groups={[{ options: hospitals.map((h) => ({ value: h.id, label: h.name })) }]}
+            value={filters.hospitalId} onChange={(hospitalId) => update({ hospitalId })}
+          />
+        )}
+        {filtered && (
+          <button type="button" className="rh-clear" onClick={() => setFilters(initialHistoryState())}>Clear filters</button>
         )}
       </div>
-      {rangeProblem && <div className="rh-range-error" role="alert">{rangeProblem}</div>}
+      {rangeProblem && <p className="rh-range-error" role="alert">{rangeProblem}</p>}
 
-      <div className="rh-panel">
-        <div className="rh-scroll">
-          <div className="rh-row rh-head" aria-hidden="true">
-            <span className="rh-ref">Reference</span>
-            <span className="rh-who">{isBank ? "Hospital" : "Supplied by"}</span>
-            <span className="rh-group">Request</span>
-            <span className="rh-outcome">Outcome</span>
-            <span className="rh-urgency">Urgency</span>
-            <span className="rh-closed">Closed</span>
-          </div>
+      <div className="rh-scroll">
+        <table className="rh-table">
+          <thead>
+            <tr>
+              <th scope="col" className="rh-col-ref">Request</th>
+              <th scope="col" className="rh-col-units">Blood</th>
+              <th scope="col" className="rh-col-who">{isBank ? "Hospital" : "Supplied by"}</th>
+              <th scope="col" className="rh-col-urgency">Urgency</th>
+              <th scope="col" className="rh-col-outcome">Outcome</th>
+              <th scope="col" className="rh-col-closed">Closed</th>
+              <th scope="col" className="rh-col-action"><span className="rh-visually-hidden">Details</span></th>
+            </tr>
+          </thead>
+          <tbody className={loading && pageData ? "is-updating" : ""} aria-busy={loading ? "true" : undefined}>
+            {firstLoad && [0, 1, 2, 3, 4, 5].map((i) => (
+              <tr key={i} className="rh-skeleton" aria-hidden="true">
+                {[0, 1, 2, 3, 4, 5, 6].map((c) => <td key={c}><span /></td>)}
+              </tr>
+            ))}
 
-          {error && <div className="rh-error" role="alert">{error}</div>}
-          {!error && !pageData && <div className="rh-empty">Loading request history…</div>}
-          {!error && emptyMessage && <div className="rh-empty">{emptyMessage}</div>}
+            {error && (
+              <tr><td colSpan={7} className="rh-state">
+                <span className="rh-state-icon rh-state-icon--red" aria-hidden="true"><AlertIcon /></span>
+                <span className="rh-state-title" role="alert">Request history could not be loaded</span>
+                <span className="rh-state-sub">{error}</span>
+                <button type="button" className="rh-btn" onClick={() => setReloadKey((k) => k + 1)}>Try again</button>
+              </td></tr>
+            )}
 
-          {!error && rows.map((entry) => {
-            const r = entry.request;
-            const badge = outcomeBadge(entry, side);
-            return (
-              <button
-                type="button" className="rh-row" key={r.id} onClick={() => setSelected(entry)}
-                aria-label={`Request #${r.reference}, ${unitsAndGroup(r)}, ${badge.text}. Open details.`}
-              >
-                <span className="rh-ref">#{r.reference}</span>
-                <span className="rh-who">{isBank ? r.hospitalName : suppliedBy(r)}</span>
-                <span className="rh-group">{unitsAndGroup(r)}</span>
-                <span className="rh-outcome"><span className={`rh-badge rh-b-${badge.tone}`}>{badge.text}</span></span>
-                <span className={`rh-urgency rh-u-${r.urgencyLevel.toLowerCase()}`}>{titleCase(r.urgencyLevel)}</span>
-                <span className="rh-closed">{r.closedAt ? formatFullDate(r.closedAt.slice(0, 10)) : "—"}</span>
-              </button>
-            );
-          })}
-        </div>
+            {!error && emptyMessage && (
+              <tr><td colSpan={7} className="rh-state">
+                <span className="rh-state-icon" aria-hidden="true"><ArchiveIcon /></span>
+                <span className="rh-state-title">{filtered ? "No matching requests" : "No finished requests yet"}</span>
+                <span className="rh-state-sub">{emptyMessage}</span>
+                {filtered && <button type="button" className="rh-btn" onClick={() => setFilters(initialHistoryState())}>Clear filters</button>}
+              </td></tr>
+            )}
 
-        <div className="rh-pager">
-          <span className="rh-pager-count">{describeShowingRange(filters.page, HISTORY_PAGE_SIZE, totalElements)}</span>
-          <div className="rh-pager-nav">
-            <button type="button" className="rh-btn" disabled={!canGoToPreviousPage(filters.page)}
-                    onClick={() => setFilters((current) => goToHistoryPage(current, current.page - 1))}>
-              Previous
-            </button>
-            <span className="rh-pager-label">{describePage(filters.page, totalPages)}</span>
-            <button type="button" className="rh-btn" disabled={!canGoToNextPage(filters.page, totalPages)}
-                    onClick={() => setFilters((current) => goToHistoryPage(current, current.page + 1))}>
-              Next
-            </button>
-          </div>
-        </div>
+            {!error && rows.map((entry) => {
+              const r = entry.request;
+              const outcome = outcomeParts(entry, side);
+              const closed = dateAndTime(r.closedAt);
+              const urgencyTone = URGENCY_TONES[r.urgencyLevel] ?? "grey";
+              return (
+                <tr key={r.id} className="rh-row" onClick={() => setSelected(entry)}>
+                  <td className="rh-col-ref">
+                    <span className="rh-ref">#{r.reference}</span>
+                    <span className="rh-cell-sub">Raised {dateAndTime(r.createdAt).date}</span>
+                  </td>
+                  <td className="rh-col-units">
+                    <span className="rh-units"><span className="rh-group">{r.bloodType}</span>{r.unitsRequested} unit{r.unitsRequested === 1 ? "" : "s"}</span>
+                  </td>
+                  <td className="rh-col-who">
+                    {isBank ? <span className="rh-who">{r.hospitalName}</span> : <Suppliers request={r} />}
+                  </td>
+                  <td className="rh-col-urgency">
+                    <span className={`rh-dot-label rh-tone-${urgencyTone}`}><i aria-hidden="true" />{titleCase(r.urgencyLevel)}</span>
+                  </td>
+                  <td className="rh-col-outcome">
+                    <span className={`rh-badge rh-b-${outcome.tone}`}>{outcome.label}</span>
+                    {outcome.detail && <span className="rh-cell-sub">{outcome.detail}</span>}
+                  </td>
+                  <td className="rh-col-closed">
+                    <span className="rh-date-main">{closed.date}</span>
+                    {closed.time && <span className="rh-cell-sub">{closed.time}</span>}
+                  </td>
+                  <td className="rh-col-action">
+                    <button type="button" className="rh-view"
+                            aria-label={`View request #${r.reference}, ${unitsAndGroup(r)}, ${outcome.label}`}
+                            onClick={(event) => { event.stopPropagation(); setSelected(entry); }}>
+                      <span className="rh-view-text">View</span><ChevronIcon />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
+
+      <footer className="rh-pager">
+        <span className="rh-pager-count">{pageData ? describeShowingRange(filters.page, HISTORY_PAGE_SIZE, totalElements) : " "}</span>
+        <div className="rh-pager-nav">
+          <span className="rh-pager-label">{describePage(filters.page, totalPages)}</span>
+          <button type="button" className="rh-page" disabled={!canGoToPreviousPage(filters.page)}
+                  onClick={() => setFilters((current) => goToHistoryPage(current, current.page - 1))}>
+            <ChevronIcon left />Previous
+          </button>
+          <button type="button" className="rh-page" disabled={!canGoToNextPage(filters.page, totalPages)}
+                  onClick={() => setFilters((current) => goToHistoryPage(current, current.page + 1))}>
+            Next<ChevronIcon />
+          </button>
+        </div>
+      </footer>
 
       {selected && <RequestDetails entry={selected} side={side} onClose={closeDetails} />}
-    </div>
+    </section>
+  );
+}
+
+/** The banks that supplied a request, one line each with its units, or "None supplied" (hospital side). */
+function Suppliers({ request }) {
+  const lines = supplierLines(request);
+  if (lines.length === 0) return <span className="rh-none-cell">None supplied</span>;
+  return (
+    <ul className="rh-suppliers" title={suppliedBy(request)}>
+      {lines.map((line) => (
+        <li key={line.name}><span className="rh-supplier-name">{line.name}</span><b>{line.units}</b></li>
+      ))}
+    </ul>
   );
 }
 
@@ -277,8 +265,9 @@ export default function RequestHistoryPanel({ side }) {
  */
 function RequestDetails({ entry, side, onClose }) {
   const r = entry.request;
-  const badge = useMemo(() => outcomeBadge(entry, side), [entry, side]);
+  const outcome = useMemo(() => outcomeParts(entry, side), [entry, side]);
   const closeRef = useRef(null);
+  const share = suppliedShare(r);
 
   // Escape closes; focus starts on the close button and Tab stays inside the box.
   useEffect(() => {
@@ -298,40 +287,61 @@ function RequestDetails({ entry, side, onClose }) {
     <div className="rh-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="rh-dialog" role="dialog" aria-modal="true" aria-labelledby="rh-dialog-title">
         <div className="rh-dialog-head">
-          <div>
+          <span className="rh-dialog-group" aria-hidden="true">{r.bloodType}</span>
+          <div className="rh-dialog-heading">
             <div className="rh-dialog-title" id="rh-dialog-title">Request #{r.reference}</div>
             <div className="rh-dialog-sub">
               {unitsAndGroup(r)} · {titleCase(r.urgencyLevel)}{side === "bank" ? ` · ${r.hospitalName}` : ""}
             </div>
           </div>
-          <button type="button" className="rh-close" ref={closeRef} onClick={onClose} aria-label="Close">×</button>
+          <button type="button" className="rh-close" ref={closeRef} onClick={onClose} aria-label="Close"><CloseIcon /></button>
         </div>
 
-        <div><span className={`rh-badge rh-b-${badge.tone}`}>{badge.text}</span></div>
-
-        <dl className="rh-facts">
-          <dt>Raised</dt><dd>{formatDateTime(r.createdAt)}</dd>
-          <dt>Closed</dt><dd>{r.closedAt ? formatDateTime(r.closedAt) : "—"}</dd>
-          <dt>Outcome</dt><dd>{closingExplanation(r)}</dd>
-          {r.status === "CANCELLED" && r.cancelledByName && <><dt>Cancelled by</dt><dd>{r.cancelledByName}</dd></>}
-          {side !== "bank" && r.patientReference && <><dt>Ward / reference</dt><dd>{r.patientReference}</dd></>}
-          {side === "bank" && entry.declinedByYourBank && <><dt>Your bank</dt><dd>Declined this request</dd></>}
-        </dl>
-
-        <div className="rh-section-title">Units supplied ({r.unitsContributed} of {r.unitsRequested})</div>
-        {r.contributions.length === 0 ? (
-          <div className="rh-empty">No units were supplied.</div>
-        ) : (
-          <div>
-            {r.contributions.map((c, index) => (
-              <div className="rh-gift" key={index}>
-                <span><strong>{c.bloodBankName}</strong> · {c.unitsContributed} unit{c.unitsContributed === 1 ? "" : "s"}</span>
-                <span className="rh-gift-when">{formatDateTime(c.contributedAt)}</span>
-              </div>
-            ))}
+        <div className="rh-dialog-body">
+          <div className="rh-outcome-box">
+            <div className="rh-outcome-line">
+              <span className={`rh-badge rh-b-${outcome.tone}`}>{outcome.label}</span>
+              <span className="rh-outcome-text">{closingExplanation(r)}</span>
+            </div>
+            <div className="rh-supply">
+              <span className="rh-supply-bar"><i style={{ width: `${share * 100}%` }} /></span>
+              <span className="rh-supply-text"><b>{r.unitsContributed}</b> of {r.unitsRequested} units supplied</span>
+            </div>
           </div>
-        )}
+
+          <dl className="rh-facts">
+            <div><dt>Raised</dt><dd>{formatDateTime(r.createdAt)}</dd></div>
+            <div><dt>Closed</dt><dd>{r.closedAt ? formatDateTime(r.closedAt) : "—"}</dd></div>
+            {r.status === "CANCELLED" && r.cancelledByName && <div><dt>Cancelled by</dt><dd>{r.cancelledByName}</dd></div>}
+            {side !== "bank" && r.patientReference && <div><dt>Ward / reference</dt><dd>{r.patientReference}</dd></div>}
+            {side === "bank" && entry.declinedByYourBank && <div><dt>Your bank</dt><dd>Declined this request</dd></div>}
+          </dl>
+
+          <div className="rh-section-title">Units supplied</div>
+          {r.contributions.length === 0 ? (
+            <p className="rh-none">No units were supplied.</p>
+          ) : (
+            <ol className="rh-gifts">
+              {r.contributions.map((c, index) => (
+                <li className="rh-gift" key={index}>
+                  <i className="rh-gift-dot" aria-hidden="true" />
+                  <span className="rh-gift-bank">{c.bloodBankName}</span>
+                  <span className="rh-gift-units">{c.unitsContributed} unit{c.unitsContributed === 1 ? "" : "s"}</span>
+                  <span className="rh-gift-when">{formatDateTime(c.contributedAt)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       </div>
     </div>
   );
+}
+
+const S = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
+function ArchiveIcon() { return (<svg viewBox="0 0 24 24" {...S}><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>); }
+function AlertIcon() { return (<svg viewBox="0 0 24 24" {...S}><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>); }
+function CloseIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M6 6l12 12M18 6 6 18"/></svg>); }
+function ChevronIcon({ left = false }) {
+  return (<svg viewBox="0 0 24 24" {...S} aria-hidden="true">{left ? <path d="m15 6-6 6 6 6"/> : <path d="m9 6 6 6-6 6"/>}</svg>);
 }

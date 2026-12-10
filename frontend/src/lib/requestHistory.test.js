@@ -10,7 +10,7 @@ import {
   customRangeProblem,
   buildHistoryParams,
   describeHistoryEmptyState,
-  outcomeBadge,
+  outcomeBadge, outcomeParts, historyTotalLabel, suppliedShare, supplierLines,
   suppliedBy,
   unitsAndGroup,
   closingExplanation,
@@ -117,4 +117,29 @@ test("the closing explanation; a bank, sent no note, sees the reason alone", () 
   assert.equal(closingExplanation(forBank), "Reason: Other");
   const forHospital = { ...forBank, cancellationNote: "Ward closed" };
   assert.equal(closingExplanation(forHospital), "Reason: Other - Ward closed");
+});
+
+test("the table splits the badge into the outcome word and what the viewer needs under it", () => {
+  assert.deepEqual(outcomeParts({ request: request(), unitsFromYourBank: 3, declinedByYourBank: false }, "bank"),
+    { label: "Fulfilled", tone: "fulfilled", detail: "3 from us" });
+  assert.deepEqual(outcomeParts({ request: request({ status: "REJECTED", unitsContributed: 0 }) }, "hospital"),
+    { label: "Rejected", tone: "rejected", detail: null });
+  assert.equal(outcomeParts({ request: request({ status: "CANCELLED", unitsContributed: 0 }) }, "bank").detail, "none supplied");
+});
+
+test("the total and the supplied share read plainly", () => {
+  assert.equal(historyTotalLabel(1), "1 finished request");
+  assert.equal(historyTotalLabel(1234), "1,234 finished requests");
+  assert.equal(historyTotalLabel(undefined), "0 finished requests");
+  assert.equal(suppliedShare({ unitsRequested: 5, unitsContributed: 2 }), 0.4);
+  assert.equal(suppliedShare({ unitsRequested: 0, unitsContributed: 0 }), 0);
+});
+
+test("each supplying bank is one line with its units added up", () => {
+  assert.deepEqual(supplierLines({ contributions: [
+    { bloodBankName: "Makeni Regional Blood Bank", unitsContributed: 1 },
+    { bloodBankName: "Holy Spirit Blood Bank", unitsContributed: 2 },
+    { bloodBankName: "Makeni Regional Blood Bank", unitsContributed: 2 },
+  ] }), [{ name: "Makeni Regional Blood Bank", units: 3 }, { name: "Holy Spirit Blood Bank", units: 2 }]);
+  assert.deepEqual(supplierLines({ contributions: [] }), []);
 });

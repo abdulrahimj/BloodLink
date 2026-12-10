@@ -86,7 +86,7 @@ export function describeHistoryEmptyState(totalElements, state) {
 
 /**
  * The outcome badge: "Fulfilled · 3 from us", "Cancelled · 2 of 5 supplied", "Rejected". The bank side adds what it
- * did; tone is the colour (navy fulfilled, grey cancelled, red rejected).
+ * did; tone is the colour (green fulfilled, grey cancelled, red rejected, as the Hospital Dashboard's outcomes).
  */
 export function outcomeBadge(entry, side) {
   const request = entry.request;
@@ -102,6 +102,37 @@ export function outcomeBadge(entry, side) {
     return { text: `Cancelled · ${supplied}`, tone: "cancelled" };
   }
   return { text: "Rejected", tone: "rejected" };
+}
+
+/**
+ * The badge split for the table: the outcome word on the badge, what this viewer needs to know about it under it.
+ * "Fulfilled · 3 from us" → { label: "Fulfilled", detail: "3 from us" }; "Rejected" has no detail.
+ */
+export function outcomeParts(entry, side) {
+  const { text, tone } = outcomeBadge(entry, side);
+  const [label, ...rest] = text.split(" · ");
+  return { label, tone, detail: rest.join(" · ") || null };
+}
+
+/** The count beside the page title: "1 finished request", "1,234 finished requests". */
+export function historyTotalLabel(totalElements) {
+  const n = totalElements ?? 0;
+  return `${n.toLocaleString("en-GB")} finished request${n === 1 ? "" : "s"}`;
+}
+
+/** The units supplied as a share of those asked for, 0 to 1, for the bar in the details box. */
+export function suppliedShare(request) {
+  if (!request.unitsRequested) return 0;
+  return Math.min(1, (request.unitsContributed ?? 0) / request.unitsRequested);
+}
+
+/** Each supplying bank once with its units added up, in the order they first gave, for one line per bank in the table. */
+export function supplierLines(request) {
+  const totals = new Map();
+  (request.contributions ?? []).forEach((c) => {
+    totals.set(c.bloodBankName, (totals.get(c.bloodBankName) ?? 0) + c.unitsContributed);
+  });
+  return [...totals].map(([name, units]) => ({ name, units }));
 }
 
 /** "Makeni Regional Blood Bank (2), Holy Spirit Blood Bank (1)", each bank once with its total, or "None". */

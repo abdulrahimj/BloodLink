@@ -1902,6 +1902,16 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       raised and closed times, each contribution (bank, units, time), how it ended ("All 5 units were supplied.", "Every blood
       bank declined this request.", or the cancellation reason), who cancelled and the ward reference for the hospital only.
       Escape or the scrim closes it. On a phone the rows become small wrapping cards and the filters stack.
+      **Redesigned December 2026** in the Admin Console's table style (styles in `requestHistory.css`, imported by the
+      component): one card, "Finished requests" with the total, the filters as the console's `FilterMenu`s (outcome with
+      coloured dots, closed date with "Closed any time" as its All, blood group, hospital for banks; Clear filters), then a
+      table with 11.5px upper-case headings and 14px cells: Request (#REF, "Raised 6 Dec 2026"), Blood (group and units),
+      Hospital or Supplied by (one line per bank with its units, `supplierLines`), Urgency (a coloured dot), Outcome (badge —
+      green fulfilled, red rejected, grey cancelled — with "3 from us" or "2 of 5 supplied" under it, `outcomeParts`), Closed
+      (date and time) and View. Skeleton rows on first load, the old page dimmed while a new one loads, empty and error states
+      (with Clear filters / Try again), and the console's pager. The details box shows the outcome with a bar of units
+      supplied, the facts in two columns and each contribution as a line. From 1025px the card fills the window and only the
+      table scrolls; a table under 1000px wide shows View as its arrow, and under 860px each request becomes a card.
     - **Known limits:** a request rejected before V9, or a demo one, shows its raising time as its closing time; history is not
       refreshed live (it is read when the page opens or a filter changes); a bank that only *saw* a request (neither gave nor
       declined) has no record of it once it closes.
