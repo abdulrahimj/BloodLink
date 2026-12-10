@@ -1,0 +1,98 @@
+/*
+ * The Blood Bank Dashboard (Business Rule 44). Built from the Hospital Dashboard's parts (hospitalDashboard.css, whose
+ * rules apply under .bb-root too); this file holds only what the bank's page adds: the summary cards' bank classes,
+ * the middle row's third column (stock alerts, then "Needs attention"), the attention list and the single-series
+ * month columns. From 1100 × 720 up the page fits the window without scrolling; below that it scrolls, and tablets and
+ * phones stack it.
+ */
+
+/* ===== SUMMARY CARDS ===== */
+.bb-root .hd-stat .bb-stat-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(255,255,255,.9); }
+.bb-root .hd-stat .bb-stat-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A card under 215px wide (a laptop window) drops its icon, so its words are not cut short. */
+@container (max-width: 214px) { .bb-root .hd-stat .bb-stat-icon { display: none; } }
+
+/* ===== MIDDLE ROW: stock, stock alerts, Needs attention ===== */
+.bb-root .bk-middle { grid-template-columns: minmax(0, 1fr) clamp(200px, 17vw, 260px) clamp(230px, 20vw, 300px); }
+.bb-root .bk-pill-link {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 700; color: var(--navy); white-space: nowrap;
+  background: #F4F6F9; border: 1px solid rgba(28,58,94,.1);
+}
+.bb-root .bk-pill-link:hover { background: #E9EFF6; }
+.bb-root .bk-pill-link:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+/* An alert card under 240px wide (a laptop window) drops its icon, which only repeats what its colour says. */
+.bb-root .bk-alert { container-type: inline-size; }
+@container (max-width: 239px) { .bb-root .bk-alert .hd-alert-icon { display: none; } }
+.bb-root .bk-alert-note { font-size: 11px; font-weight: 700; color: #FFF; opacity: .95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Needs attention: a white card of three rows, each opening the page that deals with it. */
+.bb-root .bk-todo {
+  min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: clamp(6px, .8vh, 9px);
+}
+.bb-root .bk-todo-list {
+  list-style: none; margin: 0; padding: clamp(4px, .6vh, 6px); flex: 1 1 auto; min-height: 0;
+  display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 4px;
+  background: #FFF; border-radius: 16px; border: 1px solid rgba(28,58,94,.08);
+  box-shadow: 0 1px 2px rgba(17,24,39,.04), 0 8px 22px -6px rgba(28,58,94,.12);
+}
+.bb-root .bk-todo-list li { min-height: 0; display: flex; }
+.bb-root .bk-todo-list li + li { border-top: 1px solid #EEF1F4; }
+.bb-root .bk-todo-item {
+  --todo: var(--red); --todo-soft: #FDECEF;
+  flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
+  align-items: center; column-gap: 10px; padding: clamp(5px, .8vh, 9px) 8px; border: 0; border-radius: 11px;
+  background: transparent; font: inherit; text-align: left; cursor: pointer; transition: background .15s ease;
+}
+.bb-root .bk-todo-item:hover { background: #F6F8FA; }
+.bb-root .bk-todo-item:focus-visible { outline: 2px solid var(--navy); outline-offset: -2px; }
+.bb-root .bk-todo-item.is-visits { --todo: var(--navy); --todo-soft: #E9EFF6; }
+.bb-root .bk-todo-item.is-expired { --todo: #6B3442; --todo-soft: #F5EAED; }
+.bb-root .bk-todo-item.is-calm { --todo: var(--green); --todo-soft: #E6F3EA; }
+.bb-root .bk-todo-icon {
+  grid-row: 1 / span 2; width: clamp(28px, 3.6vh, 34px); aspect-ratio: 1; border-radius: 10px;
+  display: grid; place-items: center; color: var(--todo); background: var(--todo-soft);
+}
+.bb-root .bk-todo-icon svg { width: 55%; height: 55%; }
+.bb-root .bk-todo-copy { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.bb-root .bk-todo-title { font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--todo); }
+/* The text and the line under it may each take two lines, so a narrow column never cuts a reference or a name. */
+.bb-root .bk-todo-text, .bb-root .bk-todo-meta { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.bb-root .bk-todo-text { font-size: 13px; font-weight: 700; color: #1F2733; line-height: 1.25; }
+.bb-root .bk-todo-meta { font-size: 11.5px; color: #6B7686; line-height: 1.25; }
+.bb-root .bk-todo-action { grid-column: 2; justify-self: start; font-size: 11.5px; font-weight: 700; color: var(--todo); white-space: nowrap; }
+
+/* ===== CHARTS ===== */
+.bb-root .bk-charts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.bb-root .bk-pair--single .hd-pair-bar { width: min(52%, 18px); }
+.bb-root .bk-foot b { color: inherit; }
+/* A narrow outcomes card lists its three answers one under another, so each name shows in full. */
+@container (max-width: 330px) {
+  .bb-root .bk-charts .hd-donut-legend { grid-template-columns: minmax(0, 1fr); max-width: 170px; }
+}
+
+/* ===== FITS THE WINDOW from 1100 × 720: rows share the height, nothing scrolls ===== */
+@media (min-width: 1100px) and (min-height: 720px) {
+  .bb-root.is-dashboard .bb-main { padding: clamp(8px, 1.2vh, 14px) clamp(12px, 1.4vw, 24px); gap: clamp(6px, .8vh, 10px); }
+  .bb-root.is-dashboard .bb-title { font-size: clamp(20px, 1.7vw, 24px); }
+}
+@media (min-width: 1100px) and (min-height: 720px) and (max-height: 820px) {
+  .bb-root .bk-alert .hd-alert-detail { -webkit-line-clamp: 1; }
+  .bb-root .bk-todo-action { display: none; }
+}
+
+/* ===== TABLETS AND PHONES ===== */
+@media (max-width: 1024px) {
+  .bb-root .bk-middle { grid-template-columns: minmax(0, 1fr); }
+  .bb-root .bk-todo-list { grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bb-root .bk-todo-list li + li { border-top: 0; border-left: 1px solid #EEF1F4; }
+  .bb-root .bk-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .bb-root .bk-todo-list { grid-template-columns: minmax(0, 1fr); }
+  .bb-root .bk-todo-list li + li { border-left: 0; border-top: 1px solid #EEF1F4; }
+  .bb-root .bk-charts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb-root .bk-todo-item { transition: none; }
+}

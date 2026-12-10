@@ -510,6 +510,7 @@ export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNav
 
         <nav className="bi-nav" onClick={() => setMobileMenuOpen(false)}>
           <button type="button" onClick={() => onNavigate("dashboard")}><GridIcon /> Dashboard</button>
+          <button type="button" onClick={() => onNavigate("requests")}><InboxIcon /> Requests &amp; Visits</button>
           <button type="button" className="is-active"><DropletOutlineIcon /> Blood Inventory</button>
           <button type="button" onClick={() => onNavigate("reports")}><ChartIcon /> Reports</button>
           <button type="button" onClick={() => onNavigate("donors")}><UsersIcon /> Donors</button>
@@ -1137,6 +1138,7 @@ function DonutChart({ composition, total }) {
 }
 
 function GridIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>); }
+function InboxIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6z"/></svg>); }
 function DropletOutlineIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M12 2S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>); }
 function TruckIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M2 7h11v10H2zM13 10h4.5l3.5 3.5V17h-8"/><circle cx="6.5" cy="18.5" r="1.8"/><circle cx="17" cy="18.5" r="1.8"/></svg>); }
 function UsersIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.6 3.1-5.6 7-5.6s7 2 7 5.6"/><path d="M17 8.5a3 3 0 1 0 0-.2M18 14.6c2.4.5 4 2.4 4 5.4"/></svg>); }

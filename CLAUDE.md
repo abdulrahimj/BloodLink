@@ -936,7 +936,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       wording. **`BloodRequestContribution` is the source of truth** for who gave what and how much.
     - **A request with units outstanding stays visible and actionable to every bank** (PENDING and
       PARTIALLY_FULFILLED alike), which reverses the old "disappears from other queues on approval"
-      behaviour. Since Business Rule 36 the Blood Bank Dashboard lists **open** requests only: a finished one, its own
+      behaviour. Since Business Rule 36 the bank's request list (on Requests & Visits since Business Rule 44) shows **open** requests only: a finished one, its own
       contributions included, moves to Request history. `BloodRequestRepository.findActionableForBank` is the one place
       this is expressed.
     - **A bank that contributes is done with declining, and a bank that declines is done
@@ -991,15 +991,15 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Units Issued** on the Inventory screen now sums this bank's own contributions by
       `contributed_at`, rather than the full size of requests it fulfilled by their creation date —
       more accurate on both counts once a request can be split between banks.
-    - **Frontend:** the Blood Bank Dashboard's row carries a units box (capped at the smaller of
+    - **Frontend:** each row of Requests & Visits' request list (the Blood Bank Dashboard's until Business Rule 44) carries a units box (capped at the smaller of
       outstanding and this bank's stock) plus Contribute and Decline; both portals show progress
       ("2 of 4 units received · 2 still needed · from …") instead of a binary badge. The dashboard's
       stat card becomes "Open Requests" (PENDING + PARTIALLY_FULFILLED), and the Admin Console's
       request-outcomes donut shows "Partly filled" where "Approved" used to be.
     - **Both dashboards keep their request lists current without a reload.** Any request notice (NEW_REQUEST,
       REQUEST_PROGRESS, REQUEST_STATUS_CHANGE, REQUEST_CANCELLED — one check, `lib/requestRefresh.js` `isRequestNotice`;
-      the bank dashboard also on LOW_STOCK_ALERT) re-reads it, and so does `useNotifications`' 30-second check while the
-      dashboard view is open. The second is needed because every bank lists every open request but NEW_REQUEST reaches
+      the bank's list also on LOW_STOCK_ALERT) re-reads it, and so does `useNotifications`' 30-second check while the
+      list is open (the bank's on Requests & Visits, Business Rule 44). The second is needed because every bank lists every open request but NEW_REQUEST reaches
       only banks holding some of the group, and a dropped socket delivers no push at all. The re-read is quiet (no spinner, the
       form, an open box and the scroll position untouched), never overlaps itself, drops any older answer still in flight
       after an action, and stops when the page closes (`createRefresher`, tested). Every request list is ordered
@@ -1538,7 +1538,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Staff list: `GET /api/bookings/upcoming`** → the caller's bank's BOOKED visits dated today or later, by date
       then morning first: date, half-day, donor name and profile blood group (null → "Not recorded" on screen). Active
       BLOOD_BANK_STAFF of that bank only, through `ActingBankResolver.resolveForStockChange` before anything is read
-      (ADMIN, hospital staff and donors 403). Shown on the Blood Bank Dashboard as "Upcoming Donation Visits".
+      (ADMIN, hospital staff and donors 403). Shown on Requests & Visits as "Upcoming Donation Visits" (Business Rule 44).
     - **Notifications** (each a row first, pushed after commit; `source_blood_bank_id` is the booked bank):
       DONATION_BOOKED ("Aminata Kamara booked a donation for 31 Oct 2026, morning.") and DONATION_BOOKING_CANCELLED
       ("… cancelled their donation booking for 31 Oct 2026, morning.") to the bank's ACTIVE staff;
@@ -1554,11 +1554,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Frontend.** Donor Portal: "Book a Donation" opens a form (blood bank list, date limited to today..+30 in UTC,
       Morning/Afternoon, then "Book a donation at X on 31 Oct 2026, morning?"); after booking, the dashboard's Recovery &
       Eligibility panel shows the visit with Cancel visit and a confirmation ("Cancel this visit?", Business Rule 42). A 409 re-reads the profile and booking.
-      Bell dots: booked green, cancelled navy, reminder amber. Blood Bank Dashboard: the left column is Blood Inventory
-      (at the height of its rows) with Upcoming Donation Visits under it (compact rows, about five shown, then it
-      scrolls; empty: "No upcoming visits"); the right column is Incoming Hospital Requests at full height. On phones and
-      tablets they stack in that order (Inventory, Visits, Requests); checked in headless Chrome at 1920×1080, 1366×768,
-      1280×720, 820×1180 and 390×844. The list is re-read when a booked or cancelled notice arrives. Checks and wording
+      Bell dots: booked green, cancelled navy, reminder amber. Blood bank staff see the visits on Requests & Visits
+      (Business Rule 44): Upcoming Donation Visits (compact rows that scroll; empty: "No upcoming visits") beside Incoming
+      Hospital Requests, stacked under them on phones and tablets; the Dashboard counts them on its Upcoming Visits card and
+      in Needs attention. The list is re-read when a booked or cancelled notice arrives. Checks and wording
       in `lib/donationBooking.js` (tested).
     - **Suspending a donor cancels their open booking** (`AdminUserService.updateStatus` →
       `DonationBookingService.cancelOnSuspension`, `Propagation.MANDATORY`, donor row locked), in the suspension's
@@ -1849,7 +1848,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       cannot be undone."; a partly supplied request also says what stays supplied). The confirm button stays disabled until the
       box is valid. Escape or the scrim closes it, and Tab stays inside. A 409 closes the box, shows the server's sentence on the
       row and re-reads the list. A cancelled request leaves the dashboard list ("Request #X was cancelled. It is now in Request
-      history.", Business Rule 36), where it has a grey badge, "Cancelled · 3 of 5 supplied", and the reason, note, who and when. Blood Bank Dashboard: REQUEST_CANCELLED re-reads the list (Business Rule 20's refresh). A refused Contribute or Decline on a
+      history.", Business Rule 36), where it has a grey badge, "Cancelled · 3 of 5 supplied", and the reason, note, who and when. Requests & Visits (Business Rule 44): REQUEST_CANCELLED re-reads the list (Business Rule 20's refresh). A refused Contribute or Decline on a
       request that then leaves the list shows above the list, as its row is gone. On a phone the badge and button drop under the
       text. Bell dot navy, like the booking cancellation. Checks and wording in `lib/requestCancellation.js` (tested).
     - **Known limits:** a cancellation cannot be undone (raise a new request); a bank whose staff are all suspended is told
@@ -2235,6 +2234,56 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       the table scrolls sideways with the blood group column held in place (container queries). Checked at the six sizes above. **Known limit:** the chart joins days with
       straight lines, so a change on one day is drawn as a slope from the day before.
 
+44. **The Blood Bank Dashboard is a read-only summary of the staff member's own bank, laid out as the Admin Dashboard is;
+    incoming requests and booked visits moved to a new Requests & Visits page.** Added December 2026, the project owner's
+    decisions ("option 1", the last 12 months). No migration.
+    - **`GET /api/blood-banks/{bloodBankId}/overview`** (`BankDashboardController` → `BankDashboardService`, package
+      `com.bloodlink.bloodbank`) → `BankDashboardResponse` `{ bloodBankId, bloodBankName, today, from, to, cards, stock,
+      criticalBelow, lowBelow, alerts, attention, byMonth, outcomes }`. **Who:** active BLOOD_BANK_STAFF of the bank in the
+      path only. SecurityConfig admits any signed-in role to `GET /api/blood-banks/**`, so the service refuses first, before
+      anything is read: `ActingBankResolver.resolveOwnBank` (ADMIN, hospital staff and donors a 403), then a 403 if the path
+      names another bank. An administrator has the citywide Admin Dashboard (Business Rule 39). Tested in `BankDashboardIT`.
+    - **What it counts**, "today" and "this month" in UTC from the injected `Clock`, every figure for this bank only:
+      - `cards`: usable units and those expiring within 28 days (summed from `InventoryService.listInventory`, the Inventory
+        screen's own rows, so the two never disagree, Business Rule 24); open requests this bank can still act on (open and
+        not declined by it, the Requests & Visits list's scope, Business Rule 20), their emergencies and the units still
+        needed (requested minus received from every bank); donations this month and last month (by `donation_date`);
+        BOOKED visits dated today or later, today's, and the first one after today with its half-day (Business Rule 29);
+        its roster (Business Rule 21) and, of it, the donors Business Rule 2 lets give today (`Donor.eligibilityCutoff`).
+      - `stock`: all eight groups' usable units with Business Rule 3's level and the Send Appeal state
+        (`appealAvailability`, `appealAccepted`, Business Rules 12 and 25).
+      - `alerts`: expiring soon (usable batches with units expiring today to today + 28) and expired (past expiry, units
+        left): units, batches, groups and the earliest expiry date of each.
+      - `attention`: the oldest open emergency and the oldest open request it can act on (display reference, hospital, group,
+        units outstanding, raised at; never the ward or patient reference).
+      - `byMonth`, every month of the last twelve, this one included, zero-filled: donations recorded here; units in (new
+        batches from a donation or Add New Batch, by `received_at`; V19's MIGRATED batches were stock already held, so are
+        left out); units this bank supplied to hospitals (its contributions, by `contributed_at`); units written off.
+      - `outcomes`: requests this bank answered in the period (its first contribution or its decline, whichever came first),
+        by its answer: gave every unit asked for, gave some, or declined (a contributor cannot decline, so each request is
+        counted once).
+    - **Frontend.** Sidebar on every bank page: Dashboard, **Requests & Visits** (new), Blood Inventory, Reports, Donors,
+      Request history, Settings. **Dashboard** (`pages/BloodBankOverview.jsx`, chart `components/BankDashboardCharts.jsx`
+      `MonthBars`, styles `bankDashboard.css`, figures and wording `lib/bankDashboard.js`, tested): five summary cards (Usable
+      Units, red, "87 expiring soon"; Open Requests, amber, "5 emergencies · 51 units"; Donations, green, "This month (80
+      last)"; Upcoming Visits, navy, "3 today · next tomorrow" or "Next: Fri 12 Dec"; Registered Donors, wine, "268 can
+      donate today"); then **Current Blood Stock** (a column per group coloured by level, the Low and Critical lines, "Manage
+      stock ›") beside **Stock alerts** (Critical Groups with where each one's appeal stands — "Donor responded: A-", "Appeal
+      sent: O-", "Not appealed: B-"; Expiring Soon with the first expiry date; Expired Units to write off; each green when
+      clear, each opening Blood Inventory) and **Needs attention** (the oldest open emergency, today's visits, expired stock
+      to write off, each opening the page that deals with it); then four charts over the last 12 months: Donation Trend,
+      Units Supplied, Stock In and Out (in against supplied plus written off) and Request Outcomes (gave all, gave some,
+      declined). The stock columns, chart cards, donut and alert cards are the Hospital Dashboard's own parts
+      (`HospitalDashboardCharts.jsx`; `hospitalDashboard.css`'s rules now apply under `.bb-root` too), so the two dashboards
+      look alike. Re-read quietly on request, stock and booking notices and the 30-second poll. Fits the window from
+      1100×720 with nothing cut short (a summary card under 215px, or an alert card under 240px, drops its icon); stacks on
+      tablets and phones; checked at 1920×1080, 1366×768, 1280×720, 1100×720, 820×1180 and 390×844. **Requests & Visits**
+      (inside `BloodBankDashboard.jsx`, which now shows the Dashboard, this page and Settings): Incoming Hospital Requests
+      (Contribute, confirmed Decline and the link to Request history, unchanged; each row now also says how many usable
+      units of the group this bank holds) beside Upcoming Donation Visits at full height. The old dashboard's stock table is
+      gone (Blood Inventory has it).
+    - **Known limit:** the endpoint was not added to the Postman collection (nor were the other dashboards').
+
 ## Pending documentation updates (dissertation chapters — not acted on here)
 
 The code and this file are the source of truth; these are the places the written chapters have
@@ -2306,12 +2355,15 @@ listed so nothing is forgotten when the chapters are next revised.
 - **Chapters 3, 4 and 5 — use cases and narrative for the donor dashboard (Business Rule 42).** "View my dashboard" for the
   donor: recovery countdown and booked visit, appeals waiting, donations by year, highlights, donation trend, where they gave, answers to appeals, and how much
   of their blood group Makeni holds (citywide only, no bank named).
+- **Chapters 3, 4 and 5 — use cases for blood bank staff (Business Rule 44).** "View my bank's dashboard" (stock and its
+  alerts, open requests, donations, visits, donors, and twelve months of donations, supplies, stock in and out and how the
+  bank answered requests); answering requests and seeing booked visits now happen on Requests & Visits.
 
 ## Actors (roles) and what each can do
 
 - **Donor** — view own profile/history/eligibility (the blood group as a blood bank recorded it, Business Rule 28), change their own sign-in phone number with their current password (Business Rule 16), accept donation appeals while eligible (Business Rule 25), book one donation visit at a time while eligible and cancel it (Business Rule 29), see every appeal they were sent on Donation Appeals with an unread count, and print a five-donation milestone certificate (Business Rule 40); see on their dashboard their recovery countdown and booked visit, appeals waiting, donations by year and highlights, donation trend, where they gave, how they answered appeals, and how much of their own blood group Makeni holds, citywide (Business Rule 42)
 - **Hospital Staff** — change their own sign-in phone number with their current password (Business Rule 16), submit blood requests, track their hospital's requests including how many units have arrived and from which banks (Business Rule 20), cancel their hospital's open requests with a reason (Business Rule 35), look back over its finished requests on Request history (Business Rule 36), view live inventory across blood banks (read-only; per bank and group on Blood Availability), view a report of its own requests over a date range (Business Rule 38)
-- **Blood Bank/Lab Staff** — change their own sign-in phone number with their current password (Business Rule 16), manage own bank's inventory, batch by batch (each batch with its own expiry date; view their own bank's batches and each batch's history, and write units off a batch with a reason — Business Rule 24; every stock change — adding, writing off, recording donations, contributing — is theirs alone, Business Rule 8), contribute units to incoming requests or decline them (Business Rule 20), look back over the finished requests their bank contributed to or declined on Request history (Business Rule 36), send donation appeals and be told when a donor accepts one (Business Rule 25), be told daily of their bank's batches 7 days from expiry and of expired batches still to write off (Business Rule 26), view the roster of donors who have given at their own bank and each one's donation history there (Business Rule 21), set or correct any donor's blood group from a test — when recording a donation or by hand with a note (Business Rule 28), see their bank's upcoming booked donation visits and be told when one is booked or cancelled (Business Rule 29), view their own bank's stock, requests, donations and donors reports with CSV export (Business Rule 37)
+- **Blood Bank/Lab Staff** — change their own sign-in phone number with their current password (Business Rule 16), manage own bank's inventory, batch by batch (each batch with its own expiry date; view their own bank's batches and each batch's history, and write units off a batch with a reason — Business Rule 24; every stock change — adding, writing off, recording donations, contributing — is theirs alone, Business Rule 8), contribute units to incoming requests or decline them (Business Rule 20), look back over the finished requests their bank contributed to or declined on Request history (Business Rule 36), send donation appeals and be told when a donor accepts one (Business Rule 25), be told daily of their bank's batches 7 days from expiry and of expired batches still to write off (Business Rule 26), view the roster of donors who have given at their own bank and each one's donation history there (Business Rule 21), set or correct any donor's blood group from a test — when recording a donation or by hand with a note (Business Rule 28), see their bank's upcoming booked donation visits and be told when one is booked or cancelled (Business Rule 29), view their own bank's stock, requests, donations and donors reports with CSV export (Business Rule 37); see on their dashboard their bank's usable stock per group with its alerts and appeal states, open requests, donations, booked visits and donors, what needs attention, and twelve months of donations, units supplied, stock in and out and how they answered requests, answering requests and seeing visits on Requests & Visits (Business Rule 44)
 - **Administrator** — create staff and administrator accounts (Business Rule 14), add new blood banks and
   hospitals (Business Rule 19), manage all user accounts (search, filter, sort and page through them — Business Rule 22 — edit another account's phone and facility, change their own sign-in phone number with their current password — Business Rule 16, reset another account's password to a temporary one — Business Rule 31 — activate/suspend, remove an unsuitable profile photo — Business Rule 41 — all from one Manage box per account), handle "Forgot password?" requests: call back the registered number, then reset or mark done (Business Rule 33), view every bank's stock and batches read-only — an administrator cannot add a batch, write one off, record a donation or contribute units to a request, though they may still decline a request on a named bank's behalf (Business Rules 8, 20, 24), view the audit log of administrator actions, stock write-offs, donor blood group changes, sign-in locks and request cancellations (Business Rules 17, 28, 34, 35), view aggregate reports (on the Dashboard: citywide usable stock per group, stock alerts, totals, 2026 donor and donation trends, donors by blood group and request outcomes — Business Rule 39; the Reports page's stock, requests, donations and donors summaries with CSV export — Business Rule 23)
 - **Every role** — edit own name, email and password from Profile Settings (Business Rule 16; any new password meets Business Rule 30); an account an administrator created (or the first administrator), or whose password an administrator reset (Business Rule 31), must set its own password at its next sign-in before anything else (Business Rule 27); a password change or reset signs out every earlier session, while the device that made the change stays signed in (Business Rule 32); anyone who forgot their password can ask from the Sign in page for an administrator to call back (Business Rule 33); repeated failed sign-ins lock a number for 15 minutes, and sign-in, "Forgot password?" and registration are limited per internet address (Business Rule 34); add, change or remove their own profile photo from the account menu or Profile Settings, seen only by themselves and administrators (Business Rule 41)
@@ -2350,7 +2402,7 @@ listed so nothing is forgotten when the chapters are next revised.
     `DonorOptionalEmailIT`, `AdminFacilityCreationIT`, `PartialFulfilmentIT`, `DonorRosterIT`,
     `AdminUserSearchIT`, `ReportsIT`, `BatchStockSchemaIT`, `BatchStockCutoverIT`, `InventoryApiContractIT`,
     `BatchWriteOffIT`, `AdminStockLockoutIT`, `BatchExpiryNotificationIT`, `NotificationRecipientsIT`,
-    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`, `HospitalStockTrendIT`),
+    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`, `HospitalStockTrendIT`, `BankDashboardIT`),
     every one of which is `@Transactional` and rolls back everything it writes,
     so re-running them never leaves residue to clean up.
     Create it once with `createdb bloodlink_test`; Flyway builds the schema on first use like anywhere else.

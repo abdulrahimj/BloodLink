@@ -1,0 +1,221 @@
+/* BloodLink — the Blood Bank Dashboard's cards, alerts, "needs attention" and chart rows (Business Rule 44). Every
+   figure is one the server counted (GET /api/blood-banks/{id}/overview); this file only words and arranges them, so
+   it can be tested by npm test. The stock columns and the time a request has waited are the Hospital Dashboard's own
+   (lib/hospitalDashboard.js), so the two dashboards draw and say them the same way. */
+
+import { stockColumns, waitedFor } from "./hospitalDashboard.js";
+import { monthOnly, withShares } from "./reportCharts.js";
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const count = (n) => Number(n ?? 0).toLocaleString("en-GB");
+const plural = (n, word, many = `${word}s`) => `${count(n)} ${Number(n) === 1 ? word : many}`;
+
+/** An ISO date ("2026-12-12") as "Fri 12 Dec", read in UTC so it is the same calendar day the server meant. */
+export function shortDate(isoDate) {
+  if (!isoDate) return "";
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  return `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+}
+
+/** Whole days from one ISO date to another (UTC calendar days). */
+function daysBetween(fromIso, toIso) {
+  return Math.round((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / 86400000);
+}
+
+/**
+ * When the next visit is, short enough for a summary card: "tomorrow morning" (or afternoon) when it is tomorrow,
+ * otherwise the day alone ("Fri 12 Dec"); Requests & Visits lists the half-day of every visit.
+ */
+export function nextVisitText(date, timeOfDay, today) {
+  if (!date) return null;
+  if (today && daysBetween(today, date) === 1) return `tomorrow ${timeOfDay === "AFTERNOON" ? "afternoon" : "morning"}`;
+  return shortDate(date);
+}
+
+/** The donations card's note: this month, beside last month's figure ("This month (80 last)"). */
+export function donationChangeNote(lastMonth) {
+  return `This month (${count(lastMonth)} last)`;
+}
+
+/** The five summary cards, left to right, in the portals' summary colours. */
+export function bankDashboardCards(overview) {
+  const cards = overview?.cards ?? {};
+  const emergencies = cards.openEmergencies ?? 0;
+  const open = cards.openRequests ?? 0;
+  const next = nextVisitText(cards.nextVisitDate, cards.nextVisitTimeOfDay, overview?.today);
+  const today = cards.visitsToday ?? 0;
+
+  // Today's count first; then the next day with a visit, without its half-day when today's already take the room.
+  let visitsNote = "None booked";
+  if (today > 0) {
+    const nextDay = cards.nextVisitDate && overview?.today && daysBetween(overview.today, cards.nextVisitDate) === 1
+      ? "tomorrow" : shortDate(cards.nextVisitDate);
+    visitsNote = cards.nextVisitDate ? `${count(today)} today · next ${nextDay}` : `${count(today)} today`;
+  } else if (next) visitsNote = `Next: ${next}`;
+
+  return [
+    { key: "units", tone: "red", figure: count(cards.usableUnits), label: "Usable Units",
+      note: cards.expiringSoonUnits > 0 ? `${count(cards.expiringSoonUnits)} expiring soon` : "None expiring soon" },
+    { key: "requests", tone: "amber", figure: count(open), label: "Open Requests",
+      note: open === 0 ? "None waiting"
+        : emergencies > 0 ? `${plural(emergencies, "emergency", "emergencies")} · ${plural(cards.unitsStillNeeded, "unit")}`
+        : `${plural(cards.unitsStillNeeded, "unit")} still needed` },
+    { key: "donations", tone: "green", figure: count(cards.donationsThisMonth), label: "Donations",
+      note: donationChangeNote(cards.donationsLastMonth) },
+    { key: "visits", tone: "navy", figure: count(cards.upcomingVisits), label: "Upcoming Visits", note: visitsNote },
+    { key: "donors", tone: "wine", figure: count(cards.registeredDonors), label: "Registered Donors",
+      note: cards.registeredDonors > 0 ? `${count(cards.eligibleDonors)} can donate today` : "None have given here yet" },
+  ];
+}
+
+/** This bank's stock in the shape the Hospital Dashboard's columns take (its "Sufficient" is their "Healthy"). */
+export function bankStockView(overview) {
+  const groups = (overview?.stock ?? []).map((group) => ({
+    bloodType: group.bloodType,
+    units: group.units,
+    status: group.status === "SUFFICIENT" ? "HEALTHY" : group.status,
+  }));
+  return stockColumns({
+    groups,
+    criticalBelow: overview?.criticalBelow ?? 15,
+    lowBelow: overview?.lowBelow ?? 40,
+    totalUsableUnits: groups.reduce((sum, group) => sum + group.units, 0),
+  });
+}
+
+/**
+ * Where the appeals for the critical groups stand (Business Rules 12 and 25): "Donor responded: A-", "Appeal sent:
+ * O-", "Not appealed: B-", joined by " · ". A group the server says has no shortage to appeal for is left out.
+ */
+export function appealSummary(criticalGroups) {
+  const responded = criticalGroups.filter((group) => group.appealAccepted).map((group) => group.bloodType);
+  const sent = criticalGroups
+    .filter((group) => !group.appealAccepted && group.appealAvailability === "COOLING_DOWN")
+    .map((group) => group.bloodType);
+  const notSent = criticalGroups
+    .filter((group) => !group.appealAccepted && group.appealAvailability === "AVAILABLE")
+    .map((group) => group.bloodType);
+  return [
+    responded.length > 0 && `Donor responded: ${responded.join(", ")}`,
+    sent.length > 0 && `Appeal sent: ${sent.join(", ")}`,
+    notSent.length > 0 && `Not appealed: ${notSent.join(", ")}`,
+  ].filter(Boolean).join(" · ");
+}
+
+/**
+ * The three stock alert cards beside the chart: critical groups (with their appeals), units expiring soon, and expired
+ * units awaiting write-off. Each is green when there is nothing to report; each opens Blood Inventory.
+ */
+export function stockAlertCards(overview) {
+  const stock = overview?.stock ?? [];
+  const criticalBelow = overview?.criticalBelow ?? 15;
+  const critical = stock.filter((group) => group.status === "CRITICAL");
+  const soon = overview?.alerts?.expiringSoon ?? {};
+  const expired = overview?.alerts?.expired ?? {};
+  const windowDays = overview?.alerts?.windowDays ?? 28;
+
+  return [
+    critical.length > 0
+      ? { key: "critical", tone: "red", title: "Critical Groups", value: count(critical.length),
+          detail: `${critical.map((group) => group.bloodType).join(", ")} under ${criticalBelow} units`,
+          note: appealSummary(critical) }
+      : { key: "critical", tone: "green", title: "Critical Groups", value: "0",
+          detail: `Every group at ${criticalBelow}+ units`, note: "" },
+    soon.units > 0
+      ? { key: "expiring", tone: "amber", title: "Expiring Soon", value: count(soon.units),
+          detail: `${plural(soon.batches, "batch", "batches")} within ${windowDays} days`,
+          note: `First: ${shortDate(soon.earliestExpiry)}` }
+      : { key: "expiring", tone: "green", title: "Expiring Soon", value: "0",
+          detail: `Nothing expires within ${windowDays} days`, note: "" },
+    expired.units > 0
+      ? { key: "expired", tone: "wine", title: "Expired Units", value: count(expired.units),
+          detail: `${plural(expired.batches, "batch", "batches")} to write off`,
+          note: "Not counted as stock" }
+      : { key: "expired", tone: "green", title: "Expired Units", value: "0",
+          detail: "Nothing awaiting write-off", note: "" },
+  ];
+}
+
+/**
+ * The "Needs attention" list: the oldest open emergency, today's donation visits and expired stock to write off. Each
+ * names the page that deals with it (`target`) and is marked `calm` when there is nothing to do.
+ */
+export function attentionItems(overview, now = new Date()) {
+  const cards = overview?.cards ?? {};
+  const emergency = overview?.attention?.oldestEmergency ?? null;
+  const expired = overview?.alerts?.expired ?? {};
+  const visitsToday = cards.visitsToday ?? 0;
+
+  return [
+    emergency
+      ? { key: "emergency", calm: false, title: "Oldest emergency",
+          text: `#${emergency.reference} · ${emergency.bloodType} · ${plural(emergency.unitsOutstanding, "unit")} needed`,
+          meta: `${emergency.hospitalName} · waiting ${waitedFor(emergency.createdAt, now)}`,
+          action: "Open requests", target: "requests" }
+      : { key: "emergency", calm: true, title: "Emergencies",
+          text: "No emergency is waiting", meta: cards.openRequests > 0
+            ? `${plural(cards.openRequests, "open request")} to answer` : "No open requests",
+          action: "Open requests", target: "requests" },
+    visitsToday > 0
+      ? { key: "visits", calm: false, title: "Visits today",
+          text: `${plural(visitsToday, "donor")} booked to give today`,
+          meta: "Record each donation as they arrive", action: "See visits", target: "requests" }
+      : { key: "visits", calm: true, title: "Visits today", text: "No visits booked today",
+          meta: cards.upcomingVisits > 0 ? `${plural(cards.upcomingVisits, "visit")} coming up` : "None coming up",
+          action: "See visits", target: "requests" },
+    expired.units > 0
+      ? { key: "expired", calm: false, title: "Expired stock",
+          text: `${plural(expired.units, "unit")} in ${plural(expired.batches, "batch", "batches")} to write off`,
+          meta: `Expired since ${shortDate(expired.earliestExpiry)}`, action: "Write off", target: "inventory" }
+      : { key: "expired", calm: true, title: "Expired stock", text: "Nothing to write off",
+          meta: "Every batch on the shelf is in date", action: "Inventory", target: "inventory" },
+  ];
+}
+
+/**
+ * Monthly columns for one or more series on one scale: each series is { key, label, colour, of(row) }. Gives each
+ * month's bars as shares of the tallest, and each series' total for the legend.
+ */
+export function monthColumns(byMonth, series) {
+  const months = byMonth ?? [];
+  const top = Math.max(1, ...months.flatMap((row) => series.map((s) => s.of(row))));
+  return {
+    top,
+    totals: series.map((s) => ({ key: s.key, label: s.label, colour: s.colour,
+      total: months.reduce((sum, row) => sum + s.of(row), 0) })),
+    months: months.map((row) => ({
+      key: row.month,
+      label: monthOnly(row.label),
+      fullLabel: row.label,
+      bars: series.map((s) => ({ key: s.key, label: s.label, colour: s.colour, value: s.of(row), height: s.of(row) / top })),
+    })),
+  };
+}
+
+/** The four charts' monthly series: donations; units supplied; units in against units out (supplied + written off). */
+export const DONATION_SERIES = [{ key: "donations", label: "Donations", colour: "#C8102E", of: (row) => row.donations }];
+export const SUPPLY_SERIES = [{ key: "supplied", label: "Units supplied", colour: "#1C3A5E", of: (row) => row.unitsSupplied }];
+export const FLOW_SERIES = [
+  { key: "in", label: "In", colour: "#1E7F45", of: (row) => row.unitsIn },
+  { key: "out", label: "Out", colour: "#D98A1F", of: (row) => row.unitsSupplied + row.unitsWrittenOff },
+];
+
+/** What the stock-flow chart's foot says: how the units out split between hospitals and write-offs. */
+export function flowFoot(byMonth) {
+  const supplied = (byMonth ?? []).reduce((sum, row) => sum + row.unitsSupplied, 0);
+  const writtenOff = (byMonth ?? []).reduce((sum, row) => sum + row.unitsWrittenOff, 0);
+  return `Out: ${count(supplied)} supplied · ${count(writtenOff)} written off`;
+}
+
+/** How this bank answered requests: gave all the units asked for, gave some, or declined, as donut slices with whole-percent shares. */
+export function bankOutcomeSlices(outcomes) {
+  const legend = [
+    { key: "full", label: "Gave all", colour: "#1E7F45", value: outcomes?.suppliedInFull ?? 0 },
+    { key: "part", label: "Gave some", colour: "#2F6DB5", value: outcomes?.suppliedInPart ?? 0 },
+    { key: "declined", label: "Declined", colour: "#C8102E", value: outcomes?.declined ?? 0 },
+  ];
+  return { total: legend.reduce((sum, part) => sum + part.value, 0), slices: withShares(legend), legend };
+}
+

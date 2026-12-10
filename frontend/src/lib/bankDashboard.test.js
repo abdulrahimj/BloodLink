@@ -1,0 +1,145 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  appealSummary, attentionItems, bankDashboardCards, bankOutcomeSlices, bankStockView, donationChangeNote, flowFoot,
+  FLOW_SERIES, monthColumns, nextVisitText, shortDate, stockAlertCards,
+} from "./bankDashboard.js";
+
+const month = (key, label, values = {}) => ({
+  month: key, label, donations: 0, unitsIn: 0, unitsSupplied: 0, unitsWrittenOff: 0, ...values,
+});
+
+const overview = {
+  today: "2026-12-10",
+  criticalBelow: 15,
+  lowBelow: 40,
+  cards: {
+    usableUnits: 1234, expiringSoonUnits: 20, openRequests: 3, openEmergencies: 2, unitsStillNeeded: 9,
+    donationsThisMonth: 12, donationsLastMonth: 9, upcomingVisits: 5, visitsToday: 3,
+    nextVisitDate: "2026-12-11", nextVisitTimeOfDay: "AFTERNOON", registeredDonors: 40, eligibleDonors: 31,
+  },
+  stock: [
+    { bloodType: "O+", units: 45, status: "SUFFICIENT", appealAvailability: "NO_SHORTAGE", appealAccepted: false },
+    { bloodType: "O-", units: 4, status: "CRITICAL", appealAvailability: "COOLING_DOWN", appealAccepted: false },
+    { bloodType: "A-", units: 0, status: "CRITICAL", appealAvailability: "COOLING_DOWN", appealAccepted: true },
+    { bloodType: "B-", units: 2, status: "CRITICAL", appealAvailability: "AVAILABLE", appealAccepted: false },
+    { bloodType: "A+", units: 30, status: "LOW", appealAvailability: "NO_SHORTAGE", appealAccepted: false },
+  ],
+  alerts: {
+    windowDays: 28,
+    expiringSoon: { units: 20, batches: 1, bloodGroups: 1, earliestExpiry: "2026-12-20" },
+    expired: { units: 5, batches: 2, bloodGroups: 1, earliestExpiry: "2026-12-07" },
+  },
+  attention: {
+    oldestEmergency: { reference: "3F2A9C1B", hospitalName: "Holy Spirit Hospital", bloodType: "O-", urgencyLevel: "EMERGENCY",
+      unitsOutstanding: 3, createdAt: "2026-12-08T10:00:00Z" },
+    oldestOpen: null,
+  },
+};
+
+test("shortDate and nextVisitText read the server's dates in UTC", () => {
+  assert.equal(shortDate("2026-12-12"), "Sat 12 Dec");
+  assert.equal(nextVisitText("2026-12-11", "AFTERNOON", "2026-12-10"), "tomorrow afternoon");
+  assert.equal(nextVisitText("2026-12-15", "MORNING", "2026-12-10"), "Tue 15 Dec");
+  assert.equal(nextVisitText(null, "MORNING", "2026-12-10"), null);
+});
+
+test("donationChangeNote puts last month beside this month", () => {
+  assert.equal(donationChangeNote(9), "This month (9 last)");
+  assert.equal(donationChangeNote(1200), "This month (1,200 last)");
+  assert.equal(donationChangeNote(undefined), "This month (0 last)");
+});
+
+test("the five cards carry the figures and their notes", () => {
+  const cards = bankDashboardCards(overview);
+  assert.deepEqual(cards.map((card) => card.key), ["units", "requests", "donations", "visits", "donors"]);
+  assert.deepEqual(cards.map((card) => card.tone), ["red", "amber", "green", "navy", "wine"]);
+  assert.equal(cards[0].figure, "1,234");
+  assert.equal(cards[0].note, "20 expiring soon");
+  assert.equal(cards[1].note, "2 emergencies · 9 units");
+  assert.equal(cards[2].label, "Donations");
+  assert.equal(cards[2].note, "This month (9 last)");
+  assert.equal(cards[3].note, "3 today · next tomorrow");
+  assert.equal(cards[4].note, "31 can donate today");
+});
+
+test("quiet cards say so rather than showing zeros alone", () => {
+  const cards = bankDashboardCards({ today: "2026-12-10", cards: { openRequests: 0, upcomingVisits: 0, visitsToday: 0,
+    registeredDonors: 0, expiringSoonUnits: 0 } });
+  assert.equal(cards[0].note, "None expiring soon");
+  assert.equal(cards[1].note, "None waiting");
+  assert.equal(cards[3].note, "None booked");
+  assert.equal(cards[4].note, "None have given here yet");
+  const one = bankDashboardCards({ today: "2026-12-10", cards: { openRequests: 1, openEmergencies: 1, unitsStillNeeded: 1,
+    visitsToday: 0, nextVisitDate: "2026-12-20", nextVisitTimeOfDay: "MORNING" } });
+  assert.equal(one[1].note, "1 emergency · 1 unit");
+  assert.equal(one[3].note, "Next: Sun 20 Dec");
+  const calmRequests = bankDashboardCards({ cards: { openRequests: 2, openEmergencies: 0, unitsStillNeeded: 6 } });
+  assert.equal(calmRequests[1].note, "6 units still needed");
+});
+
+test("bankStockView maps Sufficient to the shared columns' Healthy and keeps the guides", () => {
+  const view = bankStockView(overview);
+  assert.equal(view.total, 81);
+  assert.deepEqual(view.counts, { critical: 3, low: 1, healthy: 1 });
+  assert.equal(view.columns[0].status, "HEALTHY");
+  assert.equal(view.columns[0].statusLabel, "Healthy");
+  assert.equal(view.top, 50);
+});
+
+test("appealSummary says where each critical group's appeal stands", () => {
+  const critical = overview.stock.filter((group) => group.status === "CRITICAL");
+  assert.equal(appealSummary(critical), "Donor responded: A- · Appeal sent: O- · Not appealed: B-");
+  assert.equal(appealSummary([]), "");
+});
+
+test("stock alert cards report each alert and turn green when clear", () => {
+  const [critical, expiring, expired] = stockAlertCards(overview);
+  assert.equal(critical.value, "3");
+  assert.equal(critical.detail, "O-, A-, B- under 15 units");
+  assert.equal(expiring.tone, "amber");
+  assert.equal(expiring.detail, "1 batch within 28 days");
+  assert.equal(expiring.note, "First: Sun 20 Dec");
+  assert.equal(expired.detail, "2 batches to write off");
+
+  const clear = stockAlertCards({ stock: [], alerts: { windowDays: 28, expiringSoon: { units: 0 }, expired: { units: 0 } } });
+  assert.deepEqual(clear.map((card) => card.tone), ["green", "green", "green"]);
+  assert.equal(clear[1].detail, "Nothing expires within 28 days");
+});
+
+test("attention items name the emergency, today's visits and expired stock, each with its page", () => {
+  const items = attentionItems(overview, new Date("2026-12-10T10:00:00Z"));
+  assert.deepEqual(items.map((item) => item.target), ["requests", "requests", "inventory"]);
+  assert.equal(items[0].text, "#3F2A9C1B · O- · 3 units needed");
+  assert.equal(items[0].meta, "Holy Spirit Hospital · waiting 2 days");
+  assert.equal(items[1].text, "3 donors booked to give today");
+  assert.equal(items[2].text, "5 units in 2 batches to write off");
+  assert.ok(items.every((item) => !item.calm));
+
+  const calm = attentionItems({ cards: { openRequests: 0, visitsToday: 0, upcomingVisits: 2 }, alerts: { expired: { units: 0 } } });
+  assert.ok(calm.every((item) => item.calm));
+  assert.equal(calm[0].meta, "No open requests");
+  assert.equal(calm[1].meta, "2 visits coming up");
+});
+
+test("monthColumns scales every series to the busiest month and totals each", () => {
+  const rows = [month("2026-11", "Nov 2026", { unitsIn: 10, unitsSupplied: 4, unitsWrittenOff: 1 }),
+    month("2026-12", "Dec 2026", { unitsIn: 20, unitsSupplied: 2 })];
+  const view = monthColumns(rows, FLOW_SERIES);
+  assert.equal(view.top, 20);
+  assert.deepEqual(view.totals.map((total) => total.total), [30, 7]);
+  assert.equal(view.months[0].label, "Nov");
+  assert.deepEqual(view.months[0].bars.map((bar) => bar.value), [10, 5]);
+  assert.equal(view.months[1].bars[0].height, 1);
+  assert.equal(monthColumns([], FLOW_SERIES).top, 1);
+  assert.equal(flowFoot(rows), "Out: 6 supplied · 1 written off");
+});
+
+test("bankOutcomeSlices keeps every answer in the legend and shares only those with requests", () => {
+  const view = bankOutcomeSlices({ suppliedInFull: 3, suppliedInPart: 1, declined: 0 });
+  assert.equal(view.total, 4);
+  assert.equal(view.legend.length, 3);
+  assert.deepEqual(view.slices.map((slice) => slice.percent), ["75%", "25%"]);
+  assert.equal(bankOutcomeSlices(null).total, 0);
+});

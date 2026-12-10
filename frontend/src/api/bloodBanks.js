@@ -12,3 +12,8 @@ export function getBloodBanks() {
 export function getBankDashboard(bloodBankId) {
   return apiRequest(`/api/blood-banks/${bloodBankId}/dashboard`);
 }
+
+/** The Blood Bank Dashboard's figures for the caller's own bank (Business Rule 44): cards, stock, alerts, charts. */
+export function getBankOverview(bloodBankId) {
+  return apiRequest(`/api/blood-banks/${bloodBankId}/overview`);
+}

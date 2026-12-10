@@ -95,6 +95,7 @@ export default function BloodBankRequestHistory({ user, onSignOut, onNavigate, o
 
         <nav className="bd-nav" onClick={() => setMobileMenuOpen(false)}>
           <button type="button" onClick={() => onNavigate("dashboard")}><GridIcon /> Dashboard</button>
+          <button type="button" onClick={() => onNavigate("requests")}><InboxIcon /> Requests &amp; Visits</button>
           <button type="button" onClick={() => onNavigate("inventory")}><DropletOutlineIcon /> Blood Inventory</button>
           <button type="button" onClick={() => onNavigate("reports")}><ChartIcon /> Reports</button>
           <button type="button" onClick={() => onNavigate("donors")}><UsersIcon /> Donors</button>
@@ -131,6 +132,7 @@ export default function BloodBankRequestHistory({ user, onSignOut, onNavigate, o
 }
 
 function GridIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>); }
+function InboxIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6z"/></svg>); }
 function DropletOutlineIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M12 2S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>); }
 function TruckIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M2 7h11v10H2zM13 10h4.5l3.5 3.5V17h-8"/><circle cx="6.5" cy="18.5" r="1.8"/><circle cx="17" cy="18.5" r="1.8"/></svg>); }
 function ChartIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M4 19V5M4 19h17M7 15l4-4 3 2 6-7M17 6h3v3"/></svg>); }

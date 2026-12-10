@@ -50,6 +50,7 @@ export default function BloodBankReports({ bloodBankId, user, onSignOut, onNavig
         <div className="bd-role">BLOOD BANK STAFF</div>
         <nav className="bd-nav" onClick={() => setMobileMenuOpen(false)}>
           <button type="button" onClick={() => onNavigate("dashboard")}><GridIcon /> Dashboard</button>
+          <button type="button" onClick={() => onNavigate("requests")}><InboxIcon /> Requests &amp; Visits</button>
           <button type="button" onClick={() => onNavigate("inventory")}><DropletIcon /> Blood Inventory</button>
           <button type="button" className="is-active" aria-current="page"><ChartIcon /> Reports</button>
           <button type="button" onClick={() => onNavigate("donors")}><UsersIcon /> Donors</button>
@@ -75,6 +76,7 @@ export default function BloodBankReports({ bloodBankId, user, onSignOut, onNavig
 }
 
 function GridIcon(){return <svg viewBox="0 0 24 24" {...ICON}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>}
+function InboxIcon(){return <svg viewBox="0 0 24 24" {...ICON}><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6z"/></svg>}
 function DropletIcon(){return <svg viewBox="0 0 24 24" {...ICON}><path d="M12 2S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>}
 function ChartIcon(){return <svg viewBox="0 0 24 24" {...ICON}><path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/><path d="M17 6h3v3"/></svg>}
 function UsersIcon(){return <svg viewBox="0 0 24 24" {...ICON}><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.6 3.1-5.6 7-5.6s7 2 7 5.6M17 8.5a3 3 0 1 0 0-.2M18 14.6c2.4.5 4 2.4 4 5.4"/></svg>}

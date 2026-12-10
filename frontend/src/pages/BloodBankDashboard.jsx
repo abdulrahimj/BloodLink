@@ -6,17 +6,19 @@ import { getUpcomingBookings } from "../api/bookings.js";
 import { describeBookingWhen, refreshesBookings, upcomingBloodGroupLabel } from "../lib/donationBooking.js";
 import { formatHeaderDate, formatRelativeTime } from "../lib/dates.js";
 import { createRefresher, refreshesBankDashboard } from "../lib/requestRefresh.js";
+import { refreshesInventory } from "../lib/batchStock.js";
 import NotificationBell from "../components/NotificationBell.jsx";
 import AccountMenu from "../components/AccountMenu.jsx";
 import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
 import ProfileSettings from "../components/ProfileSettings.jsx";
+import BloodBankOverview from "./BloodBankOverview.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
 
-/* BloodLink — Blood Bank Dashboard (home view): stock, incoming requests (Contribute / confirmed Decline,
-   Business Rule 20), booked donation visits (Rule 29) and donations. Live notifications trigger a reload, never a patch. */
+/* BloodLink — the Blood Bank portal's main page, with three views: the Dashboard (BloodBankOverview, Business Rule 44),
+   Requests & Visits (incoming requests with Contribute / confirmed Decline, Business Rule 20, beside booked donation
+   visits, Rule 29) and Profile Settings. Live notifications trigger a reload, never a patch. */
 
 const ICON = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
-const ICON_W = { fill: "none", stroke: "#FFF", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 
 /** SUFFICIENT/LOW/CRITICAL -> Sufficient/Low/Critical, matching the CSS class
  *  suffixes and badge text the mockup already defines. */
@@ -28,6 +30,12 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
   // BloodBankPortal shows this page for both "dashboard" and "settings"; on the
   // latter, the main area is the shared Profile Settings screen (Business Rule 16).
   const onSettings = activeView === "settings";
+  // Requests & Visits (Business Rule 44 moved the request list off the dashboard); anything else is the dashboard.
+  const onRequests = activeView === "requests";
+  const onOverview = !onSettings && !onRequests;
+  // The dashboard's quiet re-read, set by BloodBankOverview while it is shown.
+  const overviewRefreshRef = useRef(null);
+  const refreshOverview = useCallback(() => overviewRefreshRef.current?.(), []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [stock, setStock] = useState([]);
   const [dashboard, setDashboard] = useState(null);
@@ -84,10 +92,14 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
   // with none of a new request's group gets no NEW_REQUEST yet still lists it (Business Rule 20).
   const { notifications, unreadCount, connected, markAllRead } = useNotifications({
     onNotification: (notification) => {
-      if (refreshesBankDashboard(notification.type)) refresh();
-      if (refreshesBookings(notification.type)) loadVisits();
+      if (refreshesBankDashboard(notification.type)) { refresh(); refreshOverview(); }
+      if (refreshesBookings(notification.type)) { loadVisits(); refreshOverview(); }
+      if (refreshesInventory(notification.type)) refreshOverview();
     },
-    onPoll: () => { if (!onSettings) refresh(); },
+    onPoll: () => {
+      if (onRequests) { refresh(); loadVisits(); }
+      if (onOverview) refreshOverview();
+    },
   });
 
   useEffect(() => {
@@ -150,7 +162,7 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
   }
 
   return (
-    <div className={`bb-root${mobileMenuOpen ? " is-menu-open" : ""}`}>
+    <div className={`bb-root${onOverview ? " is-dashboard" : ""}${mobileMenuOpen ? " is-menu-open" : ""}`}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 
@@ -230,8 +242,7 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
            fixed red dot that was always on; a count that is sometimes zero cannot
            be drawn with a ::after pseudo-element, and leaving them here would mean
            two sets of bell styles with only one bell. */
-        /* ===== STATS ===== */
-        .bb-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(9px, 1.1vw, 18px); }
+        /* ===== SUMMARY CARDS (BloodBankOverview) ===== */
         .bb-stat {
           background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
           padding: clamp(9px, 1.5vh, 16px) clamp(11px, 1.1vw, 18px);
@@ -242,45 +253,25 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
         .bb-stat-note { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
         .bb-stat-icon { flex: 0 0 auto; width: clamp(30px, 4.6vh, 44px); height: clamp(30px, 4.6vh, 44px); border-radius: 50%; display: grid; place-items: center; }
         .bb-stat-icon svg { width: 52%; height: 52%; }
-        .bb-i-red { background: var(--red); } .bb-i-green { background: var(--green); }
-        .bb-i-amber { background: var(--amber); } .bb-i-navy { background: var(--navy); }
 
         /* ===== PANELS ===== */
         /* minmax(0, …): each column keeps its share of the width. With plain 1fr a column grows to its widest
            content, and a request's one-line detail (cut with "…" by .bb-item-sub) pushed the requests card past
            the window's right edge at desktop widths, hiding the end of every row. */
-        .bb-panels { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(9px, 1.1vw, 18px); }
+        /* Requests & Visits: requests take the larger share, booked visits a full-height list beside them. */
+        .bb-panels { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: clamp(9px, 1.1vw, 18px); }
         .bb-panel {
           background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
           padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
           display: flex; flex-direction: column; min-height: 0;
         }
-        /* Left column: inventory at the height of its rows, booked visits (Business Rule 29) under it, shrinking
-           only if the screen is too short; the requests card is the right column at full height. */
-        .bb-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: clamp(9px, 1.1vh, 16px); }
-        .bb-panel--fit { flex: 0 0 auto; }
-        .bb-panel--visits { flex: 0 1 auto; min-height: 0; }
-        /* Compact rows so about five visits fit even on a 768px-tall laptop; then the list scrolls. The cap is five
-           rows (badge, padding, border), the four gaps between them, and a little slack for line height. */
-        .bb-list.bb-list--visits { gap: clamp(3px, .5vh, 7px); max-height: calc(5 * (clamp(24px, 3.4vh, 32px) + 2 * clamp(3px, .6vh, 7px) + 2px) + 4 * clamp(3px, .5vh, 7px) + 6px); }
+        /* Compact visit rows; the list scrolls inside its panel. */
+        .bb-list.bb-list--visits { gap: clamp(3px, .5vh, 7px); }
         .bb-list--visits .bb-item { padding: clamp(3px, .6vh, 7px) clamp(7px, .7vw, 11px); }
         .bb-list--visits .bb-item-grp { width: clamp(24px, 3.4vh, 32px); height: clamp(24px, 3.4vh, 32px); font-size: 12px; }
         .bb-panel-head { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: clamp(7px, 1.2vh, 13px); }
         .bb-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; }
         .bb-panel-link { font-size: 13px; font-weight: 600; color: var(--red); cursor: pointer; }
-
-        /* stock table */
-        .bb-table { width: 100%; border-collapse: collapse; }
-        .bb-table th {
-          text-align: left; font-size: 12px; font-weight: 700; color: var(--ink-muted);
-          text-transform: uppercase; letter-spacing: .05em;
-          padding: 0 6px clamp(5px, .9vh, 9px); border-bottom: 1.5px solid var(--line);
-        }
-        .bb-table td { font-size: clamp(12px, 1.48vh, 13px); padding: clamp(5px, 1vh, 10px) 6px; border-bottom: 1px solid var(--line); }
-        .bb-table tr:last-child td { border-bottom: none; }
-        .bb-grp { font-weight: 800; letter-spacing: -.02em; }
-        .bb-bar { height: 6px; border-radius: 4px; background: #EEF0F2; overflow: hidden; min-width: 46px; }
-        .bb-bar span { display: block; height: 100%; border-radius: 4px; }
 
         .bb-badge { font-size: 12px; font-weight: 700; padding: 3px clamp(7px, .7vw, 11px); border-radius: 20px; color: #FFF; white-space: nowrap; }
         .bb-b-sufficient { background: var(--green); }
@@ -359,6 +350,8 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
         @container bb-requests (max-width: 720px) {
           .bb-item--request { flex-wrap: wrap; row-gap: clamp(6px, .9vh, 9px); }
           .bb-item--request .bb-item-controls { flex: 1 1 100%; }
+          /* The text keeps the line beside its blood group, however long its one-line detail is. */
+          .bb-item--request .bb-item-body { flex: 1 1 0; }
         }
         .bb-item-error { font-size: 12px; color: var(--red); font-weight: 600; line-height: 1.35; white-space: normal; }
 
@@ -437,11 +430,18 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
 
         <nav className="bb-nav" onClick={() => setMobileMenuOpen(false)}>
           <button
-            type="button" className={onSettings ? "" : "is-active"}
-            aria-current={onSettings ? undefined : "page"}
+            type="button" className={onOverview ? "is-active" : ""}
+            aria-current={onOverview ? "page" : undefined}
             onClick={() => onNavigate("dashboard")}
           >
             <GridIcon /> Dashboard
+          </button>
+          <button
+            type="button" className={onRequests ? "is-active" : ""}
+            aria-current={onRequests ? "page" : undefined}
+            onClick={() => onNavigate("requests")}
+          >
+            <InboxIcon /> Requests &amp; Visits
           </button>
           <button type="button" onClick={() => onNavigate("inventory")}><DropletOutlineIcon /> Blood Inventory</button>
           <button type="button" className={activeView === "reports" ? "is-active" : ""} aria-current={activeView === "reports" ? "page" : undefined} onClick={() => onNavigate("reports")}><ChartIcon /> Reports</button>
@@ -463,8 +463,14 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
         <div className="bb-top">
           <MobileMenuToggle open={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)} controls="bb-sidebar" />
           <div>
-            <div className="bb-title">{onSettings ? "Profile Settings" : (dashboard?.bloodBankName ?? "Blood Bank Dashboard")}</div>
-            <div className="bb-sub">{onSettings ? "Your name, email and password" : "Stock and request overview"}</div>
+            <div className="bb-title">
+              {onSettings ? "Profile Settings" : onRequests ? "Requests & Visits" : (dashboard?.bloodBankName ?? "Blood Bank Dashboard")}
+            </div>
+            <div className="bb-sub">
+              {onSettings ? "Your name, email and password"
+                : onRequests ? "Answer hospital requests and see who is booked to donate"
+                : "Stock, requests and donations at a glance"}
+            </div>
           </div>
           <div className="bb-top-right">
             <div className="bb-date"><CalendarIcon /> Today, {formatHeaderDate(today)}</div>
@@ -480,84 +486,23 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
 
         {onSettings && <ProfileSettings onUserUpdated={onUserUpdated} />}
 
-        {!onSettings && loading && (
+        {onOverview && (
+          <BloodBankOverview bloodBankId={bloodBankId} refreshRef={overviewRefreshRef} onNavigate={onNavigate} />
+        )}
+
+        {onRequests && loading && (
           <div className="bb-loading"><div className="bb-sub">Loading dashboard…</div></div>
         )}
 
-        {!onSettings && !loading && error && (
+        {onRequests && !loading && error && (
           <div className="bb-error"><div className="bb-error-msg">{error}</div></div>
         )}
 
-        {!onSettings && !loading && !error && dashboard && (
+        {onRequests && !loading && !error && dashboard && (
           <>
-            <div className="bb-stats">
-              <Stat tone="red" icon={<DropletIcon />} figure={dashboard.totalUnits} label="Available Units" note="Across all groups" />
-              <Stat tone="green" icon={<GiftIcon />} figure={dashboard.donationsThisMonth} label="Donations" note="This month" />
-              <Stat tone="amber" icon={<HourglassIcon />} figure={dashboard.openRequestsCount} label="Open Requests" note="Units still needed" />
-              <Stat tone="navy" icon={<UsersFillIcon />} figure={dashboard.registeredDonorsCount} label="Registered Donors" note="Linked to this bank" />
-            </div>
-
-            {/* Left: inventory at the height of its rows, booked visits under it; right: requests at full height.
-                On phones and tablets responsive.css stacks them in this same order. */}
+            {/* Requests on the left, where the work is; booked donation visits beside them. On phones and tablets
+                responsive.css stacks them in this same order. */}
             <div className="bb-panels">
-              <div className="bb-col">
-                <div className="bb-panel bb-panel--fit">
-                  <div className="bb-panel-head">
-                    <div className="bb-panel-title">Blood Inventory</div>
-                    <div className="bb-panel-link" onClick={() => onNavigate("inventory")}>Manage stock</div>
-                  </div>
-                  <table className="bb-table">
-                    <thead>
-                      <tr>
-                        <th style={{ width: "16%" }}>Group</th>
-                        <th style={{ width: "18%" }}>Units</th>
-                        <th style={{ width: "36%" }}>Level</th>
-                        <th style={{ width: "30%" }}>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {stock.map((s) => (
-                        <tr key={s.bloodType}>
-                          <td className="bb-grp">{s.bloodType}</td>
-                          <td>{s.unitsAvailable}</td>
-                          <td>
-                            <div className="bb-bar">
-                              <span style={{ width: `${Math.min(100, (s.unitsAvailable / 120) * 100)}%`, background: stateColor(s.status) }} />
-                            </div>
-                          </td>
-                          <td><span className={`bb-badge bb-b-${s.status.toLowerCase()}`}>{titleCase(s.status)}</span></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="bb-panel bb-panel--visits">
-                  <div className="bb-panel-head">
-                    <div className="bb-panel-title">Upcoming Donation Visits</div>
-                    <div className="bb-panel-link">{visits.rows ? `${visits.rows.length} booked` : ""}</div>
-                  </div>
-                  <div className="bb-list bb-list--visits">
-                    {visits.error && <div className="bb-item-error">{visits.error}</div>}
-                    {!visits.error && !visits.rows && <div className="bb-empty">Loading visits…</div>}
-                    {visits.rows && visits.rows.length === 0 && (
-                      <div className="bb-empty">No upcoming visits</div>
-                    )}
-                    {(visits.rows ?? []).map((visit) => (
-                      <div className="bb-item" key={visit.id}>
-                        <div className="bb-item-grp">{visit.bloodType ?? "—"}</div>
-                        <div className="bb-item-body">
-                          <div className="bb-item-main">{visit.donorName}</div>
-                          <div className="bb-item-sub">
-                            {describeBookingWhen(visit)} · Blood group: {upcomingBloodGroupLabel(visit.bloodType)}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
               <div className="bb-panel">
                 <div className="bb-panel-head">
                   <div className="bb-panel-title">Incoming Hospital Requests</div>
@@ -584,6 +529,31 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
                       onContribute={(units) => handleAction(r.id, "CONTRIBUTE", units)}
                       onDecline={() => setConfirmingReject(r)}
                     />
+                  ))}
+                </div>
+              </div>
+
+              <div className="bb-panel">
+                <div className="bb-panel-head">
+                  <div className="bb-panel-title">Upcoming Donation Visits</div>
+                  <div className="bb-panel-link">{visits.rows ? `${visits.rows.length} booked` : ""}</div>
+                </div>
+                <div className="bb-list bb-list--visits">
+                  {visits.error && <div className="bb-item-error">{visits.error}</div>}
+                  {!visits.error && !visits.rows && <div className="bb-empty">Loading visits…</div>}
+                  {visits.rows && visits.rows.length === 0 && (
+                    <div className="bb-empty">No upcoming visits</div>
+                  )}
+                  {(visits.rows ?? []).map((visit) => (
+                    <div className="bb-item" key={visit.id}>
+                      <div className="bb-item-grp">{visit.bloodType ?? "—"}</div>
+                      <div className="bb-item-body">
+                        <div className="bb-item-main">{visit.donorName}</div>
+                        <div className="bb-item-sub">
+                          {describeBookingWhen(visit)} · Blood group: {upcomingBloodGroupLabel(visit.bloodType)}
+                        </div>
+                      </div>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -634,6 +604,7 @@ function IncomingRequest({ request: r, bloodBankId, stock, busy, error, onContri
         <div className="bb-item-sub">
           #{r.reference} · {r.hospitalName} · {formatRelativeTime(r.createdAt)}
           {r.patientReference ? ` · ${r.patientReference}` : ""}
+          {inStock > 0 ? ` · ${inStock} usable in stock here` : ""}
         </div>
         {/* Progress, shown as soon as anything has been given — and only then, so an untouched request is not
             cluttered with "0 of 4". Only open requests are listed; finished ones are on Request history (Rule 36). */}
@@ -752,38 +723,15 @@ function RejectConfirmation({ request, stock, cancelRef, onCancel, onConfirm }) 
   );
 }
 
-function stateColor(status) {
-  if (status === "SUFFICIENT") return "#1E7F45";
-  if (status === "LOW") return "#D98A1F";
-  return "#C8102E";
-}
-
-function Stat({ tone, icon, figure, label, note }) {
-  return (
-    <div className={`bb-stat bl-summary bl-summary--${tone}`}>
-      <div>
-        <div className="bb-stat-figure">{figure}</div>
-        <div className="bb-stat-label">{label}</div>
-        <div className="bb-stat-note">{note}</div>
-      </div>
-      <div className={`bb-stat-icon bb-i-${tone}`}>{icon}</div>
-    </div>
-  );
-}
-
 function GridIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>); }
+function InboxIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6z"/></svg>); }
 function DropletOutlineIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M12 2S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>); }
-function TruckIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M2 7h11v10H2zM13 10h4.5l3.5 3.5V17h-8"/><circle cx="6.5" cy="18.5" r="1.8"/><circle cx="17" cy="18.5" r="1.8"/></svg>); }
 function UsersIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.6 3.1-5.6 7-5.6s7 2 7 5.6"/><path d="M17 8.5a3 3 0 1 0 0-.2M18 14.6c2.4.5 4 2.4 4 5.4"/></svg>); }
 function ChartIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>); }
 function ClockIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>); }
 function GearIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="12" cy="12" r="3.4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>); }
 function LogoutIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>); }
 function CalendarIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>); }
-function DropletIcon() { return (<svg viewBox="0 0 24 24" fill="#FFF"><path d="M12 2S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>); }
-function GiftIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 13h18M12 9v12M12 9S9.5 3 7 5.5 12 9 12 9zM12 9s2.5-6 5-3.5S12 9 12 9z"/></svg>); }
-function HourglassIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>); }
-function UsersFillIcon() { return (<svg viewBox="0 0 24 24" fill="#FFF"><circle cx="9" cy="8" r="3.4"/><circle cx="17" cy="9" r="2.7"/><path d="M2 20c0-3.6 3.1-5.8 7-5.8s7 2.2 7 5.8z"/><path d="M16.5 14.4c3 .3 5.5 2.3 5.5 5.6h-5.2c0-2-.4-3.9-.3-5.6z"/></svg>); }
 /* The reject dialog's badge — the same warning triangle the Hospital Portal
    already uses for its "Emergency Cases" card, so the two screens agree. */
 function AlertIcon() { return (<svg viewBox="0 0 24 24" fill="none" stroke="#FFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.01"/></svg>); }

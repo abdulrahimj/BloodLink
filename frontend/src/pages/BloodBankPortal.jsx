@@ -47,8 +47,8 @@ export default function BloodBankPortal({ user, onSignOut, onUserUpdated }) {
     );
   }
 
-  // Five views from four page components; Settings is shown inside the Dashboard page,
-  // keeping its sidebar and bell mounted.
+  // Seven views from five page components; Requests & Visits and Settings are shown inside the Dashboard page
+  // (Business Rule 44), keeping its sidebar and bell mounted.
   const shared = { bloodBankId: bank.id, user, onSignOut, activeView: view, onNavigate: navigateToView, onUserUpdated };
   if (view === "inventory") return <BloodBankInventory {...shared} />;
   if (view === "donors") return <BloodBankDonors {...shared} />;
