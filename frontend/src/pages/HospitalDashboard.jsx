@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { getBloodBanks } from "../api/bloodBanks.js";
 import { getInventory } from "../api/inventory.js";
-import { getHospitalRequestSummary, getRequests, submitBloodRequest } from "../api/requests.js";
+import { getRequests, submitBloodRequest } from "../api/requests.js";
 import { formatDateTime, formatHeaderDate, formatRelativeTime } from "../lib/dates.js";
 import { canCancelRequest } from "../lib/requestCancellation.js";
 import { createRefresher, isRequestNotice } from "../lib/requestRefresh.js";
@@ -13,9 +13,12 @@ import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
 import ProfileSettings from "../components/ProfileSettings.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
 import HospitalReports from "./HospitalReports.jsx";
+import HospitalOverview from "./HospitalOverview.jsx";
+import "../hospitalDashboard.css";
 
-/* BloodLink — Hospital Portal (the hospital half of Figure 3.5): submit requests, track their progress,
-   and view citywide availability. A REQUEST_STATUS_CHANGE push triggers a reload, never a patch. */
+/* BloodLink — Hospital Portal (the hospital half of Figure 3.5). The Dashboard is a read-only summary
+   (HospitalOverview, Business Rule 43); requests are raised and followed on Blood Requests; Request History,
+   Blood Availability, Reports and Settings follow. A request notice triggers a reload, never a patch. */
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
 
@@ -30,32 +33,6 @@ const URGENCIES = [
  *  badge text and CSS class suffixes already spell it. */
 function titleCase(value) {
   return value.charAt(0) + value.slice(1).toLowerCase();
-}
-
-/** SUFFICIENT/LOW/CRITICAL -> the tile's dot modifier (ok/low/critical). */
-const DOT_CLASS = { SUFFICIENT: "ok", LOW: "low", CRITICAL: "critical" };
-
-/** Ranked best-first, for the aggregation in citywideAvailability below. */
-const STATUS_RANK = { SUFFICIENT: 0, LOW: 1, CRITICAL: 2 };
-
-/**
- * Folds every bank's stock into one citywide row: units summed, the status dot is the best single bank's status,
- * since Business Rule 3's thresholds are per bank.
- */
-function citywideAvailability(inventoriesByBank) {
-  return BLOOD_GROUPS.map((group) => {
-    let units = 0;
-    let best = "CRITICAL";
-
-    inventoriesByBank.forEach((rows) => {
-      const row = rows.find((r) => r.bloodType === group);
-      if (!row) return;
-      units += row.unitsAvailable;
-      if (STATUS_RANK[row.status] < STATUS_RANK[best]) best = row.status;
-    });
-
-    return { group, units, state: DOT_CLASS[best] };
-  });
 }
 
 /** Keeps each bank's stock and status beside a citywide total for the detailed availability table. */
@@ -87,6 +64,23 @@ function latestStockUpdate(inventoriesByBank) {
     .reduce((latest, candidate) => !latest || Date.parse(candidate) > Date.parse(latest) ? candidate : latest, null);
 }
 
+/** Each page's heading and the line under it; the Dashboard's heading is the hospital's own name. */
+const PAGE_TITLES = {
+  requests: "Blood Requests",
+  history: "Request History",
+  availability: "Blood Availability",
+  reports: "Hospital Reports",
+  settings: "Profile Settings",
+};
+const PAGE_SUBTITLES = {
+  dashboard: "Your hospital's requests and the blood in Makeni at a glance",
+  requests: "Send a request and follow it until the blood arrives",
+  history: "Your hospital's fulfilled, rejected and cancelled requests",
+  availability: "Current usable stock across Makeni blood banks",
+  reports: "Request demand and fulfillment over time",
+  settings: "Your name, email and password",
+};
+
 export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpdated }) {
   // The selected portal view; the form's half-typed contents survive,
   // as this component stays mounted.
@@ -106,7 +100,6 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
   const [ward, setWard] = useState("");
 
   const [requests, setRequests] = useState([]);
-  const [availability, setAvailability] = useState([]);
   const [availabilityRows, setAvailabilityRows] = useState([]);
   const [stockUpdatedAt, setStockUpdatedAt] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -121,33 +114,27 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
   const [cancelling, setCancelling] = useState(null);
   const [cancelRefusal, setCancelRefusal] = useState(null);
 
-  // The four stat cards, counted by the server over open and finished requests (Business Rule 36).
-  const [summary, setSummary] = useState(null);
   // A short line after a cancellation, since the row leaves the open list.
   const [listNotice, setListNotice] = useState(null);
 
   /**
-   * Loads the open requests, the card figures and per-bank availability; a bank's contribution triggers
-   * refresh below. Finished requests are on Request history.
+   * Loads the open requests (Blood Requests) and per-bank availability (Blood Availability); a bank's contribution
+   * triggers refresh below. Finished requests are on Request History; the Dashboard reads its own figures.
    */
   const load = useCallback(async () => {
-    const [myRequests, requestSummary, banks] = await Promise.all([
-      getRequests(), getHospitalRequestSummary(), getBloodBanks(),
-    ]);
+    const [myRequests, banks] = await Promise.all([getRequests(), getBloodBanks()]);
     // Sequential rather than folded into the Promise.all above: which banks exist
     // is only known once that first call returns.
     const inventories = await Promise.all(banks.map((bank) => getInventory(bank.id)));
-    return { myRequests, requestSummary, banks, inventories };
+    return { myRequests, banks, inventories };
   }, []);
 
   // Quiet re-reads: no spinner, never two at once, stopped when the page closes (lib/requestRefresh.js).
   // They never touch the form or an open Cancel box, so nothing the clerk is doing is reset.
   const refresherRef = useRef(null);
   useEffect(() => {
-    const refresher = createRefresher(load, ({ myRequests, requestSummary, banks, inventories }) => {
+    const refresher = createRefresher(load, ({ myRequests, banks, inventories }) => {
       setRequests(myRequests);
-      setSummary(requestSummary);
-      setAvailability(citywideAvailability(inventories));
       setAvailabilityRows(availabilityTableRows(banks, inventories));
       setStockUpdatedAt(latestStockUpdate(inventories));
     });
@@ -156,11 +143,21 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
   }, [load]);
   const refresh = useCallback(() => refresherRef.current?.background(), []);
 
-  // A request notice (units arrived, fulfilled, declined by every bank) re-reads both panels at once; the
-  // 30-second check catches anything a dropped live connection missed, and keeps availability current.
+  // The Dashboard's own quiet re-read, set by HospitalOverview while it is open.
+  const overviewRefreshRef = useRef(null);
+
+  // A request notice (units arrived, fulfilled, declined by every bank) re-reads the request list and the Dashboard;
+  // the 30-second check catches anything a dropped live connection missed, and keeps stock figures current.
   const { notifications, unreadCount, connected, markAllRead } = useNotifications({
-    onNotification: (notification) => { if (isRequestNotice(notification.type)) refresh(); },
-    onPoll: () => { if (view === "dashboard" || view === "availability") refresh(); },
+    onNotification: (notification) => {
+      if (!isRequestNotice(notification.type)) return;
+      refresh();
+      overviewRefreshRef.current?.();
+    },
+    onPoll: () => {
+      if (view === "dashboard") overviewRefreshRef.current?.();
+      if (view === "requests" || view === "availability") refresh();
+    },
   });
 
   useEffect(() => {
@@ -169,11 +166,9 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
     setError(null);
 
     load()
-      .then(({ myRequests, requestSummary, banks, inventories }) => {
+      .then(({ myRequests, banks, inventories }) => {
         if (cancelled) return;
         setRequests(myRequests);
-        setSummary(requestSummary);
-        setAvailability(citywideAvailability(inventories));
         setAvailabilityRows(availabilityTableRows(banks, inventories));
         setStockUpdatedAt(latestStockUpdate(inventories));
       })
@@ -184,15 +179,6 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
 
     return () => { cancelled = true; };
   }, [load]);
-
-  // The cards read the server's figures (GET /api/requests/summary): the list holds open requests only, so counting
-  // it here would drop finished ones from "this month" and "units received".
-  const stats = {
-    thisMonth: summary?.requestsThisMonth ?? 0,
-    pending: summary?.awaitingUnits ?? 0,
-    unitsReceived: summary?.unitsReceived ?? 0,
-    openEmergencies: summary?.openEmergencies ?? 0,
-  };
 
   /**
    * Submits the form and puts the new request straight at the top of the tracking
@@ -213,7 +199,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
       refresherRef.current?.invalidate();
       setRequests((current) => [created, ...current]);
       setListNotice(null);
-      // The cards change too ("this month", "awaiting units"), so they are read again quietly.
+      // Read again quietly, so every figure matches the server.
       refresh();
       setFormNotice(`Request sent — ${created.unitsRequested} unit${created.unitsRequested > 1 ? "s" : ""} of ${created.bloodType}.`);
       // Only the ward clears: the group and urgency a ward is working through are
@@ -244,7 +230,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
   }
 
   return (
-    <div className={`hp-root${mobileMenuOpen ? " is-menu-open" : ""}`}>
+    <div className={`hp-root${mobileMenuOpen ? " is-menu-open" : ""}${view === "dashboard" ? " is-dashboard" : ""}`}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 
@@ -344,8 +330,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
            fixed red dot that was always on; a count that is sometimes zero cannot
            be drawn with a ::after pseudo-element, and leaving them here would mean
            two sets of bell styles with only one bell. */
-        /* ===== STAT CARDS ===== */
-        .hp-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(9px, 1.1vw, 18px); }
+        /* ===== STAT CARDS (the Dashboard's, HospitalOverview) ===== */
         .hp-stat {
           background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
           padding: clamp(9px, 1.5vh, 16px) clamp(11px, 1.1vw, 18px);
@@ -360,10 +345,6 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
           border-radius: 50%; display: grid; place-items: center;
         }
         .hp-stat-icon svg { width: 52%; height: 52%; }
-        .hp-i-navy  { background: var(--navy); }
-        .hp-i-amber { background: var(--amber); }
-        .hp-i-green { background: var(--green); }
-        .hp-i-red   { background: var(--red); }
 
         /* ===== PANELS ===== */
         .hp-panels {
@@ -425,21 +406,6 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
         .hp-submit svg { width: clamp(14px, 2vh, 17px); height: clamp(14px, 2vh, 17px); }
         .hp-submit:disabled { background: #C9CDD3; cursor: not-allowed; }
 
-        /* ===== AVAILABILITY GRID ===== */
-        .hp-avail { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(6px, .7vw, 10px); }
-        .hp-avail-tile {
-          border: 1.5px solid var(--line); border-radius: 8px;
-          padding: clamp(6px, 1.05vh, 10px) 8px;
-          display: flex; flex-direction: column; gap: 1px;
-          position: relative;
-        }
-        .hp-avail-group { font-size: clamp(12px, 1.85vh, 16px); font-weight: 800; letter-spacing: -.02em; }
-        .hp-avail-units { font-size: 12px; color: var(--ink-muted); font-weight: 500; }
-        .hp-dot { position: absolute; top: clamp(6px, 1.05vh, 10px); right: 8px; width: 8px; height: 8px; border-radius: 50%; }
-        .hp-dot--ok { background: var(--green); }
-        .hp-dot--low { background: var(--amber); }
-        .hp-dot--critical { background: var(--red); }
-
         /* ===== DETAILED BLOOD AVAILABILITY ===== */
         .hp-availability-page { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: clamp(9px, 1.2vh, 14px); padding: 2px 2px 12px; }
         .hp-availability-panel { background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); padding: clamp(12px, 1.7vh, 18px) clamp(12px, 1.4vw, 20px); }
@@ -465,10 +431,6 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
         .hp-availability-legend span { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-muted); font-size: 12px; }
         .hp-availability-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
         .hp-availability-empty { color: var(--ink-muted); font-size: 13px; padding: 14px 2px; }
-
-        .hp-legend { display: flex; gap: clamp(8px, 1vw, 16px); margin-top: clamp(7px, 1.15vh, 12px); flex-wrap: wrap; }
-        .hp-legend span { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-muted); font-weight: 500; }
-        .hp-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 
         /* ===== REQUEST LIST ===== */
         .hp-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: clamp(4px, .75vh, 8px); }
@@ -561,7 +523,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
 
         <div className="hp-role">{user.role === "ADMIN" ? "ADMINISTRATOR" : "HOSPITAL STAFF"}</div>
 
-        {/* Dashboard, Request history, Blood Availability, Report and Settings are wired. */}
+        {/* Dashboard, Blood Requests, Request History, Blood Availability, Reports and Settings. */}
         <nav className="hp-nav" onClick={() => setMobileMenuOpen(false)}>
           <button
             type="button" className={view === "dashboard" ? "is-active" : ""}
@@ -571,11 +533,18 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
             <GridIcon /> Dashboard
           </button>
           <button
+            type="button" className={view === "requests" ? "is-active" : ""}
+            aria-current={view === "requests" ? "page" : undefined}
+            onClick={() => navigateToView("requests")}
+          >
+            <SendNavIcon /> Blood Requests
+          </button>
+          <button
             type="button" className={view === "history" ? "is-active" : ""}
             aria-current={view === "history" ? "page" : undefined}
             onClick={() => navigateToView("history")}
           >
-            <ClockIcon /> Request history
+            <ClockIcon /> Request History
           </button>
           <button
             type="button" className={view === "availability" ? "is-active" : ""}
@@ -588,7 +557,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
             type="button" className={view === "reports" ? "is-active" : ""}
             aria-current={view === "reports" ? "page" : undefined}
             onClick={() => navigateToView("reports")}
-          ><ChartIcon /> Report</button>
+          ><ChartIcon /> Reports</button>
           <button
             type="button" className={view === "settings" ? "is-active" : ""}
             aria-current={view === "settings" ? "page" : undefined}
@@ -606,8 +575,8 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
         <div className="hp-top">
           <MobileMenuToggle open={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)} controls="hp-sidebar" />
           <div>
-            <div className="hp-title">{view === "settings" ? "Profile Settings" : view === "history" ? "Request history" : view === "availability" ? "Blood Availability" : view === "reports" ? "Hospital Reports" : (hospital.name ?? "Hospital Portal")}</div>
-            <div className="hp-sub">{view === "settings" ? "Your name, email and password" : view === "history" ? "Your hospital's fulfilled, rejected and cancelled requests" : view === "availability" ? "Current usable stock across Makeni blood banks" : view === "reports" ? "Request demand and fulfillment over time" : "Blood request desk"}</div>
+            <div className="hp-title">{PAGE_TITLES[view] ?? (hospital.name ?? "Hospital Portal")}</div>
+            <div className="hp-sub">{PAGE_SUBTITLES[view]}</div>
           </div>
           <div className="hp-top-right">
             <div className="hp-date"><CalendarIcon /> Today, {formatHeaderDate(today)}</div>
@@ -696,32 +665,25 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
           </section>
         )}
 
-        {view === "dashboard" && loading && (
-          <div className="hp-loading"><div className="hp-sub">Loading request desk…</div></div>
+        {view === "dashboard" && <HospitalOverview refreshRef={overviewRefreshRef} onNavigate={navigateToView} />}
+
+        {view === "requests" && loading && (
+          <div className="hp-loading"><div className="hp-sub">Loading your requests…</div></div>
         )}
 
-        {view === "dashboard" && !loading && error && (
+        {view === "requests" && !loading && error && (
           <div className="hp-error"><div className="hp-error-msg">{error}</div></div>
         )}
 
-        {view === "dashboard" && !loading && !error && (
+        {view === "requests" && !loading && !error && (
           <>
-            {/* ---- stat cards ---- */}
-            <div className="hp-stats">
-              <Stat tone="navy" icon={<FileIcon />} figure={stats.thisMonth} label="Total Requests" note="This month" />
-              {/* "Awaiting units": since Business Rule 20 nothing is approved, and a partial request is still awaited. */}
-              <Stat tone="amber" icon={<HourglassIcon />} figure={stats.pending} label="Awaiting Units" note="Not yet complete" />
-              <Stat tone="green" icon={<CheckIcon />} figure={stats.unitsReceived} label="Units Received" note="Across all requests" />
-              <Stat tone="red" icon={<AlertIcon />} figure={stats.openEmergencies} label="Emergency Cases" note="Highest priority" />
-            </div>
-
             {/* ---- panels ---- */}
             <div className="hp-panels">
               {/* left: request form */}
               <div className="hp-col">
                 <div className="hp-panel" style={{ flex: "1 1 auto" }}>
                   <div className="hp-panel-head">
-                    <div className="hp-panel-title">Submit Blood Request</div>
+                    <div className="hp-panel-title">Send a Blood Request</div>
                   </div>
 
                   <div className="hp-form">
@@ -770,34 +732,13 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
                 </div>
               </div>
 
-              {/* right: availability + tracking */}
+              {/* right: the open requests, followed until the blood arrives */}
               <div className="hp-col">
-                <div className="hp-panel" style={{ flex: "0 0 auto" }}>
-                  <div className="hp-panel-head">
-                    <div className="hp-panel-title">Live Blood Availability</div>
-                    <div className="hp-panel-link">Makeni blood banks</div>
-                  </div>
-                  <div className="hp-avail">
-                    {availability.map((a) => (
-                      <div className="hp-avail-tile" key={a.group}>
-                        <span className={`hp-dot hp-dot--${a.state}`} />
-                        <div className="hp-avail-group">{a.group}</div>
-                        <div className="hp-avail-units">{a.units} units</div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="hp-legend">
-                    <span><i style={{ background: "#1E7F45" }} /> Sufficient</span>
-                    <span><i style={{ background: "#D98A1F" }} /> Low</span>
-                    <span><i style={{ background: "#C8102E" }} /> Critical</span>
-                  </div>
-                </div>
-
                 <div className="hp-panel" style={{ flex: "1 1 auto" }}>
                   <div className="hp-panel-head">
-                    <div className="hp-panel-title">My Open Requests</div>
+                    <div className="hp-panel-title">Open Requests{requests.length > 0 ? ` (${requests.length})` : ""}</div>
                     <button type="button" className="hp-panel-link hp-link-btn" onClick={() => navigateToView("history")}>
-                      Request history
+                      Request History
                     </button>
                   </div>
                   <div className="hp-list">
@@ -807,7 +748,7 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
                       <div className="hp-item-error" role="alert">{cancelRefusal.message}</div>
                     )}
                     {requests.length === 0 && (
-                      <div className="hp-empty">No open requests. Submit one on the left; finished ones are on Request history.</div>
+                      <div className="hp-empty">No open requests. Send one with the form; finished ones are on Request History.</div>
                     )}
                     {requests.map((r) => (
                       <div className="hp-item" key={r.id}>
@@ -865,20 +806,6 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
   );
 }
 
-/* ================= PIECES ================= */
-function Stat({ tone, icon, figure, label, note }) {
-  return (
-    <div className={`hp-stat bl-summary bl-summary--${tone}`}>
-      <div>
-        <div className="hp-stat-figure">{figure}</div>
-        <div className="hp-stat-label">{label}</div>
-        <div className="hp-stat-note">{note}</div>
-      </div>
-      <div className={`hp-stat-icon hp-i-${tone}`}>{icon}</div>
-    </div>
-  );
-}
-
 /* ================= ICONS ================= */
 const S = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 
@@ -889,8 +816,5 @@ function ChartIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M4 20V10
 function GearIcon() { return (<svg viewBox="0 0 24 24" {...S}><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1.1-2.7H1a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 2.6 7.5a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V1a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H23a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.6z" transform="scale(0.86) translate(2 2)"/></svg>); }
 function LogoutIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>); }
 function CalendarIcon() { return (<svg viewBox="0 0 24 24" {...S}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>); }
-function FileIcon() { return (<svg viewBox="0 0 24 24" fill="none" stroke="#FFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 14h6M9 18h4"/></svg>); }
-function HourglassIcon() { return (<svg viewBox="0 0 24 24" fill="none" stroke="#FFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg>); }
-function CheckIcon() { return (<svg viewBox="0 0 24 24" fill="none" stroke="#FFF" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12.5 9.5 18 20 7"/></svg>); }
-function AlertIcon() { return (<svg viewBox="0 0 24 24" fill="none" stroke="#FFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.01"/></svg>); }
+function SendNavIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M12 3s6 6.8 6 11a6 6 0 0 1-12 0c0-4.2 6-11 6-11z"/><path d="M12 11v6M9 14h6"/></svg>); }
 function SendIcon() { return (<svg viewBox="0 0 24 24" fill="none" stroke="#FFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>); }

@@ -13,16 +13,12 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bloodlink.admin.report.ReportRange;
-import com.bloodlink.domain.User;
-import com.bloodlink.domain.enums.AccountStatus;
 import com.bloodlink.domain.enums.BloodType;
 import com.bloodlink.domain.enums.RequestStatus;
-import com.bloodlink.domain.enums.Role;
 import com.bloodlink.domain.enums.UrgencyLevel;
 import com.bloodlink.hospital.dto.HospitalRequestReportResponse;
 import com.bloodlink.hospital.dto.HospitalRequestReportResponse.BloodGroupRow;
@@ -31,9 +27,7 @@ import com.bloodlink.hospital.dto.HospitalRequestReportResponse.MonthRow;
 import com.bloodlink.repository.BloodRequestContributionRepository;
 import com.bloodlink.repository.BloodRequestRepository;
 import com.bloodlink.repository.BloodTypeCount;
-import com.bloodlink.repository.UserRepository;
 import com.bloodlink.security.AuthenticatedUser;
-import com.bloodlink.web.error.NotFoundException;
 
 /** Aggregate-only request metrics for one hospital, scoped to requests created in the selected UTC date range. */
 @Service
@@ -42,14 +36,14 @@ public class HospitalReportSummaryService {
     private static final List<RequestStatus> OPEN_STATUSES =
         List.of(RequestStatus.PENDING, RequestStatus.PARTIALLY_FULFILLED);
 
-    private final UserRepository users;
+    private final HospitalStaffAccess access;
     private final BloodRequestRepository requests;
     private final BloodRequestContributionRepository contributions;
     private final Clock clock;
 
-    HospitalReportSummaryService(UserRepository users, BloodRequestRepository requests,
+    HospitalReportSummaryService(HospitalStaffAccess access, BloodRequestRepository requests,
                                  BloodRequestContributionRepository contributions, Clock clock) {
-        this.users = users;
+        this.access = access;
         this.requests = requests;
         this.contributions = contributions;
         this.clock = clock;
@@ -57,7 +51,7 @@ public class HospitalReportSummaryService {
 
     @Transactional(readOnly = true)
     public HospitalRequestReportResponse requests(AuthenticatedUser principal, LocalDate from, LocalDate to) {
-        UUID hospitalId = hospitalId(principal);
+        UUID hospitalId = access.hospitalIdFor(principal);
         ReportRange range = ReportRange.resolve(from, to, LocalDate.now(clock.withZone(ZoneOffset.UTC)));
 
         Map<RequestStatus, Long> statusCounts = requests.countHospitalReportByStatus(
@@ -95,20 +89,6 @@ public class HospitalReportSummaryService {
 
         return new HospitalRequestReportResponse(range.from(), range.to(), totalRequests, totalRequestedUnits,
             totalReceivedUnits, openRequests, openEmergencies, months, byBloodType, byStatus);
-    }
-
-    private UUID hospitalId(AuthenticatedUser principal) {
-        if (principal.getRole() != Role.HOSPITAL_STAFF) {
-            throw new AccessDeniedException("Only hospital staff can view hospital reports.");
-        }
-        User user = users.findById(principal.getId()).orElseThrow(() -> new NotFoundException("Account not found."));
-        if (user.getStatus() != AccountStatus.ACTIVE) {
-            throw new AccessDeniedException("This account is suspended.");
-        }
-        if (user.getHospital() == null) {
-            throw new AccessDeniedException("This account is not assigned to a hospital.");
-        }
-        return user.getHospital().getId();
     }
 
     private static Map<BloodType, Long> byBloodType(List<BloodTypeCount> rows) {

@@ -1,0 +1,186 @@
+/* BloodLink — the Hospital Dashboard's cards, alerts and chart rows (Business Rule 43). Every figure is one the server
+   counted (GET /api/hospital/dashboard); this file only words and arranges them, so it can be tested by npm test. */
+
+import { bankShareParts, monthOnly, requestOutcomeSegments, withShares } from "./reportCharts.js";
+
+const plural = (count, word, many = `${word}s`) => `${count.toLocaleString("en-GB")} ${count === 1 ? word : many}`;
+
+/**
+ * How long ago an instant was, in the largest whole unit: "Just now", "12 mins", "3 hrs", "2 days". Used for how long
+ * a request has waited, so it never says "0 days" for something raised this morning.
+ */
+export function waitedFor(isoInstant, now = new Date()) {
+  if (!isoInstant) return null;
+  const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(isoInstant)) / 60000));
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return plural(minutes, "min");
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return plural(hours, "hr");
+  return plural(Math.floor(hours / 24), "day");
+}
+
+/** A share 0–1 as a whole percentage ("67%"), or null when there is none. */
+export function percent(rate) {
+  return rate === null || rate === undefined ? null : `${Math.round(rate * 100)}%`;
+}
+
+/** The five summary cards, left to right, in the portals' summary colours. */
+export function dashboardCards(dashboard, now = new Date()) {
+  const cards = dashboard?.cards ?? {};
+  const open = cards.openRequests ?? 0;
+  const emergencies = cards.openEmergencies ?? 0;
+  const waited = waitedFor(dashboard?.attention?.oldestEmergencySince, now);
+  const rate = percent(cards.fulfilmentRate ?? null);
+  return [
+    { key: "month", tone: "navy", figure: cards.requestsThisMonth ?? 0, label: "New Requests",
+      note: open > 0 ? `This month · ${open.toLocaleString("en-GB")} open now` : "This month · none open" },
+    { key: "awaiting", tone: "amber", figure: cards.unitsAwaiting ?? 0, label: "Units Awaiting",
+      note: open > 0 ? `Across ${plural(open, "open request")}` : "Nothing outstanding" },
+    { key: "received", tone: "green", figure: cards.unitsReceivedThisMonth ?? 0, label: "Units Received",
+      note: "This month" },
+    { key: "emergencies", tone: "red", figure: emergencies, label: "Open Emergencies",
+      note: emergencies > 0 && waited ? `Oldest waiting ${waited}` : "None waiting" },
+    { key: "rate", tone: "wine", figure: rate ?? "—", label: "Fulfilment Rate",
+      note: rate === null ? "Nothing decided yet" : `${cards.fulfilled} filled · ${cards.rejected} rejected` },
+  ];
+}
+
+/**
+ * The "Needs attention" cards: open emergencies, the oldest open request and the critical blood groups citywide.
+ * Each is green when there is nothing to act on, so a calm day reads as calm. `target` is the page each one opens.
+ */
+export function attentionCards(dashboard, now = new Date()) {
+  const cards = dashboard?.cards ?? {};
+  const attention = dashboard?.attention ?? {};
+  const emergencies = cards.openEmergencies ?? 0;
+  const oldest = attention.oldestOpen ?? null;
+  const critical = (dashboard?.stock?.groups ?? []).filter((group) => group.status === "CRITICAL");
+  const criticalBelow = dashboard?.stock?.criticalBelow ?? 15;
+
+  return [
+    emergencies > 0
+      ? { key: "emergencies", tone: "red", title: "Open Emergencies", value: emergencies.toLocaleString("en-GB"),
+          detail: `Oldest raised ${waitedFor(attention.oldestEmergencySince, now)} ago`, action: "View requests", target: "requests" }
+      : { key: "emergencies", tone: "green", title: "Open Emergencies", value: "0",
+          detail: "No emergency is waiting", action: "View requests", target: "requests" },
+    oldest
+      ? { key: "oldest", tone: "amber", title: "Oldest Open Request", value: waitedFor(oldest.createdAt, now),
+          detail: `#${oldest.reference} · ${oldest.bloodType} · ${plural(oldest.unitsOutstanding, "unit")} needed`,
+          action: "View requests", target: "requests" }
+      : { key: "oldest", tone: "green", title: "Oldest Open Request", value: "None",
+          detail: "Every request has been answered", action: "View requests", target: "requests" },
+    critical.length > 0
+      ? { key: "critical", tone: "wine", title: "Critical Blood Groups", value: critical.length.toLocaleString("en-GB"),
+          detail: `${critical.map((group) => group.bloodType).join(", ")} under ${criticalBelow} units in Makeni`,
+          action: "View availability", target: "availability" }
+      : { key: "critical", tone: "green", title: "Critical Blood Groups", value: "0",
+          detail: `Every group at ${criticalBelow}+ units`, action: "View availability", target: "availability" },
+  ];
+}
+
+/** Citywide stock as columns: height against the tallest (at least the Low line, so the guides always show). */
+export function stockColumns(stock) {
+  const groups = stock?.groups ?? [];
+  const lowBelow = stock?.lowBelow ?? 40;
+  const criticalBelow = stock?.criticalBelow ?? 15;
+  const top = Math.max(lowBelow * 1.25, ...groups.map((group) => group.units), 1);
+  const label = { CRITICAL: "Critical", LOW: "Low", HEALTHY: "Healthy" };
+  return {
+    top,
+    lowAt: lowBelow / top,
+    criticalAt: criticalBelow / top,
+    lowBelow,
+    criticalBelow,
+    total: stock?.totalUsableUnits ?? 0,
+    counts: {
+      critical: groups.filter((group) => group.status === "CRITICAL").length,
+      low: groups.filter((group) => group.status === "LOW").length,
+      healthy: groups.filter((group) => group.status === "HEALTHY").length,
+    },
+    columns: groups.map((group) => ({
+      bloodType: group.bloodType,
+      units: group.units,
+      status: group.status,
+      statusLabel: label[group.status] ?? group.status,
+      height: group.units / top,
+    })),
+  };
+}
+
+/** Requests raised and filled per month, as paired columns scaled to the busiest month. */
+export function trendColumns(byMonth) {
+  const months = byMonth ?? [];
+  const top = Math.max(1, ...months.flatMap((month) => [month.raised, month.fulfilled]));
+  return {
+    top,
+    raisedTotal: months.reduce((sum, month) => sum + month.raised, 0),
+    filledTotal: months.reduce((sum, month) => sum + month.fulfilled, 0),
+    months: months.map((month) => ({
+      key: month.month,
+      label: monthOnly(month.label),
+      fullLabel: month.label,
+      raised: month.raised,
+      fulfilled: month.fulfilled,
+      raisedHeight: month.raised / top,
+      filledHeight: month.fulfilled / top,
+    })),
+  };
+}
+
+/**
+ * Units asked for against received, per blood group, only for the groups this hospital asked for, most asked first.
+ * `received` is the share of the request bar that arrived; `short` the units that never came.
+ */
+export function groupSupplyRows(byBloodType) {
+  const rows = (byBloodType ?? []).filter((row) => row.requestedUnits > 0);
+  const top = Math.max(1, ...rows.map((row) => row.requestedUnits));
+  return rows
+    .map((row) => ({
+      bloodType: row.bloodType,
+      requested: row.requestedUnits,
+      received: row.receivedUnits,
+      short: Math.max(0, row.requestedUnits - row.receivedUnits),
+      width: row.requestedUnits / top,
+      receivedShare: Math.min(1, row.receivedUnits / row.requestedUnits),
+    }))
+    .sort((a, b) => b.requested - a.requested || a.bloodType.localeCompare(b.bloodType));
+}
+
+/** The group with the most units never received, for the chart's one-line headline; null when nothing is short. */
+export function mostShortGroup(rows) {
+  const short = rows.filter((row) => row.short > 0).sort((a, b) => b.short - a.short);
+  return short[0] ?? null;
+}
+
+/** The request outcomes as donut slices, in the Reports page's fixed order and colours, with whole-percent shares. */
+export function outcomeSlices(byStatus) {
+  const segments = requestOutcomeSegments((byStatus ?? []).map((row) => ({ label: row.status, count: row.count })));
+  return { total: segments.reduce((sum, part) => sum + part.value, 0), slices: withShares(segments), legend: segments };
+}
+
+/**
+ * Units from each blood bank, most first, with each one's share. A bank's colour comes from the Reports page's
+ * bankShareParts (alphabetical order), so it is the same colour on both pages and never follows its rank.
+ */
+export function supplierRows(suppliers) {
+  const parts = bankShareParts((suppliers ?? []).map((row) => ({ label: row.bloodBankName, count: row.units })));
+  const total = parts.reduce((sum, part) => sum + part.value, 0);
+  const top = Math.max(1, ...parts.map((part) => part.value));
+  return {
+    total,
+    rows: parts.map((part) => ({
+      name: part.label,
+      units: part.value,
+      width: part.value / top,
+      share: total > 0 ? `${Math.round((part.value / total) * 100)}%` : "0%",
+      colour: part.colour,
+    })),
+  };
+}
+
+/** The chart period in words: "Jan 2026 – Dec 2026". */
+export function periodLabel(byMonth) {
+  const months = byMonth ?? [];
+  if (months.length === 0) return "";
+  return `${months[0].label} – ${months[months.length - 1].label}`;
+}

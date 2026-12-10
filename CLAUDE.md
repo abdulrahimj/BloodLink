@@ -1952,7 +1952,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       call in `api/hospitalReports.js`, range checks from `lib/reports.js`. The inert "New Request" sidebar item was removed
       (requests are raised from the dashboard's form). **Blood Availability** now shows a table: for each blood group, every
       bank's usable units with its status badge and the citywide total, plus the most recent stock change; it is re-read by the
-      30-second poll while open, as the dashboard is. Sidebar: Dashboard, Request history, Blood Availability, Report, Settings.
+      30-second poll while open, as the dashboard is. Sidebar since Business Rule 43: Dashboard, Blood Requests, Request History, Blood Availability, Reports, Settings.
     - Tested in `ReportsIT` (`hospitalReportSummarisesOnlyRequestsRaisedInRangeAndIncludesTheirLaterContributions`,
       `onlyHospitalStaffCanReadTheHospitalReport`).
 39. **The Admin Console's Dashboard shows citywide stock, stock alerts, totals and 2026 trends, read-only and counted by the
@@ -2147,6 +2147,25 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Known limits:** the recovery shading assumes Business Rule 2's 90 days for every donation; the trend counts donations,
       not units (the tooltip gives both).
 
+43. **The Hospital Portal's Dashboard is a read-only summary; requests are raised and followed on a new Blood Requests page.**
+    Added December 2026, the project owner's decisions (open to change). No migration.
+    - **`GET /api/hospital/dashboard`** (`HospitalDashboardController` → `HospitalDashboardService`, package `com.bloodlink.hospital`) →
+      `HospitalDashboardResponse`: cards (requests raised this UTC month, open requests, units awaiting, units received this month,
+      open emergencies, fulfilment rate by Business Rule 23's formula, null when nothing is decided), attention (the oldest open
+      request and the oldest open emergency), citywide stock (`ReportSummaryService.dashboardStock`, Business Rule 39's), and over
+      the last 12 calendar months (UTC, this one included): raised and filled per month, units requested against received per
+      group (CANCELLED left out), requests by status, and units received from each bank. The caller's own hospital only;
+      HOSPITAL_STAFF only (SecurityConfig, and `HospitalStaffAccess`, shared with Business Rule 38's report: ACTIVE and assigned,
+      else a 403). Tested in `HospitalDashboardIT`.
+    - **Frontend:** sidebar Dashboard, Blood Requests, Request History, Blood Availability, Reports, Settings. The Dashboard
+      (`pages/HospitalOverview.jsx`, charts `components/HospitalDashboardCharts.jsx`, styles `hospitalDashboard.css`, logic
+      `lib/hospitalDashboard.js`, tested): five summary cards; "Blood Across Makeni" (usable units per group with the Low and
+      Critical lines) beside Needs attention (Request blood, open emergencies, oldest open request, critical groups, each opening
+      the page that deals with it); then Request Trend, Requested vs Received, Request Outcomes and Who Supplied You. Re-read on
+      request notices and the 30-second poll. Fits the window from 1100×720; stacks on tablets and phones (checked at 1920×1080,
+      1366×768, 1280×720, 1100×720, 820×1180, 390×844). **Blood Requests** holds the request form and the open requests with
+      Cancel request (Business Rule 35), moved off the dashboard.
+
 ## Pending documentation updates (dissertation chapters — not acted on here)
 
 The code and this file are the source of truth; these are the places the written chapters have
@@ -2262,7 +2281,7 @@ listed so nothing is forgotten when the chapters are next revised.
     `DonorOptionalEmailIT`, `AdminFacilityCreationIT`, `PartialFulfilmentIT`, `DonorRosterIT`,
     `AdminUserSearchIT`, `ReportsIT`, `BatchStockSchemaIT`, `BatchStockCutoverIT`, `InventoryApiContractIT`,
     `BatchWriteOffIT`, `AdminStockLockoutIT`, `BatchExpiryNotificationIT`, `NotificationRecipientsIT`,
-    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`),
+    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`),
     every one of which is `@Transactional` and rolls back everything it writes,
     so re-running them never leaves residue to clean up.
     Create it once with `createdb bloodlink_test`; Flyway builds the schema on first use like anywhere else.
