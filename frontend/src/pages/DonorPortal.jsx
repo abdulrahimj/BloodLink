@@ -7,6 +7,7 @@ import { cancelMyBooking, createBooking, getMyBooking } from "../api/bookings.js
 import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
 import AccountMenu from "../components/AccountMenu.jsx";
+import FilterMenu from "../components/FilterMenu.jsx";
 import ProfileSettings from "../components/ProfileSettings.jsx";
 import {
   AppealAnswersChart, BankDonut, ChartEmpty, DonationTrendChart, GroupNeedGauge, RecoveryRing,
@@ -953,13 +954,13 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                           <button type="button" key={year} aria-pressed={historyYear === year} onClick={() => setHistoryYear(year)}>{year}</button>
                         ))}
                       </div>
-                      <label className="dh-select">
-                        <span className="dh-sr">Month</span>
-                        <select value={historyMonth} onChange={(event) => setHistoryMonth(event.target.value)}>
-                          <option value="">All months</option>
-                          {MONTH_NAMES.map((month, index) => <option value={String(index + 1).padStart(2, "0")} key={month}>{month}</option>)}
-                        </select>
-                      </label>
+                      {/* The Admin Console's filter menu (components/FilterMenu.jsx): a designed list in place of the
+                          browser's own drop-down, tinted navy while it narrows the list. */}
+                      <FilterMenu
+                        className="dh-month" buttonClassName="dh-month-button" ariaLabel="Filter by month" allLabel="All months"
+                        groups={[{ options: MONTH_NAMES.map((month, index) => ({ value: String(index + 1).padStart(2, "0"), label: month })) }]}
+                        value={historyMonth} onChange={setHistoryMonth}
+                      />
                     </div>
                   )}
                 </header>
