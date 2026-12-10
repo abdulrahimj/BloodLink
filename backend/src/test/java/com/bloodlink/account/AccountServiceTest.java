@@ -371,10 +371,9 @@ class AccountServiceTest {
         assertThat(account.getPasswordChangedAt()).isNull();
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"HOSPITAL_STAFF", "BLOOD_BANK_STAFF"})
-    void staffAreRefusedBeforeThePasswordIsEvenChecked(String role) {
-        account.setRole(Role.valueOf(role));
+    @Test
+    void bloodBankStaffAreRefusedBeforeThePasswordIsEvenChecked() {
+        account.setRole(Role.BLOOD_BANK_STAFF);
 
         assertThatThrownBy(() -> service.changeMyPhone(account.getId(), phone("077123456", "wrong-password")))
             .isInstanceOf(AccessDeniedException.class);
@@ -395,6 +394,31 @@ class AccountServiceTest {
         assertThat(account.getPhone()).isEqualTo("+23277123456");
         verify(auditLogService).record(eq(account.getId()), eq(AuditAction.ACCOUNT_EDITED), eq(account),
             eq("Phone changed from +23276900005 to +23277123456 by the account holder in Profile Settings."));
+    }
+
+    @Test
+    void hospitalStaffChangeTheirOwnPhoneWithTheirCurrentPasswordAndItIsAudited() {
+        account.setRole(Role.HOSPITAL_STAFF);
+        when(userRepository.existsByPhone("+23277123456")).thenReturn(false);
+
+        AccountResponse response = service.changeMyPhone(account.getId(), phone("077 123 456", CURRENT_PASSWORD));
+
+        assertThat(response.phone()).isEqualTo("+23277123456");
+        assertThat(account.getPhone()).isEqualTo("+23277123456");
+        verify(auditLogService).record(eq(account.getId()), eq(AuditAction.ACCOUNT_EDITED), eq(account),
+            eq("Phone changed from +23276900005 to +23277123456 by the account holder in Profile Settings."));
+    }
+
+    @Test
+    void hospitalStaffWithAWrongCurrentPasswordChangeNothing() {
+        account.setRole(Role.HOSPITAL_STAFF);
+
+        assertThatThrownBy(() -> service.changeMyPhone(account.getId(), phone("077123456", "not-my-password")))
+            .isInstanceOf(IncorrectCurrentPasswordException.class);
+
+        assertThat(account.getPhone()).isEqualTo(PHONE);
+        verify(userRepository, never()).save(any(User.class));
+        verifyNoInteractions(auditLogService);
     }
 
     @Test

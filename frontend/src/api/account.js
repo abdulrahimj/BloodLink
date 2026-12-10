@@ -18,7 +18,7 @@ export function updateMyDetails({ fullName, email }) {
 }
 
 /**
- * PATCH /api/users/me/phone, administrators and donors only: the new sign-in number and the current password (a wrong one is a
+ * PATCH /api/users/me/phone, administrators, donors and hospital staff only: the new sign-in number and the current password (a wrong one is a
  * 401 on "currentPassword", which keeps the session). Answers with the account; every session keeps working.
  */
 export function changeMyPhone({ phone, currentPassword }) {

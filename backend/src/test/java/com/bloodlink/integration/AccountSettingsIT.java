@@ -420,14 +420,39 @@ class AccountSettingsIT {
     }
 
     @Test
-    void staffCannotChangeTheirOwnPhone() throws Exception {
-        User hospitalStaff = seed("Hospital Desk Clerk", Role.HOSPITAL_STAFF);
+    void hospitalStaffChangeTheirOwnPhoneOnlyWithTheirPasswordAndKeepTheirHospital() throws Exception {
+        User staff = seed("Hospital Desk Clerk", Role.HOSPITAL_STAFF);
+        staff.setHospital(hospitalRepository.findAllByOrderByNameAsc().get(0));
+        staff = userRepository.save(staff);
+        String token = signIn(staff);
+        String oldPhone = staff.getPhone();
+        String typed = uniqueLocalPhone();
+        String stored = PhoneNumber.normalize(typed);
+
+        // Without the right password nothing changes, and the session survives (a field 401).
+        changePhone(token, typed, "not-my-password")
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.fieldErrors.currentPassword").exists());
+        assertThat(userRepository.findById(staff.getId()).orElseThrow().getPhone()).isEqualTo(oldPhone);
+
+        changePhone(token, typed, PASSWORD)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.phone").value(stored))
+            .andExpect(jsonPath("$.hospitalName").value(staff.getHospital().getName()));
+        User saved = userRepository.findById(staff.getId()).orElseThrow();
+        assertThat(saved.getPhone()).isEqualTo(stored);
+        assertThat(saved.getRole()).isEqualTo(Role.HOSPITAL_STAFF);
+        assertThat(saved.getHospital().getId()).isEqualTo(staff.getHospital().getId());
+        login(oldPhone, PASSWORD).andExpect(status().isUnauthorized());
+        login(typed, PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void bloodBankStaffCannotChangeTheirOwnPhone() throws Exception {
         User bankStaff = seed("Lab Technician", Role.BLOOD_BANK_STAFF);
 
-        for (User caller : java.util.List.of(hospitalStaff, bankStaff)) {
-            changePhone(signIn(caller), uniqueLocalPhone(), PASSWORD).andExpect(status().isForbidden());
-            assertThat(userRepository.findById(caller.getId()).orElseThrow().getPhone()).isEqualTo(caller.getPhone());
-        }
+        changePhone(signIn(bankStaff), uniqueLocalPhone(), PASSWORD).andExpect(status().isForbidden());
+        assertThat(userRepository.findById(bankStaff.getId()).orElseThrow().getPhone()).isEqualTo(bankStaff.getPhone());
     }
 
     @Test

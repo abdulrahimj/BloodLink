@@ -2,15 +2,17 @@ import React, { useEffect, useState } from "react";
 import { changeMyPassword, changeMyPhone, getMyAccount, updateMyDetails } from "../api/account.js";
 import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
 import { meetsPasswordRule, passwordProblem } from "../lib/passwordRules.js";
-import { canChangeOwnPhone, phoneChangeNote, phoneChangeProblems, phoneChangedMessage } from "../lib/phoneChange.js";
+import {
+  canChangeOwnPhone, phoneSectionDescription, phoneChangeNote, phoneChangeProblems, phoneChangedMessage,
+} from "../lib/phoneChange.js";
 import PasswordChecklist from "./PasswordChecklist.jsx";
 import Avatar from "./Avatar.jsx";
 import PhotoEditorDialog from "./PhotoEditorDialog.jsx";
 import { onPhotoChange } from "../api/avatars.js";
 
 /* BloodLink — Profile Settings (Business Rule 16), one screen for all four roles: editable name and email, the
-   sign-in phone (an administrator may change their own, with their current password; everyone else's is shown
-   read-only with their facility), and password change; the profile photo (Business Rule 41) sits beside the name and
+   sign-in phone (an administrator, a donor or a hospital staff member may change their own, with their current
+   password; a blood bank staff member's is shown read-only with their bank), and password change; the profile photo (Business Rule 41) sits beside the name and
    email and opens the shared photo editor. Styles scoped under .ps-root (the photo button's in avatars.css).
 
    Layout: one row per section, the section's title and explanation on the left and its form on the right, the
@@ -263,8 +265,19 @@ function PhoneSection({ account, onSaved }) {
   return (
     <Section
       icon={<PhoneIcon />} title="Sign-in phone number"
-      description="The number you sign in with. Changing it needs your current password."
-      extra={<CurrentPhone phone={account.phone} />}
+      description={phoneSectionDescription(account)}
+      extra={(
+        <div className="ps-current-list">
+          <CurrentPhone phone={account.phone} />
+          {/* Hospital staff still see their workplace, read-only: only an administrator moves them. */}
+          {account.hospitalName && (
+            <div className="ps-current">
+              <span className="ps-current-label">Hospital</span>
+              <span className="ps-current-value">{account.hospitalName}</span>
+            </div>
+          )}
+        </div>
+      )}
     >
       <form className="ps-card" onSubmit={handleSubmit} noValidate>
         <div className="ps-card-body ps-fields">
@@ -305,8 +318,8 @@ function CurrentPhone({ phone }) {
 }
 
 /**
- * Hospital and blood bank staff: the sign-in phone and the facility, read-only, since an administrator sets both
- * (Business Rules 8, 9, 13). The role is not listed: the sidebar shows it.
+ * Blood bank staff: the sign-in phone and the bank, read-only, since an administrator sets both (Business Rules 8,
+ * 13). (Hospital staff change their own phone since December 2026, in the section above.) The role is not listed: the sidebar shows it.
  */
 function SignInFactsSection({ account }) {
   const facility = account.hospitalName ?? account.bloodBankName;
@@ -569,6 +582,8 @@ const STYLES = `
     padding: 3px 8px; border-radius: 999px; background: #F2F4F7;
   }
   .ps-current .ps-phone { font-size: 14px; font-weight: 700; color: #101828; }
+  .ps-current-list { display: flex; flex-wrap: wrap; gap: 0 8px; }
+  .ps-current-value { font-size: 13.5px; font-weight: 650; color: #101828; }
   .ps-phone { font-variant-numeric: tabular-nums; letter-spacing: .01em; white-space: nowrap; }
 
   /* Each form: the fields, then a grey footer with the outcome on the left and the button on the right. */

@@ -111,9 +111,10 @@ public class AccountService {
     }
 
     /**
-     * Changes an ADMINISTRATOR's or a DONOR's own sign-in phone number (Business Rule 16's one exception; donors added
-     * December 2026, the project owner's decision). Hospital and blood bank staff are refused (403) before anything is
-     * checked: their number is set by an administrator. In this order, nothing written on any
+     * Changes an ADMINISTRATOR's, a DONOR's or a HOSPITAL_STAFF member's own sign-in phone number (Business Rule 16's
+     * one exception; donors and then hospital staff added December 2026, the project owner's decisions). Blood bank
+     * staff are refused (403) before anything is checked: their number is set by an administrator. The current password
+     * is always required. In this order, nothing written on any
      * refusal: the number through Business Rule 13's PhoneNumber.normalize (400 on phone); the current password, since
      * the phone is a credential (401 on currentPassword); the same number as now (400); one another account holds (409).
      * The row is locked first, so an administrator's edit of this account (Business Rule 17) cannot interleave with it.
@@ -127,7 +128,7 @@ public class AccountService {
         User user = userRepository.lockById(userId)
             .orElseThrow(() -> new NotFoundException("No account found for this user."));
         if (!canChangeOwnPhone(user.getRole())) {
-            throw new AccessDeniedException("Staff phone numbers are changed by an administrator. "
+            throw new AccessDeniedException("Blood bank staff phone numbers are changed by an administrator. "
                 + "Ask an administrator to change yours.");
         }
 
@@ -151,11 +152,12 @@ public class AccountService {
     }
 
     /**
-     * Whether this role changes its own sign-in number in Profile Settings: administrators and donors. Staff numbers are
-     * an administrator's edit (Business Rule 17), since they belong to a facility's records.
+     * Whether this role changes its own sign-in number in Profile Settings: administrators, donors and hospital staff
+     * (the last since December 2026, the project owner's decision). A blood bank staff member's number stays an
+     * administrator's edit (Business Rule 17). An administrator may still change any of them from Manage.
      */
     static boolean canChangeOwnPhone(Role role) {
-        return role == Role.ADMIN || role == Role.DONOR;
+        return role == Role.ADMIN || role == Role.DONOR || role == Role.HOSPITAL_STAFF;
     }
 
     /**
