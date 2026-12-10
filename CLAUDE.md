@@ -2008,10 +2008,18 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Donation Appeals: `GET /api/notifications/appeals`** → every DONATION_APPEAL addressed to the caller, newest first,
       each with `bloodType` and `bloodBankName` (two fields appended to `NotificationResponse`, null on other types and on
       appeals V21 could not attribute). **`GET /api/notifications/unread-appeal-count`** → `{ unreadCount }`, unread appeals
-      only. Both DONOR only (SecurityConfig, matched before the general notifications rule; other roles 403). The page lists
-      waiting appeals first, then accepted ones (`lib/donationAppeals.js`, tested), merges pushes as they arrive, and answers
-      with **"I can donate"** (Business Rule 25's acceptance, hidden for an ineligible donor; "Saying you can donate tells the
-      blood bank you are willing; it does not book or record a donation."). The sidebar item carries a red unread badge
+      only. Both DONOR only (SecurityConfig, matched before the general notifications rule; other roles 403). The page
+      (redesigned December 2026, no summary cards; styles in `donationAppeals.css`, logic and wording in
+      `lib/donationAppeals.js`, tested) is one panel: "Your appeals" with an All / Waiting / Answered switch and counts;
+      notes ("Saying you can donate tells the blood bank you are willing; it does not book or record a donation.", an amber
+      one naming the date a recovering donor may say yes from, and a green one confirming an answer just sent); then
+      **Waiting for your answer** (red edge, a "New" tag while unread) above **Answered**, newest first in each (a declined
+      appeal counts as answered), one row each with a hairline between. Each row: the group asked for, the bank, "Needs O+
+      donors · 2 days ago", the message, a status chip (amber "Waiting for you", green "You said yes", grey "You said no")
+      and, once answered, the donor's note. A waiting appeal offers **"I can donate"** (Business Rule 25's acceptance,
+      hidden for an ineligible donor) and **"I can't this time"**; either opens a note for the bank (required, 5–500
+      characters, checked as the server checks it, with a counter) sent to `POST /api/notifications/{id}/respond`. Pushes
+      merge in as they arrive. The sidebar item carries a red unread badge
       ("99+" over 99), refreshed on a DONATION_APPEAL push, on the 30-second poll and after Mark all read. The dashboard shows the
       newest appeal and an answers chart rather than a list (Business Rule 42). Tested in `NotificationAppealsIT`.
     - **Certificate:** a five-donation milestone (`lib/donorCertificate.js`, tested; `FIRST_DONATION_MILESTONE = 5`). Before it,

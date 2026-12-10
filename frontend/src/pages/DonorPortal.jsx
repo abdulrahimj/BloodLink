@@ -25,7 +25,10 @@ import {
   describeTrend, formatDay, latestAppeal, monthlyDonationSeries, nextDonationCard,
   recoveryBands, unitsSummary,
 } from "../lib/donorDashboard.js";
-import { mergeDonationAppeals, sortDonationAppeals } from "../lib/donationAppeals.js";
+import {
+  APPEAL_NOTE_MAX, APPEAL_NOTE_MIN, APPEAL_STATUS, APPEAL_VIEWS, appealAnswerPrompt, appealCounts, appealNoteProblem,
+  appealSections, appealState, emptyAppealsMessage, mergeDonationAppeals, sortDonationAppeals,
+} from "../lib/donationAppeals.js";
 import {
   bookingDateRange, bookingFormProblems, canCancelBooking, describeBookingQuestion, describeCancelQuestion,
   timeOfDayLabel, utcToday,
@@ -146,6 +149,9 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   const [appealFeedback, setAppealFeedback] = useState({});
   const [appealReasons, setAppealReasons] = useState({});
   const [appealChoices, setAppealChoices] = useState({});
+  // Donation Appeals: which appeals to show (All, Waiting, Answered) and the line confirming an answer just sent.
+  const [appealView, setAppealView] = useState("all");
+  const [appealSent, setAppealSent] = useState(null);
   const [donationAppeals, setDonationAppeals] = useState([]);
   const [appealsLoading, setAppealsLoading] = useState(false);
   const [appealsError, setAppealsError] = useState(null);
@@ -240,26 +246,45 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
 
   const isEligible = profile?.eligibilityStatus === "ELIGIBLE";
 
-  // "Respond" accepts the appeal (Business Rule 25); a 409 means the server found the donor ineligible,
-  // so the profile is re-read and the button disappears.
+  /** Opens the answer form under an appeal, for "yes" (ACCEPTED) or "no" (DECLINED). */
+  function openAppealAnswer(appealId, decision) {
+    setAppealChoices((current) => ({ ...current, [appealId]: decision }));
+    setAppealFeedback((current) => ({ ...current, [appealId]: null }));
+  }
+
+  /** Closes an appeal's answer form without sending; the note typed so far is kept. */
+  function closeAppealAnswer(appealId) {
+    setAppealChoices((current) => ({ ...current, [appealId]: null }));
+    setAppealFeedback((current) => ({ ...current, [appealId]: null }));
+  }
+
+  // Sends the donor's answer to an appeal with its note (Business Rule 25). The note is checked first as the server
+  // checks it (5 to 500 characters) and a problem shown under the box; a 409 means the server found the donor
+  // ineligible, so the profile is re-read and "I can donate" disappears. Feedback is { text, field? }: a field problem
+  // shows under the note, anything else under the appeal, and success once at the top of the page (the answered appeal
+  // moves to the Answered section, which the chosen view may hide).
   async function respondToAppeal(appeal, decision) {
-    const reason = (appealReasons[appeal.id] || "").trim();
-    if ((decision === "ACCEPTED" && !isEligible) || appeal.response || appeal.accepted || acceptingAppealId) return;
-    if (reason.length < 5 || reason.length > 500) {
-      setAppealFeedback((current) => ({ ...current, [appeal.id]: "Enter a reason between 5 and 500 characters." }));
+    if ((decision === "ACCEPTED" && !isEligible) || appealState(appeal) !== "waiting" || acceptingAppealId) return;
+    const note = appealReasons[appeal.id] || "";
+    const problem = appealNoteProblem(note);
+    if (problem) {
+      setAppealFeedback((current) => ({ ...current, [appeal.id]: { text: problem, field: true } }));
       return;
     }
     setAcceptingAppealId(appeal.id);
     setAppealFeedback((current) => ({ ...current, [appeal.id]: null }));
+    setAppealSent(null);
     try {
-      const updated = await respondToDonationAppeal(appeal.id, { decision, reason });
+      const updated = await respondToDonationAppeal(appeal.id, { decision, reason: note.trim() });
       updateNotification(updated);
       setDonationAppeals((current) => mergeDonationAppeals(current, [updated]));
       refreshUnreadAppealCount();
-      setAppealFeedback((current) => ({
-        ...current,
-        [appeal.id]: updated.response ? "Your response was sent successfully." : "Could not submit your response.",
-      }));
+      if (updated.response) {
+        setAppealChoices((current) => ({ ...current, [appeal.id]: null }));
+        setAppealSent(`Your answer was sent. ${appeal.bloodBankName || "The blood bank"} can now see it.`);
+      } else {
+        setAppealFeedback((current) => ({ ...current, [appeal.id]: { text: "Could not send your answer. Try again." } }));
+      }
     } catch (err) {
       if (err.status === 409) {
         try {
@@ -268,7 +293,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           // Keep the existing profile if refreshing also fails.
         }
       }
-      setAppealFeedback((current) => ({ ...current, [appeal.id]: err.message || "Could not accept this appeal. Try again." }));
+      setAppealFeedback((current) => ({ ...current, [appeal.id]: { text: err.message || "Could not send your answer. Try again." } }));
     } finally {
       setAcceptingAppealId(null);
     }
@@ -317,6 +342,9 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   const recoveryText = describeRecoveryText(recovery);
   const nextDonation = nextDonationCard(recovery);
   const appeals = appealTally(orderedDonationAppeals);
+  const appealTotals = appealCounts(donationAppeals);
+  const appealGroups = appealSections(donationAppeals, appealView);
+  const appealEmpty = emptyAppealsMessage(appealView, appealTotals, Boolean(profile?.bloodType));
   const newestAppeal = latestAppeal(orderedDonationAppeals);
 
   const trendSeries = monthlyDonationSeries(history, todayIso);
@@ -514,35 +542,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
 
         .dn-history-empty { color: var(--ink-muted); padding: clamp(20px, 4vh, 40px) 12px; text-align: center; }
 
-        .dn-appeals-panel { flex: 1 1 0; min-height: 0; width: 100%; overflow: auto; }
-        .dn-appeal-list { display: flex; flex-direction: column; gap: 10px; }
-        .dn-appeal-card {
-          display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start;
-          gap: 12px; padding: clamp(11px, 1.5vh, 16px); border: 1px solid var(--line); border-radius: 9px;
-        }
-        .dn-appeal-card .dn-item-badge { margin-top: 2px; }
-        .dn-appeal-content { min-width: 0; }
-        .dn-appeal-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-        .dn-appeal-bank { font-size: 14px; font-weight: 800; }
-        .dn-appeal-time { flex: 0 0 auto; color: var(--ink-muted); font-size: 12px; }
-        .dn-appeal-group { color: var(--ink-muted); font-size: 12px; font-weight: 600; margin-top: 3px; }
-        .dn-appeal-message { font-size: 13px; line-height: 1.5; margin: 8px 0 0; overflow-wrap: anywhere; }
-        .dn-appeal-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
-        .dn-appeal-pending { background: #FBF1E3; color: #80510B; }
-        .dn-appeal-action {
-          background: var(--red); color: #FFF; border: 0; border-radius: 6px; cursor: pointer;
-          font-family: inherit; font-size: 12px; font-weight: 700; padding: 7px 11px;
-        }
-        .dn-appeal-action:hover { background: var(--red-dark); }
-        .dn-appeal-action:disabled { opacity: .65; cursor: progress; }
-        .dn-appeal-note { color: var(--ink-muted); font-size: 12px; }
-        .dn-appeal-feedback { flex-basis: 100%; font-size: 12px; line-height: 1.4; }
-        .dn-appeal-feedback.is-error { color: var(--red); }
-        .dn-appeal-feedback.is-success { color: var(--green); }
-        .dn-appeal-reason { width: 100%; min-height: 68px; resize: vertical; font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 7px; padding: 9px; }
-        .dn-appeal-reason:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
-        .dn-appeal-action--decline { background: #FFF; color: var(--red); border: 1px solid rgba(200,16,46,.45); }
-        .dn-appeal-action--decline:hover { background: #FBE9EC; }
         .dn-preview-note { margin: 0 0 10px; border-left: 3px solid var(--amber); border-radius: 5px; background: #FBF1E3; color: #80510B; padding: 8px 10px; font-size: 11px; line-height: 1.4; }
         .dn-cert-badges { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; max-width: 860px; }
         .dn-cert-badge { flex: 1 1 180px; padding: 13px; border: 1px solid var(--line); border-radius: 9px; background: #FFF; }
@@ -607,10 +606,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         @media (max-width: 760px) {
           .dn-main { overflow-x: hidden; overflow-y: auto; }
           .dn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        }
-        @media (max-width: 640px) {
-          .dn-appeals-panel { flex: 0 0 auto; overflow: visible; }
-          .dn-appeal-heading { align-items: flex-start; flex-direction: column; gap: 2px; }
         }
 
         @media (prefers-reduced-motion: reduce) { .dn-root * { transition: none !important; } }
@@ -742,90 +737,164 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
         )}
 
         {view === "appeals" && !appealsLoading && !appealsError && (
-          <section className="dn-panel dn-appeals-panel" aria-label="Donation appeals">
-            <div className="dn-panel-head">
-              <div className="dn-panel-title">Your appeals</div>
-              <div className="dn-panel-link">Pending appeals appear first</div>
-            </div>
-            <p className="dn-sub" style={{ margin: "-4px 0 12px" }}>
-              Saying you can donate tells the blood bank you are willing; it does not book or record a donation.
-            </p>
-            {orderedDonationAppeals.length === 0 ? (
-              <div className="dn-history-empty" role="status">
-                No donation appeals right now. Blood banks will contact you here when your blood group is needed.
+          <div className="da-view">
+            <section className="da-panel" aria-labelledby="da-title">
+              {/* ---- head: what this page is, and which appeals to show ---- */}
+              <div className="da-head">
+                <div className="da-head-copy">
+                  <h2 className="da-title" id="da-title">Your appeals</h2>
+                  <p className="da-sub">Blood banks ask here when they run short of your blood group.</p>
+                </div>
+                <div className="da-switch" role="group" aria-label="Show appeals">
+                  {APPEAL_VIEWS.map((option) => (
+                    <button type="button" key={option.value} aria-pressed={appealView === option.value}
+                      onClick={() => setAppealView(option.value)}>
+                      {option.label}
+                      <span className={`da-switch-count${option.value === "waiting" && appealTotals.waiting > 0 ? " is-alert" : ""}`}>
+                        {appealTotals[option.value]}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            ) : (
-              <div className="dn-appeal-list">
-                {orderedDonationAppeals.map((appeal) => {
-                  const accepted = appeal.accepted || appeal.response === "ACCEPTED";
-                  const declined = appeal.response === "DECLINED";
-                  const feedback = appealFeedback[appeal.id];
-                  const canRespond = !accepted && !declined;
-                  const feedbackIsSuccess = Boolean((accepted || declined) && feedback?.includes("successfully"));
 
-                  return (
-                    <article className="dn-appeal-card" key={appeal.id}>
-                      <div className="dn-item-badge">{appeal.bloodType || "?"}</div>
-                      <div className="dn-appeal-content">
-                        <div className="dn-appeal-heading">
-                          <div className="dn-appeal-bank">{appeal.bloodBankName || "Blood bank"}</div>
-                          <time className="dn-appeal-time" dateTime={appeal.createdAt}
-                            title={new Date(appeal.createdAt).toLocaleString()}>
-                            {formatAppealTime(appeal.createdAt)}
-                          </time>
-                        </div>
-                        <div className="dn-appeal-group">Blood group needed: {appeal.bloodType || "Not specified"}</div>
-                        <p className="dn-appeal-message">{appeal.message}</p>
-                        <div className="dn-appeal-actions">
-                          {accepted || declined ? (
-                            <>
-                            <span className={`dn-pill ${accepted ? "dn-p-planned" : "dn-appeal-pending"}`} aria-label={`Appeal ${accepted ? "accepted" : "declined"}`}>{accepted ? "Accepted" : "Declined"}</span>
-                            {appeal.responseReason && <p className="dn-appeal-message"><strong>Your reason:</strong> {appeal.responseReason}</p>}
-                            </>
-                          ) : (
-                            <span className="dn-pill dn-appeal-pending">Awaiting your response</span>
-                          )}
-                          {canRespond && (
-                            <>
-                              {!appealChoices[appeal.id] ? (
-                                <>
-                                  <button type="button" className="dn-appeal-action" disabled={acceptingAppealId !== null || !isEligible}
-                                    onClick={() => setAppealChoices((current) => ({ ...current, [appeal.id]: "ACCEPTED" }))}>Accept</button>
-                                  <button type="button" className="dn-appeal-action dn-appeal-action--decline" disabled={acceptingAppealId !== null}
-                                    onClick={() => setAppealChoices((current) => ({ ...current, [appeal.id]: "DECLINED" }))}>Decline</button>
-                                </>
-                              ) : (
-                                <>
-                                  <label className="dn-appeal-note" htmlFor={`appeal-reason-${appeal.id}`}>Reason for {appealChoices[appeal.id] === "ACCEPTED" ? "accepting" : "declining"} (5–500 characters)</label>
-                                  <textarea id={`appeal-reason-${appeal.id}`} className="dn-appeal-reason" minLength={5} maxLength={500}
-                                    value={appealReasons[appeal.id] || ""} onChange={(event) => setAppealReasons((current) => ({ ...current, [appeal.id]: event.target.value }))}
-                                    placeholder="Enter your reason" autoFocus />
-                                  <button type="button" className="dn-appeal-action" disabled={acceptingAppealId !== null || (appealChoices[appeal.id] === "ACCEPTED" && !isEligible)}
-                                    onClick={() => respondToAppeal(appeal, appealChoices[appeal.id])}>{acceptingAppealId === appeal.id ? "Sending…" : "Submit response"}</button>
-                                  <button type="button" className="dn-appeal-action dn-appeal-action--decline" disabled={acceptingAppealId !== null}
-                                    onClick={() => setAppealChoices((current) => ({ ...current, [appeal.id]: null }))}>Cancel</button>
-                                </>
-                              )}
-                            </>
-                          )}
-                          {!accepted && !declined && !isEligible && (
-                            <span className="dn-appeal-note">
-                              {profile ? "You are not currently eligible to accept this appeal." : "Your eligibility could not be confirmed."}
-                            </span>
-                          )}
-                          {feedback && (
-                            <div role="status" className={`dn-appeal-feedback${feedbackIsSuccess ? " is-success" : " is-error"}`}>
-                              {feedback}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
+              {/* ---- notes: what saying yes means, a recovery period, an answer just sent ---- */}
+              <div className="da-notes">
+                {appealSent && (
+                  <p className="da-callout da-callout--green" role="status">
+                    <CheckSmallIcon />
+                    <span>{appealSent}</span>
+                    <button type="button" className="da-dismiss" aria-label="Dismiss" onClick={() => setAppealSent(null)}>×</button>
+                  </p>
+                )}
+                {appealTotals.waiting > 0 && !isEligible && (
+                  <p className="da-callout da-callout--amber">
+                    <ClockIcon />
+                    <span>
+                      {!profile ? "Your eligibility could not be confirmed, so you can't say yes right now."
+                        : recovery.eligibleFrom ? (
+                          <>You are in your recovery period, so you can say yes from <strong>{formatFullDate(recovery.eligibleFrom)}</strong>. You can still tell a blood bank you can't come.</>
+                        ) : "You are in your recovery period, so you can't say yes yet. You can still tell a blood bank you can't come."}
+                    </span>
+                  </p>
+                )}
+                <p className="da-callout">
+                  <InfoIcon />
+                  <span>
+                    Saying you can donate tells the blood bank you are willing; it does not book or record a donation.
+                    To choose a day, book a visit from your Dashboard.
+                  </span>
+                </p>
               </div>
-            )}
-          </section>
+
+              {/* ---- the appeals: waiting first, then answered, one row each with a line between ---- */}
+              <div className="da-scroll">
+                {appealGroups.length === 0 ? (
+                  <div className="da-empty" role="status">
+                    <span className="da-empty-icon" aria-hidden="true"><DropletOutlineIcon /></span>
+                    <strong>{appealEmpty.title}</strong>
+                    <p>{appealEmpty.text}</p>
+                  </div>
+                ) : appealGroups.map((section) => (
+                  <section className="da-section" key={section.key} aria-labelledby={`da-section-${section.key}`}>
+                    <h3 className="da-section-head" id={`da-section-${section.key}`}>
+                      {section.title}<span className="da-section-count">{section.appeals.length}</span>
+                    </h3>
+                    <ol className="da-list">
+                      {section.appeals.map((appeal) => {
+                        const state = appealState(appeal);
+                        const status = APPEAL_STATUS[state];
+                        const choice = state === "waiting" ? appealChoices[appeal.id] : null;
+                        const prompt = choice ? appealAnswerPrompt(choice, appeal.bloodBankName) : null;
+                        const feedback = appealFeedback[appeal.id];
+                        const note = appealReasons[appeal.id] || "";
+                        const noteId = `appeal-note-${appeal.id}`;
+                        const busy = acceptingAppealId === appeal.id;
+                        return (
+                          <li className={`da-item da-item--${state}`} key={appeal.id}>
+                            <div className="da-group" aria-hidden="true">{appeal.bloodType || "?"}</div>
+                            <div className="da-main">
+                              <div className="da-top">
+                                <div className="da-bank">
+                                  <span>{appeal.bloodBankName || "Blood bank"}</span>
+                                  {state === "waiting" && !appeal.read && <span className="da-new">New</span>}
+                                </div>
+                                <span className={`da-status da-status--${status.tone}`}>
+                                  {state === "accepted" ? <CheckSmallIcon /> : <i aria-hidden="true" />}
+                                  {status.label}
+                                </span>
+                              </div>
+                              <div className="da-meta">
+                                {appeal.bloodType ? `Needs ${appeal.bloodType} donors` : "Needs donors"} ·{" "}
+                                <time dateTime={appeal.createdAt} title={new Date(appeal.createdAt).toLocaleString()}>
+                                  {formatAppealTime(appeal.createdAt)}
+                                </time>
+                              </div>
+                              <p className="da-message">{appeal.message}</p>
+
+                              {state !== "waiting" && appeal.responseReason && (
+                                <blockquote className={`da-answer da-answer--${state}`}>
+                                  <span className="da-answer-label">Your note</span>
+                                  {appeal.responseReason}
+                                </blockquote>
+                              )}
+
+                              {state === "waiting" && !choice && (
+                                <div className="da-actions">
+                                  {isEligible && (
+                                    <button type="button" className="da-btn da-btn--yes" disabled={acceptingAppealId !== null}
+                                      onClick={() => openAppealAnswer(appeal.id, "ACCEPTED")}>
+                                      <CheckSmallIcon /> I can donate
+                                    </button>
+                                  )}
+                                  <button type="button" className="da-btn da-btn--no" disabled={acceptingAppealId !== null}
+                                    onClick={() => openAppealAnswer(appeal.id, "DECLINED")}>
+                                    I can't this time
+                                  </button>
+                                </div>
+                              )}
+
+                              {choice && (
+                                <form className={`da-form da-form--${choice === "ACCEPTED" ? "yes" : "no"}`} noValidate
+                                  onSubmit={(event) => { event.preventDefault(); respondToAppeal(appeal, choice); }}>
+                                  <div className="da-form-title"><i aria-hidden="true" />{prompt.title}</div>
+                                  <label className="da-label" htmlFor={noteId}>{prompt.label}</label>
+                                  <textarea id={noteId} className="da-textarea" rows={3} maxLength={APPEAL_NOTE_MAX} autoFocus
+                                    value={note} placeholder={prompt.placeholder}
+                                    aria-invalid={feedback?.field ? true : undefined} aria-describedby={`${noteId}-help`}
+                                    onChange={(event) => {
+                                      const text = event.target.value;
+                                      setAppealReasons((current) => ({ ...current, [appeal.id]: text }));
+                                      if (feedback?.field) setAppealFeedback((current) => ({ ...current, [appeal.id]: null }));
+                                    }} />
+                                  <div className="da-form-foot">
+                                    <span id={`${noteId}-help`} className={`da-help${feedback?.field ? " is-error" : ""}`}>
+                                      {feedback?.field ? feedback.text : `Required, at least ${APPEAL_NOTE_MIN} characters.`}
+                                    </span>
+                                    <span className="da-counter" aria-hidden="true">{note.length} / {APPEAL_NOTE_MAX}</span>
+                                  </div>
+                                  <div className="da-form-actions">
+                                    <button type="button" className="da-btn da-btn--ghost" disabled={busy}
+                                      onClick={() => closeAppealAnswer(appeal.id)}>Back</button>
+                                    <button type="submit" className={`da-btn ${choice === "ACCEPTED" ? "da-btn--yes" : "da-btn--navy"}`}
+                                      disabled={acceptingAppealId !== null || (choice === "ACCEPTED" && !isEligible)}>
+                                      {busy ? "Sending…" : prompt.submit}
+                                    </button>
+                                  </div>
+                                </form>
+                              )}
+
+                              {feedback && !feedback.field && <p className="da-error" role="alert">{feedback.text}</p>}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </section>
+                ))}
+              </div>
+            </section>
+          </div>
         )}
 
         {view === "certificate" && loading && (
@@ -1483,6 +1552,7 @@ function GiftIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><rect x="3" y
 
 function CalendarFillIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>); }
 function BagIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><path d="M7 3h10v4a5 5 0 0 1 2 4v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-7a5 5 0 0 1 2-4z"/><path d="M7 7h10M12 11v6M9 14h6"/></svg>); }
+function InfoIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>); }
 function BulbIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>); }
 function CheckSmallIcon() { return (<svg viewBox="0 0 24 24" {...ICON} strokeWidth="2.6" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>); }
 function MegaphoneIcon() { return (<svg viewBox="0 0 24 24" {...ICON_W}><path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M17 9a4 4 0 0 1 0 6M7 14l1 6h3l-1-5"/></svg>); }

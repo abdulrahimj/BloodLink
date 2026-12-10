@@ -1,0 +1,209 @@
+/*
+ * The Donor Portal's Donation Appeals page (Business Rules 25 and 40): one white panel, no summary cards. Its head names
+ * the page and holds the All / Waiting / Answered switch; short notes follow (what saying yes means, a recovery period,
+ * an answer just sent); then the appeals, waiting ones first, one row each with a hairline between rows as the admin
+ * tables have. From 1100 × 720 up the panel fits the window and the list scrolls inside it; below that the page scrolls.
+ * Logic and wording in lib/donationAppeals.js; the page's tokens (--navy, --line, …) come from DonorPortal.jsx.
+ * Every text colour here meets 4.5:1 on its background.
+ */
+.dn-root .da-view { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; padding: 0 2px 2px 0; }
+.dn-root .da-panel {
+  flex: 1 0 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+  background: #FFF; border-radius: 16px; border: 1px solid rgba(28,58,94,.08);
+  box-shadow: 0 1px 2px rgba(17,24,39,.04), 0 8px 22px -6px rgba(28,58,94,.12), inset 0 1px 0 #FFF;
+}
+
+/* ===== HEAD: title and the view switch ===== */
+.dn-root .da-head {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: clamp(12px, 1.6vh, 16px) clamp(16px, 1.4vw, 22px);
+}
+.dn-root .da-head-copy { min-width: 0; }
+.dn-root .da-title { margin: 0; font-size: clamp(15px, 1.1vw, 17px); font-weight: 800; letter-spacing: -.01em; color: #111827; }
+.dn-root .da-sub { margin: 2px 0 0; font-size: 12.5px; color: #5B6472; }
+
+/* A segmented control: three buttons in a grey track, the chosen one lifted onto white. */
+.dn-root .da-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: #F1F3F6; }
+.dn-root .da-switch button {
+  display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 8px; padding: 6px 12px; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 600; color: #475467; background: transparent;
+  transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.dn-root .da-switch button:hover { color: #111827; }
+.dn-root .da-switch button[aria-pressed="true"] {
+  background: #FFF; color: var(--navy); box-shadow: 0 1px 2px rgba(16,24,40,.08), 0 1px 3px rgba(16,24,40,.06);
+}
+.dn-root .da-switch-count {
+  min-width: 20px; padding: 1px 6px; border-radius: 999px; font-size: 11.5px; font-weight: 700; text-align: center;
+  background: #E4E7EC; color: #344054;
+}
+.dn-root .da-switch button[aria-pressed="true"] .da-switch-count { background: #E8EDF3; color: var(--navy); }
+.dn-root .da-switch-count.is-alert { background: #FDECEF; color: #A50E26; }
+
+/* ===== NOTES: what yes means, a recovery period, an answer just sent ===== */
+.dn-root .da-notes { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 0 clamp(16px, 1.4vw, 22px) 12px; }
+.dn-root .da-callout {
+  display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 10px 12px; border-radius: 10px;
+  font-size: 12.5px; line-height: 1.45; color: #344054; background: #F5F7FA; border: 1px solid #E4E8EE;
+}
+.dn-root .da-callout > svg { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 1px; color: var(--navy); }
+.dn-root .da-callout > span { flex: 1 1 auto; min-width: 0; }
+.dn-root .da-callout strong { color: #111827; }
+.dn-root .da-callout--amber { background: #FEF6EA; border-color: #F6DDB4; color: #6B3F00; }
+.dn-root .da-callout--amber > svg { color: #B26A00; }
+.dn-root .da-callout--amber strong { color: #5A3500; }
+.dn-root .da-callout--green { background: #ECF7F0; border-color: #C5E6D1; color: #14532D; }
+.dn-root .da-callout--green > svg { color: var(--green); }
+.dn-root .da-dismiss {
+  flex: 0 0 auto; width: 22px; height: 22px; margin: -2px -4px 0 0; border: 0; border-radius: 6px; cursor: pointer;
+  display: grid; place-items: center; background: transparent; color: inherit; font-size: 16px; line-height: 1;
+}
+.dn-root .da-dismiss:hover { background: rgba(20,83,45,.08); }
+
+/* ===== THE LIST ===== */
+.dn-root .da-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; border-top: 1px solid var(--line); }
+.dn-root .da-section-head {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 0;
+  padding: 8px clamp(16px, 1.4vw, 22px); background: #F8F9FB; border-bottom: 1px solid var(--line);
+  font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #475467;
+}
+.dn-root .da-section-count {
+  padding: 0 7px; border-radius: 999px; background: #E4E7EC; color: #344054;
+  font-size: 11px; letter-spacing: 0; line-height: 18px;
+}
+.dn-root .da-list { list-style: none; margin: 0; padding: 0; }
+.dn-root .da-item {
+  position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; align-items: start;
+  padding: 14px clamp(16px, 1.4vw, 22px); border-bottom: 1px solid var(--line); transition: background-color .12s ease;
+}
+.dn-root .da-list > .da-item:last-child { border-bottom: 0; }
+.dn-root .da-section + .da-section { border-top: 1px solid var(--line); }
+.dn-root .da-item:hover { background: #FAFBFC; }
+/* A waiting appeal carries a red edge, so it is found at a glance. */
+.dn-root .da-item--waiting::before {
+  content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--red);
+}
+
+/* The blood group asked for: red while waiting, grey once answered. */
+.dn-root .da-group {
+  width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+  font-size: 14px; font-weight: 800; letter-spacing: -.02em; color: #A50E26; background: #FDECEF;
+  box-shadow: inset 0 0 0 1px rgba(200,16,46,.16);
+}
+.dn-root .da-item--accepted .da-group,
+.dn-root .da-item--declined .da-group { color: #344054; background: #F2F4F7; box-shadow: inset 0 0 0 1px #E4E7EC; }
+
+.dn-root .da-main { min-width: 0; }
+.dn-root .da-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dn-root .da-bank { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14.5px; font-weight: 700; color: #111827; }
+.dn-root .da-bank > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dn-root .da-new {
+  flex: 0 0 auto; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em;
+  text-transform: uppercase; color: #FFF; background: var(--red);
+}
+.dn-root .da-meta { margin-top: 2px; font-size: 12.5px; color: #5B6472; }
+.dn-root .da-meta time { white-space: nowrap; }
+.dn-root .da-message { margin: 8px 0 0; font-size: 13.5px; line-height: 1.55; color: #344054; overflow-wrap: anywhere; max-width: 78ch; }
+
+/* The status chip: dark text on a light tint, a dot or a tick before it. */
+.dn-root .da-status {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; white-space: nowrap; border: 1px solid transparent;
+}
+.dn-root .da-status i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.dn-root .da-status svg { width: 13px; height: 13px; }
+.dn-root .da-status--amber { color: #8A4B00; background: #FEF3E2; border-color: #F8DDB0; }
+.dn-root .da-status--amber i { background: var(--amber); }
+.dn-root .da-status--green { color: #166235; background: #E8F5ED; border-color: #C3E5CF; }
+.dn-root .da-status--slate { color: #475467; background: #F2F4F7; border-color: #E4E7EC; }
+
+/* The donor's own note, under an answered appeal. */
+.dn-root .da-answer {
+  margin: 10px 0 0; padding: 8px 12px; border-radius: 0 8px 8px 0; max-width: 78ch;
+  font-size: 13px; line-height: 1.5; color: #344054; background: #F8F9FB; border-left: 3px solid #D0D5DD;
+  overflow-wrap: anywhere;
+}
+.dn-root .da-answer--accepted { border-left-color: var(--green); background: #F3FAF6; }
+.dn-root .da-answer-label { display: block; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #5B6472; margin-bottom: 2px; }
+
+/* ===== ANSWERING ===== */
+.dn-root .da-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.dn-root .da-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 7px 14px;
+  border-radius: 8px; border: 1px solid transparent; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 700;
+  transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, color .15s ease;
+}
+.dn-root .da-btn svg { width: 15px; height: 15px; }
+.dn-root .da-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(28,58,94,.22); }
+.dn-root .da-btn:disabled { cursor: not-allowed; opacity: .55; }
+.dn-root .da-btn--yes { color: #FFF; background: var(--red); box-shadow: 0 1px 2px rgba(165,14,38,.25); }
+.dn-root .da-btn--yes:hover:not(:disabled) { background: var(--red-dark); }
+.dn-root .da-btn--yes:focus-visible { box-shadow: 0 0 0 3px rgba(200,16,46,.25); }
+.dn-root .da-btn--navy { color: #FFF; background: var(--navy); }
+.dn-root .da-btn--navy:hover:not(:disabled) { background: #152D49; }
+.dn-root .da-btn--no,
+.dn-root .da-btn--ghost { color: #344054; background: #FFF; border-color: #D0D5DD; box-shadow: 0 1px 2px rgba(16,24,40,.05); }
+.dn-root .da-btn--no:hover:not(:disabled),
+.dn-root .da-btn--ghost:hover:not(:disabled) { background: #F9FAFB; border-color: #98A2B3; color: #111827; }
+
+.dn-root .da-form {
+  margin-top: 12px; padding: 12px 14px 14px; max-width: 640px; border-radius: 12px;
+  background: #FAFBFC; border: 1px solid #E4E8EE;
+}
+.dn-root .da-form-title { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 800; color: #111827; }
+.dn-root .da-form-title i { width: 8px; height: 8px; border-radius: 50%; background: #98A2B3; }
+.dn-root .da-form--yes .da-form-title i { background: var(--green); }
+.dn-root .da-label { display: block; margin: 10px 0 5px; font-size: 12.5px; font-weight: 600; color: #344054; }
+.dn-root .da-textarea {
+  display: block; box-sizing: border-box; width: 100%; min-height: 72px; resize: vertical; padding: 9px 11px;
+  font: inherit; font-size: 13.5px; line-height: 1.45; color: #111827; background: #FFF;
+  border: 1px solid #D0D5DD; border-radius: 8px; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.dn-root .da-textarea::placeholder { color: #98A2B3; }
+.dn-root .da-textarea:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
+.dn-root .da-textarea[aria-invalid="true"] { border-color: #D92D20; box-shadow: 0 0 0 3px rgba(217,45,32,.1); }
+.dn-root .da-form-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 5px; font-size: 12px; color: #5B6472; }
+.dn-root .da-help.is-error { color: #B42318; font-weight: 600; }
+.dn-root .da-counter { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.dn-root .da-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.dn-root .da-error { margin: 10px 0 0; font-size: 12.5px; font-weight: 600; color: #B42318; }
+
+/* ===== EMPTY ===== */
+.dn-root .da-empty {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px;
+  padding: clamp(32px, 7vh, 64px) 20px;
+}
+.dn-root .da-empty-icon {
+  width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; margin-bottom: 4px;
+  color: var(--red); background: #FDECEF;
+}
+.dn-root .da-empty-icon svg { width: 22px; height: 22px; }
+.dn-root .da-empty strong { font-size: 15px; color: #111827; }
+.dn-root .da-empty p { margin: 0; max-width: 46ch; font-size: 13px; line-height: 1.5; color: #5B6472; }
+
+/* ===== FITS THE WINDOW from 1100 × 720: the list scrolls inside its panel ===== */
+@media (min-width: 1100px) and (min-height: 720px) {
+  .dn-root .da-view { overflow: hidden; }
+  .dn-root .da-panel { flex: 1 1 0; }
+}
+
+/* ===== TABLETS AND PHONES ===== */
+@media (max-width: 760px) {
+  .dn-root .da-view { flex: 0 0 auto; }
+  .dn-root .da-head { flex-direction: column; align-items: stretch; }
+  .dn-root .da-switch { align-self: flex-start; }
+}
+@media (max-width: 560px) {
+  .dn-root .da-item { grid-template-columns: 38px minmax(0, 1fr); gap: 11px; }
+  .dn-root .da-group { width: 38px; height: 38px; border-radius: 10px; font-size: 13px; }
+  .dn-root .da-top { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .dn-root .da-bank > span:first-child { white-space: normal; }
+  .dn-root .da-actions .da-btn { flex: 1 1 0; }
+  .dn-root .da-form { padding: 10px 11px 12px; }
+  .dn-root .da-form-actions .da-btn { flex: 1 1 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dn-root .da-item, .dn-root .da-btn, .dn-root .da-switch button, .dn-root .da-textarea { transition: none; }
+}
