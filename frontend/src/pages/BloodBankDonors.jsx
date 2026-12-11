@@ -4,14 +4,19 @@ import {
   BLOOD_GROUP_NOTE_MAX, bloodGroupEditProblems, describeBloodGroupEditQuestion,
 } from "../lib/bloodGroup.js";
 import { RecordDonationModal } from "./BloodBankInventory.jsx";
-import { formatFullDate, formatHeaderDate } from "../lib/dates.js";
+import { formatFullDate, formatHeaderDate, formatShortDate, initials } from "../lib/dates.js";
 import {
-  canGoToPreviousPage, canGoToNextPage, clampPageToAvailable, describePage, DEFAULT_PAGE_SIZES,
+  canGoToPreviousPage, canGoToNextPage, clampPageToAvailable, describePage, describeShowingRange, DEFAULT_PAGE_SIZES,
 } from "../lib/pagination.js";
 import {
   initialDonorRosterState, applyDonorRosterFilterChange, goToDonorRosterPage,
-  buildDonorRosterParams, describeDonorRosterEmptyState, describeDonorEligibility,
+  buildDonorRosterParams, describeDonorRosterEmptyState, describeDonorEligibility, hasActiveDonorRosterFilters,
+  ariaSortForDonorColumn, sortDonorRosterByColumn, clearDonorRosterFilters,
+  DONOR_ROSTER_BLOOD_GROUPS, DONOR_ROSTER_ELIGIBILITY_FILTERS,
 } from "../lib/donorRoster.js";
+import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
+import FilterMenu from "../components/FilterMenu.jsx";
+import "../donorRoster.css";
 import NotificationBell from "../components/NotificationBell.jsx";
 import AccountMenu from "../components/AccountMenu.jsx";
 import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
@@ -21,13 +26,16 @@ import { useNotifications } from "../realtime/useNotifications.js";
    with a history side panel and a "Record donation" shortcut reusing RecordDonationModal. */
 
 const ICON = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
-const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
+/** The table's columns, in order: used for the skeleton rows and the colSpan of a full-width message. */
+const ROSTER_COLUMNS = ["donor", "group", "phone", "last", "elig", "here", "action"];
 
 export default function BloodBankDonors({ bloodBankId, user, onSignOut, onNavigate, onUserUpdated }) {
   const [filters, setFilters] = useState(initialDonorRosterState());
   const [searchText, setSearchText] = useState("");
   const [pageData, setPageData] = useState(null);
   const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0); // bumped by "Try again" to fetch the same page again
   const [today] = useState(() => new Date());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedDonor, setSelectedDonor] = useState(null); // a roster row, or null
@@ -43,19 +51,23 @@ export default function BloodBankDonors({ bloodBankId, user, onSignOut, onNaviga
   // Debounces the search box so each keystroke isn't a request; kept here so the lib stays pure functions.
   useEffect(() => {
     const handle = setTimeout(() => {
-      setFilters((current) => applyDonorRosterFilterChange(current, { q: searchText }));
+      // Unchanged text (the first render, or a box Clear filters already emptied) keeps the same state: no refetch.
+      setFilters((current) => (current.q === searchText ? current : applyDonorRosterFilterChange(current, { q: searchText })));
     }, 350);
     return () => clearTimeout(handle);
   }, [searchText]);
 
+  // The page on screen stays (dimmed) while the next one loads, so the table does not jump between pages or filters.
   useEffect(() => {
     let cancelled = false;
     setError(null);
+    setLoading(true);
     getDonorRoster(buildDonorRosterParams(filters), bloodBankId)
       .then((data) => { if (!cancelled) setPageData(data); })
-      .catch((err) => { if (!cancelled) setError(err.message); });
+      .catch((err) => { if (!cancelled) setError(err.message); })
+      .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [filters, bloodBankId]);
+  }, [filters, bloodBankId, reloadKey]);
 
   // Once the real page count is known, pull a stale page number back to the last page.
   useEffect(() => {
@@ -70,6 +82,17 @@ export default function BloodBankDonors({ bloodBankId, user, onSignOut, onNaviga
 
   function updateFilter(changes) {
     setFilters((current) => applyDonorRosterFilterChange(current, changes));
+  }
+
+  /** A sortable column header clicked: its sort, from page 0; the one already applied changes nothing. */
+  function sortBy(sort) {
+    setFilters((current) => sortDonorRosterByColumn(current, sort));
+  }
+
+  /** "Clear filters": the search box and both menus emptied; the sort and rows per page are kept. */
+  function clearFilters() {
+    setSearchText("");
+    setFilters((current) => clearDonorRosterFilters(current));
   }
 
   /** After a donation or a blood group edit, close every overlay and reload, since the donor's row changed. */
@@ -88,7 +111,8 @@ export default function BloodBankDonors({ bloodBankId, user, onSignOut, onNaviga
   const rows = pageData?.content ?? [];
   const totalElements = pageData?.totalElements ?? 0;
   const totalPages = pageData?.totalPages ?? 0;
-  const emptyMessage = pageData ? describeDonorRosterEmptyState(totalElements, filters) : null;
+  const emptyMessage = pageData && !error ? describeDonorRosterEmptyState(totalElements, filters) : null;
+  const filtersActive = hasActiveDonorRosterFilters(filters) || searchText.trim() !== "";
 
   return (
     <div className={`bd-root${mobileMenuOpen ? " is-menu-open" : ""}`}>
@@ -147,83 +171,11 @@ export default function BloodBankDonors({ bloodBankId, user, onSignOut, onNaviga
         .bd-date { display: flex; align-items: center; gap: 8px; font-size: clamp(13px, 1vw, 14px); font-weight: 600; color: #3A3A3A; }
         .bd-date svg { width: clamp(14px, 2vh, 17px); height: clamp(14px, 2vh, 17px); }
 
-        /* ===== CONTROLS ===== */
-        .bd-controls {
-          flex: 0 0 auto; display: flex; align-items: center; gap: clamp(8px, 1vw, 14px);
-          flex-wrap: wrap;
-        }
-        .bd-search {
-          flex: 1 1 220px; min-width: 160px; font-family: inherit;
-          font-size: clamp(12px, 1.55vh, 13.5px); padding: clamp(7px, 1.1vh, 10px) 11px;
-          border: 1.5px solid var(--line); border-radius: 7px; background: #FFF; color: var(--ink);
-        }
-        .bd-search:focus { outline: none; border-color: var(--navy); }
-        .bd-select {
-          font-family: inherit; font-size: clamp(12px, 1.5vh, 13px); font-weight: 600;
-          padding: clamp(6px, 1vh, 9px) 10px; border: 1.5px solid var(--line); border-radius: 7px;
-          background: #FFF; color: var(--ink); cursor: pointer;
-        }
-        .bd-select:focus { outline: none; border-color: var(--navy); }
-
-        /* ===== TABLE ===== */
-        .bd-panel {
-          background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
-          padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
-          display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto;
-        }
-        .bd-panel-head { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: clamp(6px, 1vh, 12px); }
-        .bd-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; }
-        .bd-panel-link { font-size: 13px; font-weight: 600; color: var(--red); }
-        .bd-table-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-        .bd-table { width: 100%; border-collapse: collapse; }
-        .bd-table th {
-          font-size: 12px; font-weight: 700; color: var(--ink-muted);
-          text-transform: uppercase; letter-spacing: .05em;
-          padding: 0 8px clamp(5px, .9vh, 9px); border-bottom: 1.5px solid var(--line);
-          position: sticky; top: 0; background: var(--card-bg);
-        }
-        .bd-table td {
-          font-size: clamp(12px, 1.48vh, 13px); padding: clamp(5px, .95vh, 10px) 8px;
-          border-bottom: 1px solid var(--line);
-        }
-        /* As on the Admin Console's User Accounts table: every column but Name is centred, heading and contents
-           alike, so each heading sits over its values; Name (and the one-cell "no donors" row) stays left. */
-        .bd-table th, .bd-table td { text-align: center; }
-        .bd-table th:first-child, .bd-table td:first-child { text-align: left; }
-        .bd-table tr:last-child td { border-bottom: none; }
-        .bd-row { cursor: pointer; }
-        .bd-row:hover td { background: #F6F7F8; }
-        .bd-name { font-weight: 700; }
+        /* The donor roster table is styled in donorRoster.css (the Admin Console look); these few serve the history panel. */
         .bd-grp { font-weight: 800; letter-spacing: -.02em; }
-        .bd-muted { color: var(--ink-muted); }
-        .bd-badge { font-size: 12px; font-weight: 700; padding: 3px clamp(7px, .7vw, 11px); border-radius: 20px; color: #FFF; white-space: nowrap; }
-        .bd-b-green { background: var(--green); }
-        .bd-b-amber { background: var(--amber); }
         .bd-empty { font-size: clamp(12px, 1.5vh, 13px); color: var(--ink-muted); padding: clamp(8px, 1.4vh, 14px) 2px; }
-        .bd-edit-btn { white-space: nowrap; }
-        .bd-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
-        /* paging footer */
-        .bd-pager {
-          flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
-          flex-wrap: wrap; gap: clamp(8px, 1.2vw, 16px);
-          margin-top: clamp(8px, 1.2vh, 14px); padding-top: clamp(7px, 1.1vh, 12px);
-          border-top: 1px solid var(--line);
-        }
-        .bd-pager-size { display: flex; align-items: center; gap: 7px; font-size: clamp(12px, 1.35vh, 12px); font-weight: 600; color: var(--ink-muted); }
-        .bd-pager-nav { display: flex; align-items: center; gap: clamp(7px, .9vw, 12px); }
-        .bd-pager-label { font-size: clamp(12px, 1.35vh, 12px); font-weight: 700; color: #3A3A3A; white-space: nowrap; }
-        .bd-pager-btn {
-          background: transparent; border: 1.5px solid rgba(28,58,94,.35); color: var(--navy);
-          border-radius: 6px; cursor: pointer; font-family: inherit; font-weight: 700;
-          font-size: 12px; padding: clamp(4px, .7vh, 7px) clamp(8px, .8vw, 12px);
-        }
-        .bd-pager-btn:hover { background: rgba(28,58,94,.07); }
-        .bd-pager-btn:disabled { border-color: var(--line); color: var(--ink-muted); cursor: not-allowed; background: transparent; }
-
-        /* wiring states */
-        .bd-loading, .bd-error { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; }
         .bd-error-msg { color: var(--red); font-weight: 600; font-size: clamp(12px, 1.6vh, 14px); }
+        .bd-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
         /* ===== DONOR HISTORY PANEL ===== */
         .bd-panel-backdrop {
@@ -374,126 +326,163 @@ export default function BloodBankDonors({ bloodBankId, user, onSignOut, onNaviga
           </div>
         </div>
 
-        <div className="bd-controls">
-          <input
-            className="bd-search" type="text" placeholder="Search by name or phone…"
-            value={searchText} onChange={(e) => setSearchText(e.target.value)}
-          />
-          <select
-            className="bd-select" value={filters.bloodType}
-            onChange={(e) => updateFilter({ bloodType: e.target.value })}
-          >
-            <option value="">All blood groups</option>
-            {BLOOD_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}
-          </select>
-          <select
-            className="bd-select" value={filters.eligibility}
-            onChange={(e) => updateFilter({ eligibility: e.target.value })}
-          >
-            <option value="">Any eligibility</option>
-            <option value="ELIGIBLE">Eligible</option>
-            <option value="IN_RECOVERY">In recovery</option>
-          </select>
-          <select
-            className="bd-select" value={filters.sort}
-            onChange={(e) => updateFilter({ sort: e.target.value })}
-          >
-            <option value="lastDonation">Sort: Last donation</option>
-            <option value="name">Sort: Name</option>
-          </select>
-        </div>
-
-        {error && (
-          <div className="bd-error"><div className="bd-error-msg">{error}</div></div>
-        )}
-
-        {!error && !pageData && (
-          <div className="bd-loading"><div className="bd-sub">Loading donors…</div></div>
-        )}
-
-        {!error && pageData && (
-          <div className="bd-panel">
-            <div className="bd-panel-head">
-              <div className="bd-panel-title">Donor roster</div>
-              <div className="bd-panel-link">{totalElements} total</div>
-            </div>
-            <div className="bd-table-scroll">
-              <table className="bd-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: "19%" }}>Name</th>
-                    <th style={{ width: "10%" }}>Blood group</th>
-                    <th style={{ width: "15%" }}>Phone</th>
-                    <th style={{ width: "15%" }}>Last donation (any bank)</th>
-                    <th style={{ width: "16%" }}>Eligibility</th>
-                    <th style={{ width: "10%" }}>Donations here</th>
-                    <th style={{ width: "15%" }}><span className="bd-sr-only">Actions</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {emptyMessage && (
-                    <tr><td colSpan={7} className="bd-empty">{emptyMessage}</td></tr>
-                  )}
-                  {rows.map((row) => {
-                    const badge = describeDonorEligibility(
-                      row.eligibility, row.eligibleFrom ? formatFullDate(row.eligibleFrom) : null);
-                    return (
-                      <tr key={row.donorId} className="bd-row" onClick={() => setSelectedDonor(row)}>
-                        <td className="bd-name">{row.fullName}</td>
-                        <td className="bd-grp">{row.bloodType ?? "—"}</td>
-                        <td>{row.phone}</td>
-                        <td className={row.lastDonationDate ? "" : "bd-muted"}>
-                          {row.lastDonationDate ? formatFullDate(row.lastDonationDate) : "Never"}
-                        </td>
-                        <td><span className={`bd-badge bd-b-${badge.tone}`}>{badge.text}</span></td>
-                        <td>{row.donationsHere}</td>
-                        <td>
-                          {/* Its own action, so the click must not also open the history panel. */}
-                          <button
-                            type="button" className="bd-pager-btn bd-edit-btn"
-                            aria-label={`Edit ${row.fullName}'s blood group`}
-                            onClick={(e) => { e.stopPropagation(); setEditingGroupFor(row); }}
-                          >
-                            Edit blood group
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="bd-pager">
-              <label className="bd-pager-size">
-                Rows per page
-                <select
-                  className="bd-select" value={filters.size}
-                  onChange={(e) => updateFilter({ size: Number(e.target.value) })}
-                >
-                  {DEFAULT_PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
-              </label>
-              <div className="bd-pager-nav">
-                <button
-                  type="button" className="bd-pager-btn"
-                  disabled={!canGoToPreviousPage(filters.page)}
-                  onClick={() => setFilters((current) => goToDonorRosterPage(current, current.page - 1))}
-                >
-                  Previous
-                </button>
-                <span className="bd-pager-label">{describePage(filters.page, totalPages)}</span>
-                <button
-                  type="button" className="bd-pager-btn"
-                  disabled={!canGoToNextPage(filters.page, totalPages)}
-                  onClick={() => setFilters((current) => goToDonorRosterPage(current, current.page + 1))}
-                >
-                  Next
-                </button>
-              </div>
+        {/* One card, as the Admin Console's User Accounts: title and count, a toolbar of search and filter menus applied
+            together by the server, a framed table, and the console's pager. */}
+        <section className="dr-card" aria-label="Donor roster">
+          <div className="dr-head">
+            <div className="dr-title">Donor roster</div>
+            <div className="dr-head-right">
+              {loading && pageData && <span className="dr-busy" role="status">Updating…</span>}
+              {pageData && (
+                <span className="dr-total">{totalElements.toLocaleString("en-GB")} {totalElements === 1 ? "donor" : "donors"}</span>
+              )}
             </div>
           </div>
-        )}
+
+          <div className="dr-toolbar" role="group" aria-label="Search and filter donors">
+            <div className="dr-searchbox">
+              <SearchIcon />
+              <input
+                className="dr-search" type="search" placeholder="Search name or phone…"
+                aria-label="Search donors by name or phone"
+                value={searchText} onChange={(e) => setSearchText(e.target.value)}
+              />
+            </div>
+            <FilterMenu
+              className="dr-menu" ariaLabel="Filter by blood group" allLabel="All blood groups"
+              groups={[{ options: DONOR_ROSTER_BLOOD_GROUPS.map((group) => ({ value: group, label: group, tone: "red" })) }]}
+              value={filters.bloodType} onChange={(bloodType) => updateFilter({ bloodType })}
+            />
+            <FilterMenu
+              className="dr-menu" ariaLabel="Filter by eligibility" allLabel="Any eligibility"
+              groups={[{ options: DONOR_ROSTER_ELIGIBILITY_FILTERS }]}
+              value={filters.eligibility} onChange={(eligibility) => updateFilter({ eligibility })}
+            />
+            {filtersActive && (
+              <button type="button" className="dr-clear" onClick={clearFilters}>Clear filters</button>
+            )}
+          </div>
+
+          {/* Fixed column widths, so the columns stay put from one page to the next; where the table is narrow,
+              Donations here and then Phone step aside (container queries in donorRoster.css). */}
+          <div className="dr-scroll">
+            <table className="dr-table">
+              <thead>
+                <tr>
+                  <SortHeader column="name" label="Donor" className="dr-col-donor" filters={filters} onSort={sortBy} />
+                  <th className="dr-col-group">Blood group</th>
+                  <th className="dr-col-phone">Phone</th>
+                  <SortHeader column="lastDonation" label="Last donation" className="dr-col-last" filters={filters} onSort={sortBy} />
+                  <th className="dr-col-elig">Eligibility</th>
+                  <th className="dr-col-here" title="Donations recorded at this blood bank">Donations here</th>
+                  <th className="dr-col-action"><span className="bd-sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody className={loading && pageData ? "is-updating" : undefined} aria-busy={loading}>
+                {/* The first load: grey bars where the rows will be, so the page does not jump when they arrive. */}
+                {!pageData && !error && Array.from({ length: 8 }, (_, index) => (
+                  <tr key={index} className="dr-skeleton" aria-hidden="true">
+                    {ROSTER_COLUMNS.map((column) => <td key={column} className={`dr-col-${column}`}><span /></td>)}
+                  </tr>
+                ))}
+                {error && (
+                  <tr>
+                    <td colSpan={ROSTER_COLUMNS.length} className="dr-state">
+                      <span className="dr-state-icon dr-state-icon--red" aria-hidden="true"><AlertIcon /></span>
+                      <span className="dr-state-title">Could not load donors: {error}</span>
+                      <button type="button" className="dr-btn" onClick={() => setReloadKey((key) => key + 1)}>Try again</button>
+                    </td>
+                  </tr>
+                )}
+                {emptyMessage && (
+                  <tr>
+                    <td colSpan={ROSTER_COLUMNS.length} className="dr-state">
+                      <span className="dr-state-icon" aria-hidden="true"><UsersIcon /></span>
+                      <span className="dr-state-title">{emptyMessage}</span>
+                      {filtersActive && (
+                        <button type="button" className="dr-clear" onClick={clearFilters}>Clear filters</button>
+                      )}
+                    </td>
+                  </tr>
+                )}
+                {!error && rows.map((row) => {
+                  const badge = describeDonorEligibility(
+                    row.eligibility, row.eligibleFrom ? formatShortDate(row.eligibleFrom) : null);
+                  return (
+                    <tr key={row.donorId} className="dr-row" onClick={() => setSelectedDonor(row)}>
+                      <td className="dr-col-donor">
+                        <div className="dr-donor">
+                          <span className="dr-av" aria-hidden="true">{initials(row.fullName)}</span>
+                          {/* The name opens the donor's history, as a click anywhere on the row does. */}
+                          <button
+                            type="button" className="dr-name" title={row.fullName}
+                            aria-label={`View ${row.fullName}'s donations at this bank`}
+                            onClick={(e) => { e.stopPropagation(); setSelectedDonor(row); }}
+                          >
+                            {row.fullName}
+                          </button>
+                        </div>
+                      </td>
+                      <td className="dr-col-group">
+                        {row.bloodType
+                          ? <span className="dr-group">{row.bloodType}</span>
+                          : <span className="dr-muted" title="Blood group not recorded yet">—</span>}
+                      </td>
+                      <td className="dr-col-phone">{formatPhoneForDisplay(row.phone)}</td>
+                      <td className={`dr-col-last${row.lastDonationDate ? "" : " dr-muted"}`} title="Last donation at any blood bank">
+                        {row.lastDonationDate ? formatShortDate(row.lastDonationDate) : "Never"}
+                      </td>
+                      <td className="dr-col-elig">
+                        <span className={`dr-badge dr-badge--${badge.tone}`} title={badge.text}>{badge.text}</span>
+                      </td>
+                      <td className="dr-col-here">{row.donationsHere}</td>
+                      <td className="dr-col-action">
+                        {/* Its own action, so the click must not also open the history panel. */}
+                        <button
+                          type="button" className="dr-btn"
+                          aria-label={`Edit ${row.fullName}'s blood group`}
+                          onClick={(e) => { e.stopPropagation(); setEditingGroupFor(row); }}
+                        >
+                          Edit blood group
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* "Showing 1-20 of N", Previous / Next (disabled at either end, and while a page loads) around "Page 1 of N". */}
+          <div className="dr-pager">
+            <div className="dr-size">
+              <span aria-hidden="true">Rows per page</span>
+              <FilterMenu
+                ariaLabel="Rows per page" compact
+                groups={[{ options: DEFAULT_PAGE_SIZES.map((n) => ({ value: n, label: String(n) })) }]}
+                value={filters.size} onChange={(size) => updateFilter({ size })}
+              />
+            </div>
+            <span className="dr-showing">{pageData ? describeShowingRange(filters.page, filters.size, totalElements) : ""}</span>
+            <div className="dr-nav">
+              <button
+                type="button" className="dr-page"
+                disabled={!canGoToPreviousPage(filters.page) || loading}
+                onClick={() => setFilters((current) => goToDonorRosterPage(current, current.page - 1))}
+              >
+                <ChevronIcon direction="left" /> Previous
+              </button>
+              <span className="dr-page-of">{describePage(filters.page, totalPages)}</span>
+              <button
+                type="button" className="dr-page"
+                disabled={!canGoToNextPage(filters.page, totalPages) || loading}
+                onClick={() => setFilters((current) => goToDonorRosterPage(current, current.page + 1))}
+              >
+                Next <ChevronIcon direction="right" />
+              </button>
+            </div>
+          </div>
+        </section>
       </main>
 
       {selectedDonor && (
@@ -666,6 +655,35 @@ function DonorHistoryPanel({ donor, bloodBankId, onClose, onRecordDonation }) {
   );
 }
 
+/**
+ * A column header the roster can be sorted by (Donor A-Z, Last donation newest first), as User Accounts' headers: the
+ * word is a button, and an arrow shows the direction while that sort is applied (aria-sort says the same).
+ */
+function SortHeader({ column, label, className, filters, onSort }) {
+  const ariaSort = ariaSortForDonorColumn(filters, column);
+  return (
+    <th className={className} aria-sort={ariaSort}>
+      <button
+        type="button" className={`dr-sort${ariaSort === "none" ? "" : " is-sorted"}`}
+        title={ariaSort === "none" ? `Sort by ${label}` : undefined} onClick={() => onSort(column)}
+      >
+        {label}
+        <SortIcon state={ariaSort} />
+      </button>
+    </th>
+  );
+}
+
+/* Up for ascending, down for descending, both for a column that is not sorted (shown on hover only). */
+function SortIcon({ state }) {
+  const d = state === "ascending" ? "M12 19V5M6 11l6-6 6 6" : state === "descending" ? "M12 5v14M6 13l6 6 6-6" : "M8 9l4-4 4 4M8 15l4 4 4-4";
+  return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d={d}/></svg>);
+}
+function SearchIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>); }
+function ChevronIcon({ direction }) {
+  return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><path d={direction === "left" ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"}/></svg>);
+}
+function AlertIcon() { return (<svg viewBox="0 0 24 24" {...ICON} aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg>); }
 function GridIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>); }
 function InboxIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-6z"/></svg>); }
 function DropletOutlineIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M12 2S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2 12 2z"/></svg>); }

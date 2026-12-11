@@ -94,3 +94,39 @@ test("a donor in recovery gets the amber badge naming the date", () => {
   const badge = describeDonorEligibility("IN_RECOVERY", "12 May 2026");
   assert.deepEqual(badge, { text: "Eligible from 12 May 2026", tone: "amber" });
 });
+
+import {
+  ariaSortForDonorColumn, sortDonorRosterByColumn, clearDonorRosterFilters,
+  DONOR_ROSTER_BLOOD_GROUPS, DONOR_ROSTER_ELIGIBILITY_FILTERS,
+} from "./donorRoster.js";
+
+test("only the applied sort's header carries a direction: names A-Z, last donation newest first", () => {
+  const byLastDonation = initialDonorRosterState();
+  assert.equal(ariaSortForDonorColumn(byLastDonation, "lastDonation"), "descending");
+  assert.equal(ariaSortForDonorColumn(byLastDonation, "name"), "none");
+  const byName = { ...byLastDonation, sort: "name" };
+  assert.equal(ariaSortForDonorColumn(byName, "name"), "ascending");
+  assert.equal(ariaSortForDonorColumn(byName, "lastDonation"), "none");
+});
+
+test("clicking another sortable header applies its sort and returns to page 0, keeping the filters", () => {
+  const state = { ...initialDonorRosterState(), page: 3, bloodType: "O+" };
+  assert.deepEqual(sortDonorRosterByColumn(state, "name"), { ...state, sort: "name", page: 0 });
+});
+
+test("clicking the header already applied returns the same state, so nothing is fetched again", () => {
+  const state = { ...initialDonorRosterState(), page: 2 };
+  assert.equal(sortDonorRosterByColumn(state, "lastDonation"), state);
+});
+
+test("clearing filters empties search, group and eligibility, returns to page 0, and keeps sort and size", () => {
+  const state = { page: 4, size: 50, q: "aminata", bloodType: "B-", eligibility: "IN_RECOVERY", sort: "name" };
+  assert.deepEqual(clearDonorRosterFilters(state), {
+    page: 0, size: 50, q: "", bloodType: "", eligibility: "", sort: "name",
+  });
+});
+
+test("the filter menus offer all eight groups and both eligibility states, coloured as the badges", () => {
+  assert.deepEqual(DONOR_ROSTER_BLOOD_GROUPS, ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"]);
+  assert.deepEqual(DONOR_ROSTER_ELIGIBILITY_FILTERS.map((o) => [o.value, o.tone]), [["ELIGIBLE", "green"], ["IN_RECOVERY", "amber"]]);
+});

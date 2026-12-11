@@ -60,3 +60,39 @@ export function describeDonorEligibility(eligibility, eligibleFromLabel) {
   }
   return { text: `Eligible from ${eligibleFromLabel}`, tone: "amber" };
 }
+
+/* ---------- the table's look (Admin Console style): filter menus, sortable headers, clearing ---------- */
+
+/** The eight blood groups, in the order the filter menu lists them. */
+export const DONOR_ROSTER_BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
+
+/** The eligibility filter's options, each with the dot colour its badge in the table uses. */
+export const DONOR_ROSTER_ELIGIBILITY_FILTERS = [
+  { value: "ELIGIBLE", label: "Eligible", tone: "green" },
+  { value: "IN_RECOVERY", label: "In recovery", tone: "amber" },
+];
+
+/**
+ * The fixed direction of each sort the server offers (GET /api/donors/roster takes no direction): names A-Z, the
+ * most recent donation first. A header shows its arrow only while its sort is the one applied.
+ */
+export const DONOR_ROSTER_SORT_DIRECTION = { name: "ascending", lastDonation: "descending" };
+
+/** aria-sort for a sortable column header: its direction while that sort is applied, otherwise "none". */
+export function ariaSortForDonorColumn(state, sort) {
+  return state.sort === sort ? DONOR_ROSTER_SORT_DIRECTION[sort] ?? "none" : "none";
+}
+
+/**
+ * Clicking a sortable header: applies that sort and returns to page 0. Clicking the header already applied changes
+ * nothing (the same object back, so no request is made), since the server has no other direction to flip to.
+ */
+export function sortDonorRosterByColumn(state, sort) {
+  if (state.sort === sort) return state;
+  return applyDonorRosterFilterChange(state, { sort });
+}
+
+/** "Clear filters": search, blood group and eligibility emptied, page 0; the sort and page size are kept. */
+export function clearDonorRosterFilters(state) {
+  return { ...state, q: "", bloodType: "", eligibility: "", page: 0 };
+}

@@ -1,0 +1,216 @@
+/* BloodLink — Blood Bank: Donors (pages/BloodBankDonors.jsx, Business Rule 21), dressed as the Admin Console's User
+   Accounts table (AdminConsole.jsx, the "ad-dt" look): one white card holding the title, a toolbar of search and filter
+   menus, a framed table with a tinted upper-case header, soft badges with a dot, initials beside each name, quiet
+   buttons, skeleton rows, an empty state and the console's pager. Every column but Donor is centred, heading and
+   contents alike. Rows stay one line. Colours are literal so the page reads as the console does. */
+
+/* ---------- the card ---------- */
+.dr-card {
+  flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column;
+  background: #FFF; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.07);
+  padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
+}
+.dr-head {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 8px 12px; margin-bottom: clamp(6px, 1vh, 12px);
+}
+.dr-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; color: #111; }
+.dr-head-right { display: flex; align-items: center; gap: 10px; }
+.dr-busy { font-size: 12px; color: #7A7A7A; }
+.dr-total {
+  padding: 3px 10px; border-radius: 999px; background: #F2F4F7; color: #344054;
+  font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+/* ---------- toolbar: search, then Blood group and Eligibility (components/FilterMenu.jsx) ---------- */
+.dr-toolbar {
+  flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap;
+  gap: clamp(6px, .6vw, 10px); margin-bottom: clamp(6px, 1vh, 10px);
+}
+.dr-searchbox { position: relative; display: flex; flex: 1 1 240px; min-width: 160px; }
+.dr-searchbox svg {
+  position: absolute; left: 11px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%);
+  color: #98A2B3; pointer-events: none;
+}
+.dr-search {
+  flex: 1 1 auto; width: 100%; min-width: 0; height: 36px; padding: 0 11px 0 34px;
+  font: inherit; font-size: 14px; color: #111; background: #FFF;
+  border: 1px solid #D0D5DD; border-radius: 8px; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.dr-search::placeholder { color: #98A2B3; }
+.dr-search:focus { outline: none; border-color: #1C3A5E; box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
+
+.dr-menu { flex: 0 0 auto; width: 176px; min-width: 0; }
+.dr-menu .fm-trigger {
+  height: 36px; padding: 0 10px 0 12px; font-size: 14px; color: #344054; line-height: normal; background: #FFF;
+  border: 1px solid #D0D5DD; border-radius: 8px; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.dr-menu .fm-trigger:hover { border-color: #98A2B3; }
+.dr-menu .fm-trigger.is-set { background: #EEF2F7; border-color: rgba(28,58,94,.45); color: #1C3A5E; }
+.dr-menu .fm-trigger.is-set .fm-chevron { color: #1C3A5E; }
+.dr-menu .fm-trigger[aria-expanded="true"],
+.dr-menu .fm-trigger:focus-visible { outline: none; border-color: #1C3A5E; box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
+
+/* Text-like and red, as on User Accounts: it undoes something, and appears only when there is something to undo. */
+.dr-clear {
+  height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: transparent;
+  font: inherit; font-size: 14px; font-weight: 700; color: #C8102E; cursor: pointer;
+}
+.dr-clear:hover { background: #FDF3F5; }
+
+/* ---------- the table ---------- */
+.dr-scroll {
+  flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid #E6E8EB; border-radius: 10px;
+  container: dr-roster / inline-size;
+}
+.dr-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.dr-table th {
+  position: sticky; top: 0; z-index: 1; padding: clamp(6px, .9vh, 9px) 10px;
+  background: #F8F9FB; border-bottom: 1px solid #E6E8EB;
+  color: #667085; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  text-align: left; vertical-align: middle; white-space: nowrap;
+}
+.dr-table td {
+  padding: clamp(4px, .7vh, 8px) 10px; border-bottom: 1px solid #E6E8EB;
+  font-size: clamp(13px, .95vw, 14px); color: #344054; vertical-align: middle;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dr-table tbody tr:last-child td { border-bottom: 0; }
+.dr-table tbody.is-updating { opacity: .55; transition: opacity .15s ease; }
+/* Every column but Donor is centred, heading and contents alike, so each heading sits over what it labels. Donor stays
+   left: names of different lengths read best from one edge, beside their initials. */
+.dr-table :is(th, td):not(.dr-col-donor) { text-align: center; }
+
+.dr-col-donor { width: auto; }
+.dr-col-group { width: 110px; }
+/* Wide enough for a whole number ("+232 76 900 001"), with room for Windows' wider digits. */
+.dr-col-phone { width: 150px; font-variant-numeric: tabular-nums; }
+.dr-col-last { width: 132px; font-variant-numeric: tabular-nums; }
+.dr-col-elig { width: 190px; }
+.dr-col-here { width: 138px; font-variant-numeric: tabular-nums; }
+.dr-col-action { width: 154px; }
+/* Narrow tables drop the least-needed columns rather than squeezing names: Donations here first, then Phone (the
+   history panel a row opens still shows the number). */
+@container dr-roster (max-width: 1019px) { .dr-col-here { display: none; } }
+@container dr-roster (max-width: 859px) { .dr-col-phone { display: none; } }
+
+.dr-row { cursor: pointer; transition: background-color .12s ease; }
+.dr-row:hover { background: #F9FAFB; }
+
+/* Sortable headers (Donor, Last donation): the arrow hangs outside the word, so a centred heading centres on its word. */
+.dr-sort {
+  position: relative; display: inline-flex; align-items: center; margin: 0; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer;
+}
+.dr-sort svg {
+  position: absolute; left: calc(100% + 4px); top: 50%; transform: translateY(-50%);
+  width: 13px; height: 13px; opacity: 0; transition: opacity .12s ease;
+}
+.dr-sort:hover { color: #1C3A5E; }
+.dr-sort:hover svg { opacity: .5; }
+.dr-sort.is-sorted { color: #1C3A5E; cursor: default; }
+.dr-sort.is-sorted svg { opacity: 1; }
+.dr-sort:focus-visible { outline: 2px solid #1C3A5E; outline-offset: 3px; border-radius: 3px; }
+
+/* The donor: initials in the donors' soft red (never a photo, which bank staff do not see, Business Rule 41), then the
+   name as a button that opens their history, underlined on hover like the console's names. */
+.dr-donor { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.dr-av {
+  flex: 0 0 auto; width: clamp(22px, 2.8vh, 28px); height: clamp(22px, 2.8vh, 28px); border-radius: 50%;
+  display: grid; place-items: center; background: #FBE9EC; color: #A50E26;
+  font-size: 10.5px; font-weight: 750; letter-spacing: .02em;
+}
+.dr-name {
+  min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: left;
+  font: inherit; font-weight: 700; color: #101828; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.dr-name:hover { text-decoration: underline; color: #1C3A5E; }
+.dr-name:focus-visible { outline: 2px solid #1C3A5E; outline-offset: 2px; border-radius: 3px; }
+
+.dr-group {
+  display: inline-grid; place-items: center; min-width: 38px; height: 24px; padding: 0 7px; border-radius: 7px;
+  background: #FDECEF; color: #C8102E; font-size: 12.5px; font-weight: 800; letter-spacing: -.01em;
+}
+.dr-muted { color: #98A2B3; }
+
+/* Eligibility as a soft badge with a dot, the console's status look: green eligible, amber in recovery. */
+.dr-badge {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 9px; border-radius: 20px;
+  font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis;
+}
+.dr-badge::before { content: ""; flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.dr-badge--green { background: #E9F6EE; color: #17663A; }
+.dr-badge--amber { background: #FBF1E3; color: #8A5410; }
+
+.dr-btn {
+  display: inline-flex; align-items: center; gap: 5px; padding: clamp(3px, .5vh, 5px) 11px;
+  border: 1px solid #D0D5DD; border-radius: 8px; background: #FFF; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+  color: #1C3A5E; font: inherit; font-size: 12.5px; font-weight: 700; white-space: nowrap; cursor: pointer;
+  transition: background-color .12s ease, border-color .12s ease;
+}
+.dr-btn:hover { background: #F5F7FA; border-color: #1C3A5E; }
+.dr-btn:focus-visible, .dr-clear:focus-visible { outline: 2px solid #1C3A5E; outline-offset: 2px; }
+
+/* ---------- loading, error and empty rows ---------- */
+.dr-skeleton td span {
+  display: block; height: 10px; width: 70%; margin: 0 auto; border-radius: 5px;
+  background: linear-gradient(90deg, #EEF0F3 25%, #F6F7F9 50%, #EEF0F3 75%) 0 0 / 200% 100%;
+  animation: dr-shimmer 1.2s ease-in-out infinite;
+}
+.dr-skeleton td.dr-col-donor span { margin: 0; }
+@keyframes dr-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .dr-skeleton td span { animation: none; } }
+
+.dr-table td.dr-state { white-space: normal; text-align: center; padding: clamp(18px, 4vh, 40px) 12px; }
+.dr-state-icon {
+  display: grid; place-items: center; width: 40px; height: 40px; margin: 0 auto 8px; border-radius: 50%;
+  background: #F2F4F7; color: #667085;
+}
+.dr-state-icon svg { width: 20px; height: 20px; }
+.dr-state-icon--red { background: #FDECEE; color: #C8102E; }
+.dr-state-title { display: block; color: #344054; font-weight: 650; }
+.dr-state .dr-btn, .dr-state .dr-clear { margin-top: 8px; }
+
+/* ---------- pager: rows per page, "Showing 1-20 of 268", Previous / Page 1 of 14 / Next ---------- */
+.dr-pager {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: clamp(8px, 1.2vw, 16px); margin-top: clamp(8px, 1.2vh, 14px);
+}
+.dr-size { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: #7A7A7A; }
+.dr-size .fm-trigger {
+  gap: 6px; padding: 5px 8px 5px 10px; border: 1px solid #D0D5DD; border-radius: 7px; background: #FFF;
+  box-shadow: 0 1px 2px rgba(16,24,40,.05); color: #344054; font-size: 13px; font-weight: 700; line-height: 16px;
+  font-variant-numeric: tabular-nums; transition: border-color .15s ease, box-shadow .15s ease;
+}
+.dr-size .fm-chevron { width: 14px; height: 14px; }
+.dr-size .fm-trigger:hover { border-color: #98A2B3; }
+.dr-size .fm-trigger[aria-expanded="true"],
+.dr-size .fm-trigger:focus-visible { outline: none; border-color: #1C3A5E; box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
+.dr-showing { margin-right: auto; font-size: 13px; font-weight: 600; color: #475467; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dr-nav { display: flex; align-items: center; gap: clamp(7px, .9vw, 12px); }
+.dr-page-of { font-size: 13px; font-weight: 700; color: #344054; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dr-page {
+  display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px 5px 9px;
+  border: 1px solid #D0D5DD; border-radius: 8px; background: #FFF; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+  color: #344054; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
+}
+.dr-page:last-child { padding: 5px 9px 5px 11px; }
+.dr-page svg { width: 15px; height: 15px; }
+.dr-page:hover:not(:disabled) { background: #F5F7FA; border-color: #1C3A5E; color: #1C3A5E; }
+.dr-page:disabled { color: #98A2B3; background: #F9FAFB; box-shadow: none; cursor: not-allowed; }
+.dr-page:focus-visible { outline: 2px solid #1C3A5E; outline-offset: 2px; }
+
+/* ---------- phones and tablets: the page scrolls, and the table scrolls sideways inside its frame ---------- */
+@media (max-width: 1024px) {
+  .dr-card { flex: 0 0 auto; }
+  .dr-scroll { min-height: 220px; max-height: 70vh; -webkit-overflow-scrolling: touch; }
+  /* Wide enough that, with Phone and Donations here stepped aside, a name still shows beside its initials. */
+  .dr-table { min-width: 760px; }
+}
+@media (max-width: 600px) {
+  .dr-searchbox { flex: 1 1 100%; min-width: 0; }
+  .dr-menu { flex: 1 1 calc(50% - 10px); width: auto; }
+  .dr-showing { order: -1; flex: 1 1 100%; }
+}

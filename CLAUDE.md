@@ -1040,6 +1040,19 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       stored number. **`%` and `_` in the search are literal**, not LIKE wildcards: every search
       pattern is built by `LikePattern.contains` (backslash-escaped, queried with `escape '\'`).
       Shared with Business Rule 22.
+    - **Frontend (redesigned December 2026 in User Accounts' look, the project owner's request):** `pages/BloodBankDonors.jsx`,
+      styles `donorRoster.css`, logic `lib/donorRoster.js` (tested). One card: "Donor roster" with the count, a toolbar (search with
+      an icon, Blood group and Eligibility as `FilterMenu`s, Clear filters while any is active), a framed table with a tinted
+      upper-case header, then the console's pager (rows per page 20 / 50 / 100, "Showing 1-20 of N", Previous / Page 1 of N /
+      Next). Columns: Donor (initials in the donors' soft red — never a photo, Business Rule 41 — and the name, which opens the
+      donation history as the row does), Blood group (a red chip, "—" when not recorded), Phone (`formatPhoneForDisplay`), Last
+      donation ("1 Dec 2026", `formatShortDate`, any bank), Eligibility (a soft badge with a dot, green or amber "Eligible from
+      14 Feb 2027"), Donations here and Edit blood group (Business Rule 28). Every column but Donor is centred, heading and
+      contents alike. **Sorting is on the headers** Donor (A-Z) and Last donation (newest first); the server has no other
+      direction, so clicking the applied one changes nothing (`sortDonorRosterByColumn`). Skeleton rows on first load, the page
+      dimmed while the next loads, an error row with Try again and an empty state with Clear filters. Rows stay one line; where
+      the table is narrower than 1020px Donations here steps aside, under 860px Phone too; under 1025px wide the table scrolls
+      sideways in its frame. Checked at 1920×1080, 1366×768, 1100×720, 820×1180 and 390×844.
 22. **The Admin Console's User Accounts table is searched, filtered, sorted and paged by the server,
     one page at a time — and no screen downloads every account.**
     - **`GET /api/admin/users`** returns `{ content, page, size, totalElements, totalPages }` (the
@@ -1082,7 +1095,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       it; Escape closes only the menu, not the form). So is the Manage box's facility field (Business Rule 17): the
       account's present facility is tagged "Current" in the list and, once another is chosen, "Moves X from A to B when you
       save." shows under it (`lib/manageAccount.js` `facilityMoveSummary`). Tab in an open menu moves on to the next control.
-      No plain `<select>` is left in the Admin Console. The blood bank Donors page still uses the browser's own drop-downs. After
+      No plain `<select>` is left in the Admin Console, nor on the blood bank Donors page (Business Rule 21). After
       Create, a filter that would hide the new account switches to show it, the facility one included
       (`stateAfterAccountCreated`). On a phone Role and Status share a line and Facility takes the next.
       Page sizes offered are only 10 and 13, the ones that fit a 768px-tall screen without

@@ -55,6 +55,12 @@ export function formatFullDate(isoDate) {
   return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+/** "12 Dec 2026" from "2026-12-12": the short form for table cells, as the Admin Console's User Accounts dates. */
+export function formatShortDate(isoDate) {
+  const d = parseIsoDate(isoDate);
+  return `${d.getDate()} ${MONTH_NAMES[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`;
+}
+
 /** "RB" from "Rahim Barrie" — first letter of up to the first two words. */
 export function initials(fullName) {
   return fullName
