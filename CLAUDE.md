@@ -2093,7 +2093,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       notes ("Saying you can donate tells the blood bank you are willing; it does not book or record a donation.", an amber
       one naming the date a recovering donor may say yes from, and a green one confirming an answer just sent); then
       **Waiting for your answer** (red edge, a "New" tag while unread) above **Answered**, newest first in each (a declined
-      appeal counts as answered), one row each with a hairline between. Each row: the group asked for, the bank, "Needs O+
+      appeal counts as answered), each a card in the style of Requests & Visits' cards (Business Rule 44; December 2026, the
+      project owner's request): a navy-grey border (`#8FA0B5`), near-full navy under the pointer, a gap between cards and a
+      left edge red while waiting, green once they said yes, grey once they said no. Each row: the group asked for, the bank, "Needs O+
       donors · 2 days ago", the message, a status chip (amber "Waiting for you", green "You said yes", grey "You said no")
       and, once answered, the donor's note. A waiting appeal offers **"I can donate"** (Business Rule 25's acceptance,
       hidden for an ineligible donor) and **"I can't this time"**; either opens a note for the bank (required, 5–500

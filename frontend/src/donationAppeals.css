@@ -71,18 +71,26 @@
   padding: 0 7px; border-radius: 999px; background: #E4E7EC; color: #344054;
   font-size: 11px; letter-spacing: 0; line-height: 18px;
 }
-.dn-root .da-list { list-style: none; margin: 0; padding: 0; }
+/* Each appeal is a card in the style of the blood bank's Requests & Visits cards (requestsVisits.css .rv-row), the project
+   owner's choice (December 2026): a clear navy-grey border (#8FA0B5), rounded corners, a gap between cards, and a 3px edge
+   on the left in the appeal's colour (red waiting for an answer, green "you said yes", grey "you said no"); under the
+   pointer the border deepens to near-full navy with a soft shadow. */
+.dn-root .da-list {
+  list-style: none; margin: 0; padding: 12px clamp(14px, 1.4vw, 20px) 16px;
+  display: flex; flex-direction: column; gap: 9px;
+}
 .dn-root .da-item {
   position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; align-items: start;
-  padding: 14px clamp(16px, 1.4vw, 22px); border-bottom: 1px solid var(--line); transition: background-color .12s ease;
+  padding: 14px 16px 14px 16px; border: 1px solid #8FA0B5; border-radius: 12px; background: #FFF;
+  transition: border-color .15s ease, box-shadow .15s ease;
 }
-.dn-root .da-list > .da-item:last-child { border-bottom: 0; }
-.dn-root .da-section + .da-section { border-top: 1px solid var(--line); }
-.dn-root .da-item:hover { background: #FAFBFC; }
+.dn-root .da-item:hover { border-color: rgba(28,58,94,.85); box-shadow: 0 6px 16px -12px rgba(28,58,94,.45); }
+.dn-root .da-item::before {
+  content: ""; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: #94A3B8;
+}
 /* A waiting appeal carries a red edge, so it is found at a glance. */
-.dn-root .da-item--waiting::before {
-  content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--red);
-}
+.dn-root .da-item--waiting::before { background: var(--red); }
+.dn-root .da-item--accepted::before { background: var(--green); }
 
 /* The blood group asked for: red while waiting, grey once answered. */
 .dn-root .da-group {
@@ -195,7 +203,8 @@
   .dn-root .da-switch { align-self: flex-start; }
 }
 @media (max-width: 560px) {
-  .dn-root .da-item { grid-template-columns: 38px minmax(0, 1fr); gap: 11px; }
+  .dn-root .da-list { padding: 10px 10px 14px; gap: 8px; }
+  .dn-root .da-item { grid-template-columns: 38px minmax(0, 1fr); gap: 11px; padding: 12px 12px 12px 13px; }
   .dn-root .da-group { width: 38px; height: 38px; border-radius: 10px; font-size: 13px; }
   .dn-root .da-top { flex-direction: column; align-items: flex-start; gap: 6px; }
   .dn-root .da-bank > span:first-child { white-space: normal; }
