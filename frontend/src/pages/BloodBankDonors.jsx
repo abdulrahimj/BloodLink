@@ -177,7 +177,7 @@ export default function BloodBankDonors({ bloodBankId, user, onSignOut, onNaviga
         .bd-table-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
         .bd-table { width: 100%; border-collapse: collapse; }
         .bd-table th {
-          text-align: left; font-size: 12px; font-weight: 700; color: var(--ink-muted);
+          font-size: 12px; font-weight: 700; color: var(--ink-muted);
           text-transform: uppercase; letter-spacing: .05em;
           padding: 0 8px clamp(5px, .9vh, 9px); border-bottom: 1.5px solid var(--line);
           position: sticky; top: 0; background: var(--card-bg);
@@ -186,6 +186,10 @@ export default function BloodBankDonors({ bloodBankId, user, onSignOut, onNaviga
           font-size: clamp(12px, 1.48vh, 13px); padding: clamp(5px, .95vh, 10px) 8px;
           border-bottom: 1px solid var(--line);
         }
+        /* As on the Admin Console's User Accounts table: every column but Name is centred, heading and contents
+           alike, so each heading sits over its values; Name (and the one-cell "no donors" row) stays left. */
+        .bd-table th, .bd-table td { text-align: center; }
+        .bd-table th:first-child, .bd-table td:first-child { text-align: left; }
         .bd-table tr:last-child td { border-bottom: none; }
         .bd-row { cursor: pointer; }
         .bd-row:hover td { background: #F6F7F8; }
