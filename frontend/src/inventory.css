@@ -42,56 +42,56 @@
   display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: clamp(9px, 1.1vw, 18px);
 }
 
-/* The stock trend (InventoryStock.jsx StockTrendCard, and its TrendChart on the Hospital Dashboard, .hp-root): the box fills the card under its head and the line is drawn at
+/* The stock trend (InventoryStock.jsx StockTrendCard): the box fills the card under its head and the line is drawn at
    its measured size, in the dashboards' trend-line style: navy line, light area, hairline grid, grey numbers. */
-:is(.bi-root, .hp-root) .iv-menu { width: 160px; }
-:is(.bi-root, .hp-root) .iv-menu .fm-trigger {
+.bi-root .iv-menu { width: 160px; }
+.bi-root .iv-menu .fm-trigger {
   height: 32px; padding: 0 10px 0 12px; font-size: 13px; color: #344054; line-height: normal; background: #FFF;
   border: 1px solid #D0D5DD; border-radius: 8px; box-shadow: 0 1px 2px rgba(16,24,40,.05);
 }
-:is(.bi-root, .hp-root) .iv-menu .fm-trigger:hover { border-color: #98A2B3; }
-:is(.bi-root, .hp-root) .iv-menu .fm-trigger.is-set { background: #EEF2F7; border-color: rgba(28,58,94,.45); color: #1C3A5E; }
-:is(.bi-root, .hp-root) .iv-menu .fm-trigger[aria-expanded="true"],
-:is(.bi-root, .hp-root) .iv-menu .fm-trigger:focus-visible { outline: none; border-color: #1C3A5E; box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
+.bi-root .iv-menu .fm-trigger:hover { border-color: #98A2B3; }
+.bi-root .iv-menu .fm-trigger.is-set { background: #EEF2F7; border-color: rgba(28,58,94,.45); color: #1C3A5E; }
+.bi-root .iv-menu .fm-trigger[aria-expanded="true"],
+.bi-root .iv-menu .fm-trigger:focus-visible { outline: none; border-color: #1C3A5E; box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
 
-:is(.bi-root, .hp-root) .iv-trend { position: relative; flex: 1 1 auto; min-height: 90px; outline: none; cursor: crosshair; touch-action: pan-y;
+.bi-root .iv-trend { position: relative; flex: 1 1 auto; min-height: 90px; outline: none; cursor: crosshair; touch-action: pan-y;
   transition: opacity .2s ease; }
-:is(.bi-root, .hp-root) .iv-trend.is-dimmed { opacity: .45; }
-:is(.bi-root, .hp-root) .iv-trend:focus-visible { box-shadow: 0 0 0 2px #1C3A5E; border-radius: 8px; }
-:is(.bi-root, .hp-root) .iv-trend svg { position: absolute; inset: 0; display: block; overflow: visible; font-family: Inter, Arial, sans-serif; }
-:is(.bi-root, .hp-root) .iv-trend-grid { stroke: #EEF1F4; stroke-width: 1; }
-:is(.bi-root, .hp-root) .iv-trend-base { stroke: #C9D1DB; stroke-width: 1.2; }
-:is(.bi-root, .hp-root) .iv-trend-tick { font-size: 11px; fill: #8792A0; }
-:is(.bi-root, .hp-root) .iv-trend-date { font-size: 11px; fill: #667085; }
-:is(.bi-root, .hp-root) .iv-trend-path { fill: none; stroke: #1C3A5E; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-:is(.bi-root, .hp-root) .iv-trend-dot { fill: #1C3A5E; stroke: #FFF; stroke-width: 2; }
-:is(.bi-root, .hp-root) .iv-trend-dot.is-active { fill: #C8102E; }
-:is(.bi-root, .hp-root) .iv-trend-cursor { stroke: #9AA8B8; stroke-width: 1; stroke-dasharray: 3 3; }
-:is(.bi-root, .hp-root) .iv-trend-guide line { stroke-width: 1.2; stroke-dasharray: 4 4; }
-:is(.bi-root, .hp-root) .iv-trend-guide text { font-size: 11px; font-weight: 700; paint-order: stroke; stroke: #FFF; stroke-width: 3px; }
-:is(.bi-root, .hp-root) .iv-trend-guide--low line { stroke: rgba(217, 138, 31, .8); }
-:is(.bi-root, .hp-root) .iv-trend-guide--low text { fill: #9A5F0C; }
-:is(.bi-root, .hp-root) .iv-trend-guide--critical line { stroke: rgba(200, 16, 46, .65); }
-:is(.bi-root, .hp-root) .iv-trend-guide--critical text { fill: #A50E26; }
-:is(.bi-root, .hp-root) .iv-trend-tip {
+.bi-root .iv-trend.is-dimmed { opacity: .45; }
+.bi-root .iv-trend:focus-visible { box-shadow: 0 0 0 2px #1C3A5E; border-radius: 8px; }
+.bi-root .iv-trend svg { position: absolute; inset: 0; display: block; overflow: visible; font-family: Inter, Arial, sans-serif; }
+.bi-root .iv-trend-grid { stroke: #EEF1F4; stroke-width: 1; }
+.bi-root .iv-trend-base { stroke: #C9D1DB; stroke-width: 1.2; }
+.bi-root .iv-trend-tick { font-size: 11px; fill: #8792A0; }
+.bi-root .iv-trend-date { font-size: 11px; fill: #667085; }
+.bi-root .iv-trend-path { fill: none; stroke: #1C3A5E; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.bi-root .iv-trend-dot { fill: #1C3A5E; stroke: #FFF; stroke-width: 2; }
+.bi-root .iv-trend-dot.is-active { fill: #C8102E; }
+.bi-root .iv-trend-cursor { stroke: #9AA8B8; stroke-width: 1; stroke-dasharray: 3 3; }
+.bi-root .iv-trend-guide line { stroke-width: 1.2; stroke-dasharray: 4 4; }
+.bi-root .iv-trend-guide text { font-size: 11px; font-weight: 700; paint-order: stroke; stroke: #FFF; stroke-width: 3px; }
+.bi-root .iv-trend-guide--low line { stroke: rgba(217, 138, 31, .8); }
+.bi-root .iv-trend-guide--low text { fill: #9A5F0C; }
+.bi-root .iv-trend-guide--critical line { stroke: rgba(200, 16, 46, .65); }
+.bi-root .iv-trend-guide--critical text { fill: #A50E26; }
+.bi-root .iv-trend-tip {
   position: absolute; transform: translateX(-50%); pointer-events: none; z-index: 2; white-space: nowrap;
   display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 9px; border-radius: 8px;
   background: #1F2733; color: #FFF; font-size: 11px; box-shadow: 0 6px 16px -6px rgba(17,24,39,.45);
 }
-:is(.bi-root, .hp-root) .iv-trend-tip b { font-size: 13px; }
-:is(.bi-root, .hp-root) .iv-trend-tip span { color: rgba(255,255,255,.78); }
-:is(.bi-root, .hp-root) .iv-trend-foot { flex: 0 0 auto; margin: 4px 0 0; font-size: 11.5px; color: #667085; }
-:is(.bi-root, .hp-root) .iv-trend-state {
+.bi-root .iv-trend-tip b { font-size: 13px; }
+.bi-root .iv-trend-tip span { color: rgba(255,255,255,.78); }
+.bi-root .iv-trend-foot { flex: 0 0 auto; margin: 4px 0 0; font-size: 11.5px; color: #667085; }
+.bi-root .iv-trend-state {
   flex: 1 1 auto; min-height: 90px; display: flex; align-items: center; justify-content: center; gap: 10px;
   font-size: 13px; color: #667085;
 }
-:is(.bi-root, .hp-root) .iv-skeleton {
+.bi-root .iv-skeleton {
   width: 100%; height: 70%; border-radius: 8px;
   background: linear-gradient(90deg, #F2F4F7 25%, #E9EDF2 50%, #F2F4F7 75%); background-size: 200% 100%;
   animation: iv-shimmer 1.4s ease infinite;
 }
 @keyframes iv-shimmer { to { background-position: -200% 0; } }
-:is(.bi-root, .hp-root) .iv-retry {
+.bi-root .iv-retry {
   font: inherit; font-size: 13px; font-weight: 700; color: #1C3A5E; background: #FFF; border: 1px solid #D0D5DD;
   border-radius: 8px; padding: 5px 12px; cursor: pointer;
 }
@@ -148,6 +148,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.bi-root, .hp-root) .iv-trend { transition: none; }
-  :is(.bi-root, .hp-root) .iv-skeleton { animation: none; }
+  .bi-root .iv-trend { transition: none; }
+  .bi-root .iv-skeleton { animation: none; }
 }

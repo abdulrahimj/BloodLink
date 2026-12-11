@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { groupLinePoints } from "../lib/hospitalDashboard.js";
 
 /* BloodLink — the Hospital Dashboard's charts (Business Rule 43), drawn in HTML and CSS so they fill whatever space
    the dashboard gives them (styles in hospitalDashboard.css). The columns are the Admin Dashboard's 3D columns, drawn
@@ -63,6 +64,98 @@ export function StockColumns({ view }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+const LEVEL_COLOURS = { HEALTHY: "#1E7F45", LOW: "#D98A1F", CRITICAL: "#C8102E" };
+const LINE_PAD = { top: 26, right: 74, bottom: 40, left: 10 };
+
+/**
+ * "Blood Across Makeni" on the Hospital Dashboard (December 2026, the project owner's choice, replacing a 3D column per
+ * group): Makeni's usable units of every blood group (stockColumns) as one navy line with a light area, a point per
+ * group in its level's colour with its units above it, the group and, when it is not Healthy, its level under the axis,
+ * and dashed Low and Critical lines labelled on the right. Drawn at the box's measured size; pointing at it, or focusing
+ * it and using Left / Right / Home / End, shows a group's figure in a tooltip.
+ */
+export function GroupLine({ view }) {
+  const boxRef = useRef(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [active, setActive] = useState(null);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!box) return undefined;
+    const measure = () => setSize({ width: box.clientWidth, height: box.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
+  const { step, baseY, lowY, criticalY, points } = groupLinePoints(view, size.width, size.height, LINE_PAD);
+  const line = points.map((p) => `${p.x},${p.y}`).join(" ");
+  const area = points.length > 1 ? `${points[0].x},${baseY} ${line} ${points[points.length - 1].x},${baseY}` : "";
+  const shown = Number.isInteger(active) ? points[active] ?? null : null;
+
+  function pick(event) {
+    if (step <= 0) return;
+    const rect = boxRef.current.getBoundingClientRect();
+    const index = Math.floor((event.clientX - rect.left - LINE_PAD.left) / step);
+    setActive(Math.min(points.length - 1, Math.max(0, index)));
+  }
+  function onKeyDown(event) {
+    const last = points.length - 1;
+    const from = shown ? active : 0;
+    const next = { ArrowLeft: from - 1, ArrowRight: shown ? from + 1 : 0, Home: 0, End: last }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    setActive(Math.min(last, Math.max(0, next)));
+  }
+
+  return (
+    <div ref={boxRef} className="hd-gline" tabIndex={0} role="img"
+         aria-label={`Usable units by blood group: ${view.columns.map((c) => `${c.bloodType} ${c.units} ${c.statusLabel}`).join(", ")}`}
+         onPointerMove={pick} onPointerLeave={() => setActive(null)} onBlur={() => setActive(null)} onKeyDown={onKeyDown}>
+      {size.width > 0 && (
+        <svg width={size.width} height={size.height} aria-hidden="true" style={{ fontFamily: FONT }}>
+          <defs>
+            <linearGradient id="hd-gline-area" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#1C3A5E" stopOpacity=".2" />
+              <stop offset="1" stopColor="#1C3A5E" stopOpacity=".02" />
+            </linearGradient>
+          </defs>
+          {[{ y: lowY, cls: "low", text: `Low < ${view.lowBelow}` }, { y: criticalY, cls: "critical", text: `Critical < ${view.criticalBelow}` }].map((guide) => (
+            <g key={guide.cls} className={`hd-gline-guide hd-gline-guide--${guide.cls}`}>
+              <line x1={LINE_PAD.left} x2={size.width - LINE_PAD.right + 4} y1={guide.y} y2={guide.y} />
+              <text x={size.width - 2} y={guide.y + 4} textAnchor="end">{guide.text}</text>
+            </g>
+          ))}
+          {shown && <line x1={shown.x} x2={shown.x} y1={LINE_PAD.top - 8} y2={baseY} className="hd-gline-cursor" />}
+          {points.length > 1 && (
+            <>
+              <polygon points={area} fill="url(#hd-gline-area)" />
+              <polyline points={line} className="hd-gline-path" />
+            </>
+          )}
+          {points.map((point) => (
+            <g key={point.bloodType}>
+              <circle cx={point.x} cy={point.y} r={shown === point ? 6.5 : 5} fill={LEVEL_COLOURS[point.status] ?? "#1C3A5E"} className="hd-gline-dot" />
+              <text x={point.x} y={point.y - 11} textAnchor="middle" className="hd-gline-value">{point.units.toLocaleString("en-GB")}</text>
+              <text x={point.x} y={baseY + 17} textAnchor="middle" className="hd-gline-group">{point.bloodType}</text>
+              {point.status !== "HEALTHY" && (
+                <text x={point.x} y={baseY + 31} textAnchor="middle" className={`hd-gline-level is-${point.status.toLowerCase()}`}>{point.statusLabel}</text>
+              )}
+            </g>
+          ))}
+          <line x1={LINE_PAD.left} x2={size.width - LINE_PAD.right + 4} y1={baseY} y2={baseY} className="hd-gline-base" />
+        </svg>
+      )}
+      {shown && (
+        <div className="hd-gline-tip" style={{ left: Math.min(Math.max(shown.x, 70), size.width - 70), top: Math.max(0, shown.y - 58) }}>
+          <b>{shown.bloodType}: {shown.units.toLocaleString("en-GB")} units</b><span>{shown.statusLabel} · every blood bank</span>
+        </div>
+      )}
     </div>
   );
 }

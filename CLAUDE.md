@@ -2240,13 +2240,17 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       else a 403). Tested in `HospitalDashboardIT`.
     - **Frontend:** sidebar Dashboard, Blood Requests, Request History, Blood Availability, Reports, Settings. The Dashboard
       (`pages/HospitalOverview.jsx`, charts `components/HospitalDashboardCharts.jsx`, styles `hospitalDashboard.css`, logic
-      `lib/hospitalDashboard.js`, tested): five summary cards; "Blood Across Makeni" (December 2026, the project owner's choice, replacing
-      a column per blood group: a line chart of the usable units held by every bank together at the end of each of the last
-      30 days, from the stock-trend endpoint below, drawn by the Blood Inventory page's `TrendChart` (`InventoryStock.jsx`,
-      its styles in `inventory.css` shared under `.hp-root`); all groups or one from a blood group menu, which adds the Low
-      and Critical lines; today's figure and the change since the first day under the title; re-read with the dashboard)
-      beside Needs attention (open emergencies, oldest open request, critical groups, each opening
-      the page that deals with it); then Request Trend, Requested vs Received, Request Outcomes and Who Supplied You. Re-read on
+      `lib/hospitalDashboard.js`, tested): laid out as the Blood Bank Dashboard is (December 2026, the project owner's
+      choice; its layout rules in `bankDashboard.css` apply under `.hp-root` too): six summary cards (New Requests, Open
+      Requests, Open Emergencies, Units Awaiting, Units Received, Fulfilment Rate); then, on the same six columns so every
+      edge lines up, **Blood Across Makeni** under cards 1-3, a line chart over the eight blood groups (`GroupLine`: Makeni's
+      usable units of each group as a navy line with a light area, each point in its level's colour with its units above it,
+      the group and its level under the axis, dashed Low and Critical lines, a group's figure on pointing or with the arrow
+      keys; it replaced a 3D column per group), **Needs attention** under cards 4-5 (the Blood Bank Dashboard's white list:
+      open emergencies, the oldest open request and the group Makeni holds least of, each green when calm and each opening
+      Blood Requests or Blood Availability, `attentionItems`) and three stock alert cards under card 6 (Critical Groups,
+      Low Groups, each green when there are none, and In Stock, `stockAlertCards`); then Request Trend, Requested vs
+      Received, Request Outcomes and Who Supplied You, whose middle edge meets the stock chart's. Re-read on
       request notices and the 30-second poll. Fits the window from 1100×720; stacks on tablets and phones (checked at 1920×1080,
       1366×768, 1280×720, 1100×720, 820×1180, 390×844). **Blood Requests** (`pages/HospitalBloodRequests.jsx`, styles
       `bloodRequests.css`, checks and wording `lib/bloodRequestDesk.js`, tested; the form's values and the actions stay in
@@ -2266,7 +2270,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       `StockTrendResponse` `{ from, to, days, bloodType, dates[], banks[{ bloodBankId, name, units[] }], total[] }`: usable units
       at the end of each UTC day, today included, per bank (every bank, A-Z, zero-filled) and citywide. **Nothing stores stock
       history, so each day is rebuilt from the batch records** (one native query, `com.bloodlink.stock.StockHistoryQuery`, shared
-      with the Blood Inventory page's trend, Business Rule 44; the Hospital Dashboard's Blood Across Makeni reads this endpoint): a batch counts on day d when it was received
+      with the Blood Inventory page's trend, Business Rule 44): a batch counts on day d when it was received
       before the end of d and its expiry date is d or later, holding its units received less the allocations of contributions
       made and the write-offs recorded before the end of d. By the stock identity (Business Rule 24) today's figure equals
       today's usable stock. Per-bank totals only, never a batch. Tested in `HospitalStockTrendIT` (a week of known answers

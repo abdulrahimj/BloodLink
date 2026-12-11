@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  attentionCards, dashboardCards, groupSupplyRows, mostShortGroup, outcomeSlices, percent, periodLabel,
-  stockColumns, supplierRows, trendColumns, waitedFor,
+  attentionItems, dashboardCards, groupLinePoints, groupSupplyRows, mostShortGroup, outcomeSlices, percent, periodLabel,
+  stockAlertCards, stockColumns, supplierRows, trendColumns, waitedFor,
 } from './hospitalDashboard.js';
 
 const NOW = new Date('2026-12-10T12:00:00Z');
@@ -31,47 +31,73 @@ test('how long something waited is said in its largest whole unit', () => {
   assert.equal(waitedFor('2026-12-01T12:00:00Z', NOW), '9 days');
 });
 
-test('the five cards carry the server figures and say what they mean', () => {
+test('the six cards carry the server figures and say what they mean', () => {
   const cards = dashboardCards(dashboard, NOW);
   assert.deepEqual(cards.map((card) => card.label),
-    ['New Requests', 'Units Awaiting', 'Units Received', 'Open Emergencies', 'Fulfilment Rate']);
-  assert.deepEqual(cards.map((card) => card.figure), [2, 6, 2, 1, '67%']);
-  assert.equal(cards[0].note, 'This month · 2 open now');
-  assert.equal(cards[1].note, 'Across 2 open requests');
-  assert.equal(cards[3].note, 'Oldest waiting 3 hrs');
-  assert.equal(cards[4].note, '2 filled · 1 rejected');
+    ['New Requests', 'Open Requests', 'Open Emergencies', 'Units Awaiting', 'Units Received', 'Fulfilment Rate']);
+  assert.deepEqual(cards.map((card) => card.figure), [2, 2, 1, 6, 2, '67%']);
+  assert.deepEqual(cards.map((card) => card.tone), ['navy', 'amber', 'red', 'navy', 'green', 'wine']);
+  assert.equal(cards[0].note, 'Raised this month');
+  assert.equal(cards[1].note, '1 emergency among them');
+  assert.equal(cards[2].note, 'Oldest waiting 3 hrs');
+  assert.equal(cards[3].note, 'Across 2 open requests');
+  assert.equal(cards[5].note, '2 filled · 1 rejected');
 });
 
 test('a quiet hospital gets plain wording, never NaN', () => {
   const cards = dashboardCards({ cards: { requestsThisMonth: 0, openRequests: 0, unitsAwaiting: 0,
     unitsReceivedThisMonth: 0, openEmergencies: 0, fulfilmentRate: null, fulfilled: 0, rejected: 0 }, attention: {} }, NOW);
-  assert.equal(cards[0].note, 'This month · none open');
-  assert.equal(cards[1].note, 'Nothing outstanding');
-  assert.equal(cards[3].note, 'None waiting');
-  assert.equal(cards[4].figure, '—');
-  assert.equal(cards[4].note, 'Nothing decided yet');
+  assert.equal(cards[1].note, 'None open');
+  assert.equal(cards[2].note, 'None waiting');
+  assert.equal(cards[3].note, 'Nothing outstanding');
+  assert.equal(cards[5].figure, '—');
+  assert.equal(cards[5].note, 'Nothing decided yet');
+  assert.equal(dashboardCards({ cards: { openRequests: 3, openEmergencies: 0 } }, NOW)[1].note, 'Pending or partly filled');
   assert.equal(percent(null), null);
   assert.equal(percent(1), '100%');
 });
 
-test('needs attention: red, amber and wine when there is something to do, green when not', () => {
-  const [emergencies, oldest, critical] = attentionCards(dashboard, NOW);
-  assert.equal(emergencies.tone, 'red');
-  assert.equal(emergencies.detail, 'Oldest raised 3 hrs ago');
-  assert.equal(oldest.tone, 'amber');
-  assert.equal(oldest.value, '2 days');
-  assert.equal(oldest.detail, '#3F2A9C1B · O- · 3 units needed');
+test('needs attention: the emergencies, the oldest request and the lowest group, calm when there is nothing to do', () => {
+  const [emergency, oldest, stock] = attentionItems(dashboard, NOW);
+  assert.equal(emergency.calm, false);
+  assert.equal(emergency.text, '1 emergency waiting for blood');
+  assert.equal(emergency.meta, 'Oldest raised 3 hrs ago');
+  assert.equal(oldest.text, '#3F2A9C1B · O- · 3 units needed');
+  assert.equal(oldest.meta, 'Waiting 2 days');
   assert.equal(oldest.target, 'requests');
-  assert.equal(critical.tone, 'wine');
-  assert.equal(critical.value, '2');
-  assert.equal(critical.detail, 'O-, AB- under 15 units in Makeni');
-  assert.equal(critical.target, 'availability');
+  assert.equal(stock.title, 'Lowest stock in Makeni');
+  assert.equal(stock.text, 'AB- · 7 units in every blood bank');
+  assert.equal(stock.meta, 'Critical: under 15 units');
+  assert.equal(stock.target, 'availability');
 
-  const calm = attentionCards({ cards: { openEmergencies: 0 }, attention: { oldestOpen: null },
-    stock: { criticalBelow: 15, groups: [{ bloodType: 'A+', units: 50, status: 'HEALTHY' }] } }, NOW);
-  assert.deepEqual(calm.map((card) => card.tone), ['green', 'green', 'green']);
-  assert.equal(calm[1].detail, 'Every request has been answered');
-  assert.equal(calm[2].detail, 'Every group at 15+ units');
+  const calm = attentionItems({ cards: { openEmergencies: 0, openRequests: 0 }, attention: { oldestOpen: null },
+    stock: { groups: [{ bloodType: 'A+', units: 50, status: 'HEALTHY' }, { bloodType: 'O-', units: 41, status: 'HEALTHY' }] } }, NOW);
+  assert.deepEqual(calm.map((item) => item.calm), [true, true, true]);
+  assert.equal(calm[0].meta, 'No open requests');
+  assert.equal(calm[1].text, 'Every request has been answered');
+  assert.equal(calm[2].meta, 'Lowest: O- · 41 units');
+  assert.equal(attentionItems({ stock: { groups: [] } }, NOW)[2].text, 'No stock figures yet');
+});
+
+test('stock alerts name the critical and low groups, green when there are none, then the citywide units', () => {
+  const [critical, low, total] = stockAlertCards(dashboard);
+  assert.deepEqual([critical.tone, critical.value, critical.detail], ['red', '2', 'O-, AB- under 15 units']);
+  assert.deepEqual([low.tone, low.value, low.detail], ['amber', '1', 'B- under 40 units']);
+  assert.deepEqual([total.tone, total.value], ['navy', '100']);
+  const calm = stockAlertCards({ stock: { criticalBelow: 15, groups: [{ bloodType: 'A+', units: 50, status: 'HEALTHY' }] } });
+  assert.deepEqual(calm.map((card) => card.tone), ['green', 'green', 'navy']);
+  assert.equal(calm[0].detail, 'Every group at 15+ units');
+});
+
+test('the line chart spaces the groups evenly and scales them against the chart top', () => {
+  const view = stockColumns(dashboard.stock);
+  const line = groupLinePoints(view, 440, 220, { top: 20, right: 40, bottom: 40, left: 0 });
+  assert.equal(line.step, 100);
+  assert.equal(line.baseY, 180);
+  assert.deepEqual(line.points.map((point) => point.x), [50, 150, 250, 350]);
+  assert.equal(line.points[0].y, 20);
+  assert.equal(line.lowY, 180 - (40 / 81) * 160);
+  assert.deepEqual(groupLinePoints({ columns: [] }, 0, 0, { top: 0, right: 0, bottom: 0, left: 0 }).points, []);
 });
 
 test('stock columns are scaled so the Low line always shows, and counted by status', () => {

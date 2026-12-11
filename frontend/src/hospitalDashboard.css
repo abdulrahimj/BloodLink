@@ -286,3 +286,55 @@
   :is(.hp-root, .bb-root) .hd-live-dot { animation: none; }
   :is(.hp-root, .bb-root) .hd-alert, :is(.hp-root, .bb-root) .hd-bar, :is(.hp-root, .bb-root) .hd-pair-bar { transition: none; }
 }
+
+/* ===== THE BLOOD BANK LAYOUT (December 2026) =====
+   The Hospital Dashboard shares the Blood Bank Dashboard's structure (bankDashboard.css, under .hp-root too); these are
+   the hospital's own parts of it. */
+/* Six summary cards: the label stays on one line; a card under 215px wide drops its icon, and under 180px (six across in
+   an 1100px window) the label and note wrap rather than being cut short. */
+.hp-root .hd-stat .hp-stat-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 214px) { .hp-root .hd-stat .hp-stat-icon { display: none; } }
+@container (max-width: 179px) {
+  .hp-root .hd-stat :is(.hp-stat-label, .hp-stat-note) { white-space: normal; overflow-wrap: normal; }
+  .hp-root .hd-stat .hp-stat-label { font-size: 13px; line-height: 1.2; }
+  .hp-root .hd-stat .hp-stat-note { font-size: 11.5px; line-height: 1.25; }
+}
+/* Needs attention's rows open the page that deals with them, so they are buttons: a tint and an arrow under the pointer. */
+.hp-root .bk-todo-item.hd-todo-item { grid-template-columns: auto minmax(0, 1fr) auto; cursor: pointer; transition: background-color .15s ease; }
+.hp-root .hd-todo-item:hover { background: var(--todo-soft); }
+.hp-root .hd-todo-item:focus-visible { outline: 2px solid var(--navy); outline-offset: -2px; }
+.hp-root .hd-todo-go { font-size: 18px; line-height: 1; color: #98A2B3; transition: transform .15s ease, color .15s ease; }
+.hp-root .hd-todo-item:hover .hd-todo-go { color: var(--todo); transform: translateX(2px); }
+.hp-root .bk-todo-item.is-oldest { --todo: #A8650E; --todo-soft: #FBF0E1; }
+.hp-root .bk-todo-item.is-stock { --todo: #6B3442; --todo-soft: #F5EAED; }
+
+/* Blood Across Makeni (HospitalDashboardCharts.jsx GroupLine): a navy line over the eight blood groups with a light area,
+   each point in its level's colour, drawn at the box's measured size. */
+.hp-root .hd-gline { position: relative; flex: 1 1 auto; min-height: 150px; outline: none; cursor: crosshair; touch-action: pan-y; }
+.hp-root .hd-gline:focus-visible { box-shadow: 0 0 0 2px var(--navy); border-radius: 8px; }
+.hp-root .hd-gline svg { position: absolute; inset: 0; display: block; overflow: visible; }
+.hp-root .hd-gline-base { stroke: #C9D1DB; stroke-width: 1.2; }
+.hp-root .hd-gline-path { fill: none; stroke: #1C3A5E; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.hp-root .hd-gline-dot { stroke: #FFF; stroke-width: 2; }
+.hp-root .hd-gline-value { font-size: 12px; font-weight: 800; fill: #1F2733; paint-order: stroke; stroke: #FFF; stroke-width: 3px; }
+.hp-root .hd-gline-group { font-size: 12.5px; font-weight: 800; fill: #1F2733; }
+.hp-root .hd-gline-level { font-size: 11px; font-weight: 700; }
+.hp-root .hd-gline-level.is-low { fill: #9A5F0C; }
+.hp-root .hd-gline-level.is-critical { fill: #A50E26; }
+.hp-root .hd-gline-cursor { stroke: #9AA8B8; stroke-width: 1; stroke-dasharray: 3 3; }
+.hp-root .hd-gline-guide line { stroke-width: 1.2; stroke-dasharray: 4 4; }
+.hp-root .hd-gline-guide text { font-size: 11px; font-weight: 700; }
+.hp-root .hd-gline-guide--low line { stroke: rgba(217, 138, 31, .8); }
+.hp-root .hd-gline-guide--low text { fill: #9A5F0C; }
+.hp-root .hd-gline-guide--critical line { stroke: rgba(200, 16, 46, .65); }
+.hp-root .hd-gline-guide--critical text { fill: #A50E26; }
+.hp-root .hd-gline-tip {
+  position: absolute; transform: translateX(-50%); pointer-events: none; z-index: 2; white-space: nowrap;
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 9px; border-radius: 8px;
+  background: #1F2733; color: #FFF; font-size: 11px; box-shadow: 0 6px 16px -6px rgba(17,24,39,.45);
+}
+.hp-root .hd-gline-tip b { font-size: 13px; }
+.hp-root .hd-gline-tip span { color: rgba(255,255,255,.78); }
+@media (prefers-reduced-motion: reduce) {
+  .hp-root .hd-todo-item, .hp-root .hd-todo-go { transition: none; }
+}

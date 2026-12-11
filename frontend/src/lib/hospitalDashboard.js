@@ -24,7 +24,11 @@ export function percent(rate) {
   return rate === null || rate === undefined ? null : `${Math.round(rate * 100)}%`;
 }
 
-/** The five summary cards, left to right, in the portals' summary colours. */
+/**
+ * The six summary cards, left to right, in the portals' summary colours, laid out as the Blood Bank Dashboard's six
+ * (December 2026, the project owner's choice): new requests, open requests, open emergencies, units awaited, units
+ * received and the fulfilment rate. Navy appears twice, never side by side.
+ */
 export function dashboardCards(dashboard, now = new Date()) {
   const cards = dashboard?.cards ?? {};
   const open = cards.openRequests ?? 0;
@@ -32,50 +36,109 @@ export function dashboardCards(dashboard, now = new Date()) {
   const waited = waitedFor(dashboard?.attention?.oldestEmergencySince, now);
   const rate = percent(cards.fulfilmentRate ?? null);
   return [
-    { key: "month", tone: "navy", figure: cards.requestsThisMonth ?? 0, label: "New Requests",
-      note: open > 0 ? `This month · ${open.toLocaleString("en-GB")} open now` : "This month · none open" },
-    { key: "awaiting", tone: "amber", figure: cards.unitsAwaiting ?? 0, label: "Units Awaiting",
+    { key: "month", tone: "navy", figure: cards.requestsThisMonth ?? 0, label: "New Requests", note: "Raised this month" },
+    { key: "open", tone: "amber", figure: open, label: "Open Requests",
+      note: open === 0 ? "None open" : emergencies > 0 ? `${plural(emergencies, "emergency", "emergencies")} among them` : "Pending or partly filled" },
+    { key: "emergencies", tone: "red", figure: emergencies, label: "Open Emergencies",
+      note: emergencies > 0 && waited ? `Oldest waiting ${waited}` : "None waiting" },
+    { key: "awaiting", tone: "navy", figure: cards.unitsAwaiting ?? 0, label: "Units Awaiting",
       note: open > 0 ? `Across ${plural(open, "open request")}` : "Nothing outstanding" },
     { key: "received", tone: "green", figure: cards.unitsReceivedThisMonth ?? 0, label: "Units Received",
       note: "This month" },
-    { key: "emergencies", tone: "red", figure: emergencies, label: "Open Emergencies",
-      note: emergencies > 0 && waited ? `Oldest waiting ${waited}` : "None waiting" },
     { key: "rate", tone: "wine", figure: rate ?? "—", label: "Fulfilment Rate",
       note: rate === null ? "Nothing decided yet" : `${cards.fulfilled} filled · ${cards.rejected} rejected` },
   ];
 }
 
 /**
- * The "Needs attention" cards: open emergencies, the oldest open request and the critical blood groups citywide.
- * Each is green when there is nothing to act on, so a calm day reads as calm. `target` is the page each one opens.
+ * "Needs attention", the Blood Bank Dashboard's white list of three: open emergencies, the oldest open request and the
+ * blood group Makeni holds least of. Each is calm (green) when there is nothing to act on. `target` is the page each
+ * one opens: Blood Requests for the first two, Blood Availability for the stock.
  */
-export function attentionCards(dashboard, now = new Date()) {
+export function attentionItems(dashboard, now = new Date()) {
   const cards = dashboard?.cards ?? {};
   const attention = dashboard?.attention ?? {};
+  const open = cards.openRequests ?? 0;
   const emergencies = cards.openEmergencies ?? 0;
   const oldest = attention.oldestOpen ?? null;
-  const critical = (dashboard?.stock?.groups ?? []).filter((group) => group.status === "CRITICAL");
+  const groups = dashboard?.stock?.groups ?? [];
+  const lowBelow = dashboard?.stock?.lowBelow ?? 40;
   const criticalBelow = dashboard?.stock?.criticalBelow ?? 15;
+  const lowest = groups.reduce((least, group) => (least === null || group.units < least.units ? group : least), null);
 
   return [
     emergencies > 0
-      ? { key: "emergencies", tone: "red", title: "Open Emergencies", value: emergencies.toLocaleString("en-GB"),
-          detail: `Oldest raised ${waitedFor(attention.oldestEmergencySince, now)} ago`, action: "View requests", target: "requests" }
-      : { key: "emergencies", tone: "green", title: "Open Emergencies", value: "0",
-          detail: "No emergency is waiting", action: "View requests", target: "requests" },
+      ? { key: "emergency", calm: false, title: "Open emergencies", target: "requests",
+          text: `${plural(emergencies, "emergency", "emergencies")} waiting for blood`,
+          meta: `Oldest raised ${waitedFor(attention.oldestEmergencySince, now)} ago` }
+      : { key: "emergency", calm: true, title: "Emergencies", target: "requests", text: "No emergency is waiting",
+          meta: open > 0 ? `${plural(open, "open request")} in progress` : "No open requests" },
     oldest
-      ? { key: "oldest", tone: "amber", title: "Oldest Open Request", value: waitedFor(oldest.createdAt, now),
-          detail: `#${oldest.reference} · ${oldest.bloodType} · ${plural(oldest.unitsOutstanding, "unit")} needed`,
-          action: "View requests", target: "requests" }
-      : { key: "oldest", tone: "green", title: "Oldest Open Request", value: "None",
-          detail: "Every request has been answered", action: "View requests", target: "requests" },
-    critical.length > 0
-      ? { key: "critical", tone: "wine", title: "Critical Blood Groups", value: critical.length.toLocaleString("en-GB"),
-          detail: `${critical.map((group) => group.bloodType).join(", ")} under ${criticalBelow} units in Makeni`,
-          action: "View availability", target: "availability" }
-      : { key: "critical", tone: "green", title: "Critical Blood Groups", value: "0",
-          detail: `Every group at ${criticalBelow}+ units`, action: "View availability", target: "availability" },
+      ? { key: "oldest", calm: false, title: "Oldest open request", target: "requests",
+          text: `#${oldest.reference} · ${oldest.bloodType} · ${plural(oldest.unitsOutstanding, "unit")} needed`,
+          meta: `Waiting ${waitedFor(oldest.createdAt, now)}` }
+      : { key: "oldest", calm: true, title: "Open requests", target: "requests", text: "Every request has been answered",
+          meta: "Nothing waiting on the blood banks" },
+    !lowest
+      ? { key: "stock", calm: true, title: "Stock in Makeni", target: "availability", text: "No stock figures yet",
+          meta: "No blood bank has recorded stock" }
+      : lowest.status === "HEALTHY"
+        ? { key: "stock", calm: true, title: "Stock in Makeni", target: "availability",
+            text: "Every blood group is healthy", meta: `Lowest: ${lowest.bloodType} · ${plural(lowest.units, "unit")}` }
+        : { key: "stock", calm: false, title: "Lowest stock in Makeni", target: "availability",
+            text: `${lowest.bloodType} · ${plural(lowest.units, "unit")} in every blood bank`,
+            meta: lowest.status === "CRITICAL" ? `Critical: under ${criticalBelow} units` : `Low: under ${lowBelow} units` },
   ];
+}
+
+/**
+ * The three stock alert cards under the last summary card, as on the Blood Bank Dashboard: citywide Critical groups
+ * (red), Low groups (amber), each green when there are none, and the usable units held in every bank (navy).
+ */
+export function stockAlertCards(dashboard) {
+  const stock = dashboard?.stock ?? {};
+  const groups = stock.groups ?? [];
+  const lowBelow = stock.lowBelow ?? 40;
+  const criticalBelow = stock.criticalBelow ?? 15;
+  const critical = groups.filter((group) => group.status === "CRITICAL").map((group) => group.bloodType);
+  const low = groups.filter((group) => group.status === "LOW").map((group) => group.bloodType);
+  return [
+    critical.length > 0
+      ? { key: "critical", tone: "red", title: "Critical Groups", value: critical.length.toLocaleString("en-GB"),
+          detail: `${critical.join(", ")} under ${criticalBelow} units` }
+      : { key: "critical", tone: "green", title: "Critical Groups", value: "0", detail: `Every group at ${criticalBelow}+ units` },
+    low.length > 0
+      ? { key: "low", tone: "amber", title: "Low Groups", value: low.length.toLocaleString("en-GB"),
+          detail: `${low.join(", ")} under ${lowBelow} units` }
+      : { key: "low", tone: "green", title: "Low Groups", value: "0", detail: "No group running low" },
+    { key: "total", tone: "navy", title: "In Stock", value: (stock.totalUsableUnits ?? 0).toLocaleString("en-GB"),
+      detail: "Usable units in every blood bank" },
+  ];
+}
+
+/**
+ * Where each blood group sits on the "Blood Across Makeni" line chart, in pixels for a box of `width` × `height`
+ * inside `pad`: one point per group, evenly spaced (each in the middle of its share of the width), its height against
+ * the chart's top (stockColumns' `top`, at least the Low line). Also gives where the Low and Critical lines fall.
+ */
+export function groupLinePoints(view, width, height, pad) {
+  const columns = view?.columns ?? [];
+  const plotWidth = Math.max(0, width - pad.left - pad.right);
+  const baseY = Math.max(pad.top, height - pad.bottom);
+  const plotHeight = baseY - pad.top;
+  const step = columns.length > 0 ? plotWidth / columns.length : 0;
+  return {
+    step,
+    baseY,
+    lowY: baseY - (view?.lowAt ?? 0) * plotHeight,
+    criticalY: baseY - (view?.criticalAt ?? 0) * plotHeight,
+    points: columns.map((column, index) => ({
+      ...column,
+      index,
+      x: pad.left + step * (index + 0.5),
+      y: baseY - column.height * plotHeight,
+    })),
+  };
 }
 
 /** Citywide stock as columns: height against the tallest (at least the Low line, so the guides always show). */

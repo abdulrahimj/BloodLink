@@ -1,6 +1,8 @@
 /*
- * The Blood Bank Dashboard (Business Rule 44). Built from the Hospital Dashboard's parts (hospitalDashboard.css, whose
- * rules apply under .bb-root too); this file holds only what the bank's page adds: the summary cards' bank classes,
+ * The Blood Bank Dashboard (Business Rule 44), whose layout the Hospital Dashboard shares (Business Rule 43, December
+ * 2026: the rules for the six columns, Needs attention, the stock alerts and the charts row apply under .hp-root too).
+ * Built from the Hospital Dashboard's parts (hospitalDashboard.css, whose
+ * rules apply under :is(.bb-root, .hp-root) too); this file holds only what the bank's page adds: the summary cards' bank classes,
  * the middle row's third column (stock alerts, then "Needs attention"), the attention list and the single-series
  * month columns. From 1100 × 720 up the page fits the window without scrolling; below that it scrolls, and tablets and
  * phones stack it.
@@ -9,7 +11,7 @@
 /* ===== SUMMARY CARDS ===== */
 /* Six across (the Hospital Dashboard has five): stock, requests and units given, then donations, visits and donors.
    Three across on tablets and two on phones, below. */
-.bb-root.bb-root .bk-view .hd-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+:is(.bb-root, .hp-root):is(.bb-root, .hp-root) .bk-view .hd-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .bb-root .hd-stat .bb-stat-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(255,255,255,.9); }
 .bb-root .hd-stat .bb-stat-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* A card under 215px wide (a laptop window) drops its icon, so its words are not cut short. */
@@ -26,61 +28,61 @@
 /* The summary cards' six columns and gap, so every edge lines up with a card above (as the Admin Dashboard's alerts
    line up with its Pending Requests card): the stock chart spans cards 1-3, Needs attention 4-5, the alerts card 6. The
    charts row below has four columns with the same gap, so its middle edge meets the stock chart's right edge. */
-.bb-root .bk-middle { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.bb-root .bk-middle > .hd-panel--stock { grid-column: span 3; }
-.bb-root .bk-middle > .bk-todo { grid-column: span 2; }
-.bb-root .bk-middle > .bk-alerts { grid-column: span 1; }
+:is(.bb-root, .hp-root) .bk-middle { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+:is(.bb-root, .hp-root) .bk-middle > .hd-panel--stock { grid-column: span 3; }
+:is(.bb-root, .hp-root) .bk-middle > .bk-todo { grid-column: span 2; }
+:is(.bb-root, .hp-root) .bk-middle > .bk-alerts { grid-column: span 1; }
 /* An alert card under 240px wide (a laptop window) drops its icon, which only repeats what its colour says. */
 /* The stock alert cards only inform (Blood Inventory is where staff act), so they are plain cards: no pointer, no lift. */
-.bb-root .bk-alert { container-type: inline-size; cursor: default; padding-right: clamp(10px, .9vw, 14px); }
-.bb-root .bk-alert:hover { transform: none; }
-@container (max-width: 239px) { .bb-root .bk-alert .hd-alert-icon { display: none; } }
+:is(.bb-root, .hp-root) .bk-alert { container-type: inline-size; cursor: default; padding-right: clamp(10px, .9vw, 14px); }
+:is(.bb-root, .hp-root) .bk-alert:hover { transform: none; }
+@container (max-width: 239px) { :is(.bb-root, .hp-root) .bk-alert .hd-alert-icon { display: none; } }
 /* Four alert cards share the column's height; each puts its heading and number on one line. */
-.bb-root .hd-attention.bk-alerts { grid-template-rows: repeat(3, minmax(0, 1fr)); }
-.bb-root .bk-alert { padding-top: clamp(6px, .8vh, 11px); padding-bottom: clamp(6px, .8vh, 11px); }
-.bb-root .bk-alert-copy { flex: 1 1 auto; }
-.bb-root .bk-alert-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
-.bb-root .bk-alert-top .hd-alert-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
-.bb-root .bk-alert-top .hd-alert-value { flex: 0 0 auto; font-size: clamp(18px, 1.5vw, 22px); }
-.bb-root .bk-alert .hd-alert-detail { -webkit-line-clamp: 2; }
-.bb-root .bk-alert-note { font-size: 11px; font-weight: 700; color: #FFF; opacity: .95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.bb-root, .hp-root) .hd-attention.bk-alerts { grid-template-rows: repeat(3, minmax(0, 1fr)); }
+:is(.bb-root, .hp-root) .bk-alert { padding-top: clamp(6px, .8vh, 11px); padding-bottom: clamp(6px, .8vh, 11px); }
+:is(.bb-root, .hp-root) .bk-alert-copy { flex: 1 1 auto; }
+:is(.bb-root, .hp-root) .bk-alert-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+:is(.bb-root, .hp-root) .bk-alert-top .hd-alert-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
+:is(.bb-root, .hp-root) .bk-alert-top .hd-alert-value { flex: 0 0 auto; font-size: clamp(18px, 1.5vw, 22px); }
+:is(.bb-root, .hp-root) .bk-alert .hd-alert-detail { -webkit-line-clamp: 2; }
+:is(.bb-root, .hp-root) .bk-alert-note { font-size: 11px; font-weight: 700; color: #FFF; opacity: .95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Needs attention: a white card, its title at the top inside it, then three rows that only inform. */
-.bb-root .bk-todo {
+:is(.bb-root, .hp-root) .bk-todo {
   min-width: 0; min-height: 0; display: flex; flex-direction: column;
   background: #FFF; border-radius: 16px; border: 1px solid rgba(28,58,94,.08);
   box-shadow: 0 1px 2px rgba(17,24,39,.04), 0 8px 22px -6px rgba(28,58,94,.12);
 }
-.bb-root .bk-todo-head { flex: 0 0 auto; padding: clamp(8px, 1.1vh, 12px) 14px clamp(4px, .6vh, 6px); border-bottom: 1px solid #EEF1F4; }
-.bb-root .bk-todo-list {
+:is(.bb-root, .hp-root) .bk-todo-head { flex: 0 0 auto; padding: clamp(8px, 1.1vh, 12px) 14px clamp(4px, .6vh, 6px); border-bottom: 1px solid #EEF1F4; }
+:is(.bb-root, .hp-root) .bk-todo-list {
   list-style: none; margin: 0; padding: clamp(4px, .6vh, 6px); flex: 1 1 auto; min-height: 0;
   display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 4px;
 }
-.bb-root .bk-todo-list li { min-height: 0; display: flex; }
-.bb-root .bk-todo-list li + li { border-top: 1px solid #EEF1F4; }
-.bb-root .bk-todo-item {
+:is(.bb-root, .hp-root) .bk-todo-list li { min-height: 0; display: flex; }
+:is(.bb-root, .hp-root) .bk-todo-list li + li { border-top: 1px solid #EEF1F4; }
+:is(.bb-root, .hp-root) .bk-todo-item {
   --todo: var(--red); --todo-soft: #FDECEF;
   flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr);
   align-items: center; column-gap: 10px; padding: clamp(5px, .8vh, 9px) 8px; border: 0; border-radius: 11px;
   background: transparent; font: inherit; text-align: left;
 }
-.bb-root .bk-todo-item.is-visits { --todo: var(--navy); --todo-soft: #E9EFF6; }
-.bb-root .bk-todo-item.is-expired { --todo: #6B3442; --todo-soft: #F5EAED; }
-.bb-root .bk-todo-item.is-calm { --todo: var(--green); --todo-soft: #E6F3EA; }
-.bb-root .bk-todo-icon {
+:is(.bb-root, .hp-root) .bk-todo-item.is-visits { --todo: var(--navy); --todo-soft: #E9EFF6; }
+:is(.bb-root, .hp-root) .bk-todo-item.is-expired { --todo: #6B3442; --todo-soft: #F5EAED; }
+:is(.bb-root, .hp-root) .bk-todo-item.is-calm { --todo: var(--green); --todo-soft: #E6F3EA; }
+:is(.bb-root, .hp-root) .bk-todo-icon {
   width: clamp(28px, 3.6vh, 34px); aspect-ratio: 1; border-radius: 10px;
   display: grid; place-items: center; color: var(--todo); background: var(--todo-soft);
 }
-.bb-root .bk-todo-icon svg { width: 55%; height: 55%; }
-.bb-root .bk-todo-copy { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.bb-root .bk-todo-title { font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--todo); }
+:is(.bb-root, .hp-root) .bk-todo-icon svg { width: 55%; height: 55%; }
+:is(.bb-root, .hp-root) .bk-todo-copy { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+:is(.bb-root, .hp-root) .bk-todo-title { font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--todo); }
 /* The text and the line under it may each take two lines, so a narrow column never cuts a reference or a name. */
-.bb-root .bk-todo-text, .bb-root .bk-todo-meta { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.bb-root .bk-todo-text { font-size: 13px; font-weight: 700; color: #1F2733; line-height: 1.25; }
-.bb-root .bk-todo-meta { font-size: 11.5px; color: #6B7686; line-height: 1.25; }
+:is(.bb-root, .hp-root) .bk-todo-text, :is(.bb-root, .hp-root) .bk-todo-meta { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+:is(.bb-root, .hp-root) .bk-todo-text { font-size: 13px; font-weight: 700; color: #1F2733; line-height: 1.25; }
+:is(.bb-root, .hp-root) .bk-todo-meta { font-size: 11.5px; color: #6B7686; line-height: 1.25; }
 
 /* ===== CHARTS ===== */
-.bb-root .bk-charts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+:is(.bb-root, .hp-root) .bk-charts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 /* One column a month is wider, and so a little deeper. */
 .bb-root .hd-pair.bk-pair--single { --bar-depth: 5px; }
 .bb-root .bk-pair--single .hd-pair-bar { width: min(50%, 17px); }
@@ -109,7 +111,7 @@
 .bb-root .bk-line-tip span { color: rgba(255,255,255,.78); }
 /* A narrow outcomes card lists its three answers one under another, so each name shows in full. */
 @container (max-width: 330px) {
-  .bb-root .bk-charts .hd-donut-legend { grid-template-columns: minmax(0, 1fr); max-width: 170px; }
+  :is(.bb-root, .hp-root) .bk-charts .hd-donut-legend { grid-template-columns: minmax(0, 1fr); max-width: 170px; }
 }
 
 /* ===== FITS THE WINDOW from 1100 × 720: rows share the height, nothing scrolls ===== */
@@ -120,21 +122,21 @@
 
 /* ===== TABLETS AND PHONES ===== */
 @media (max-width: 1024px) {
-  .bb-root .bk-middle { grid-template-columns: minmax(0, 1fr); }
-  .bb-root .bk-middle > :is(.hd-panel--stock, .bk-todo, .bk-alerts) { grid-column: 1 / -1; }
-  .bb-root .bk-todo-list { grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .bb-root .bk-todo-list li + li { border-top: 0; border-left: 1px solid #EEF1F4; }
-  .bb-root .hd-attention.bk-alerts { grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .bb-root.bb-root .bk-view .hd-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .bb-root .bk-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.bb-root, .hp-root) .bk-middle { grid-template-columns: minmax(0, 1fr); }
+  :is(.bb-root, .hp-root) .bk-middle > :is(.hd-panel--stock, .bk-todo, .bk-alerts) { grid-column: 1 / -1; }
+  :is(.bb-root, .hp-root) .bk-todo-list { grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :is(.bb-root, .hp-root) .bk-todo-list li + li { border-top: 0; border-left: 1px solid #EEF1F4; }
+  :is(.bb-root, .hp-root) .hd-attention.bk-alerts { grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :is(.bb-root, .hp-root):is(.bb-root, .hp-root) .bk-view .hd-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :is(.bb-root, .hp-root) .bk-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
-  .bb-root .bk-todo-list { grid-template-columns: minmax(0, 1fr); }
-  .bb-root .bk-todo-list li + li { border-left: 0; border-top: 1px solid #EEF1F4; }
-  .bb-root .hd-attention.bk-alerts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bb-root .hd-attention.bk-alerts > :last-child { grid-column: 1 / -1; }
+  :is(.bb-root, .hp-root) .bk-todo-list { grid-template-columns: minmax(0, 1fr); }
+  :is(.bb-root, .hp-root) .bk-todo-list li + li { border-left: 0; border-top: 1px solid #EEF1F4; }
+  :is(.bb-root, .hp-root) .hd-attention.bk-alerts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.bb-root, .hp-root) .hd-attention.bk-alerts > :last-child { grid-column: 1 / -1; }
   /* Six cards make three full rows of two, so the last one keeps its own column (the shared rule widens it). */
-  .bb-root.bb-root .bk-view .hd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bb-root.bb-root .bk-view .hd-stats > :last-child { grid-column: auto; }
-  .bb-root .bk-charts { grid-template-columns: minmax(0, 1fr); }
+  :is(.bb-root, .hp-root):is(.bb-root, .hp-root) .bk-view .hd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :is(.bb-root, .hp-root):is(.bb-root, .hp-root) .bk-view .hd-stats > :last-child { grid-column: auto; }
+  :is(.bb-root, .hp-root) .bk-charts { grid-template-columns: minmax(0, 1fr); }
 }
