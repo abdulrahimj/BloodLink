@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bloodlink.domain.BloodBank;
 import com.bloodlink.domain.BloodInventoryBatch;
 import com.bloodlink.domain.BloodRequest;
+import com.bloodlink.booking.VisitTimes;
 import com.bloodlink.domain.DonationBooking;
 import com.bloodlink.domain.Donor;
 import com.bloodlink.domain.Notification;
@@ -607,17 +608,20 @@ public class NotificationService {
         return admins.size();
     }
 
-    /** "Aminata Kamara booked a donation for 31 Oct 2026, morning." */
+    /** "Aminata Kamara booked a donation for 31 Oct 2026 at 9:30 am." */
     static String bookedMessage(DonationBooking booking) {
-        return "%s booked a donation for %s, %s.".formatted(
-            booking.getDonor().getUser().getFullName(), EXPIRY_DATE.format(booking.getBookingDate()),
-            booking.getTimeOfDay().inWords());
+        return "%s booked a donation for %s.".formatted(booking.getDonor().getUser().getFullName(), visitWhen(booking));
+    }
+
+    /** "31 Oct 2026 at 9:30 am": a visit's day and time, as every booking notice says it (Business Rule 29). */
+    private static String visitWhen(DonationBooking booking) {
+        return "%s at %s".formatted(EXPIRY_DATE.format(booking.getBookingDate()), VisitTimes.inWords(booking.getVisitTime()));
     }
 
     /** The donor's own cancellation, the automatic one after a donation elsewhere, or one forced by a suspension. */
     static String cancelledMessage(DonationBooking booking, BookingCancellation reason) {
         String name = booking.getDonor().getUser().getFullName();
-        String when = "%s, %s".formatted(EXPIRY_DATE.format(booking.getBookingDate()), booking.getTimeOfDay().inWords());
+        String when = visitWhen(booking);
         return switch (reason) {
             case BY_DONOR -> "%s cancelled their donation booking for %s.".formatted(name, when);
             case DONATED_ELSEWHERE -> ("%s's donation booking for %s was cancelled automatically: they have since "
@@ -627,13 +631,11 @@ public class NotificationService {
         };
     }
 
-    /** "Your donation at X is tomorrow morning." the day before, or "… is today, morning." on the day. */
+    /** "Your donation at X is tomorrow at 9:30 am." the day before, or "… is today at 9:30 am." on the day. */
     static String reminderMessage(DonationBooking booking, boolean visitIsToday) {
         String bank = booking.getBloodBank().getName();
-        String half = booking.getTimeOfDay().inWords();
-        return visitIsToday
-            ? "Your donation at %s is today, %s.".formatted(bank, half)
-            : "Your donation at %s is tomorrow %s.".formatted(bank, half);
+        String time = VisitTimes.inWords(booking.getVisitTime());
+        return "Your donation at %s is %s at %s.".formatted(bank, visitIsToday ? "today" : "tomorrow", time);
     }
 
     // ======================================== Shared plumbing ========================================

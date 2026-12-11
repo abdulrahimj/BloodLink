@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -37,7 +38,6 @@ import com.bloodlink.domain.User;
 import com.bloodlink.domain.enums.AccountStatus;
 import com.bloodlink.domain.enums.BookingCancellation;
 import com.bloodlink.domain.enums.BookingStatus;
-import com.bloodlink.domain.enums.BookingTimeOfDay;
 import com.bloodlink.domain.enums.Role;
 import com.bloodlink.notification.NotificationService;
 import com.bloodlink.repository.BloodBankRepository;
@@ -107,7 +107,7 @@ class DonationBookingServiceTest {
         booking.setDonor(donor);
         booking.setBloodBank(at);
         booking.setBookingDate(date);
-        booking.setTimeOfDay(BookingTimeOfDay.MORNING);
+        booking.setVisitTime(LocalTime.of(9, 0));
         return booking;
     }
 
@@ -123,7 +123,7 @@ class DonationBookingServiceTest {
     }
 
     private CreateBookingPayload payload(LocalDate date) {
-        return new CreateBookingPayload(bank.getId(), date, "AFTERNOON");
+        return new CreateBookingPayload(bank.getId(), date, "14:00");
     }
 
     // ---------- booking ----------
@@ -137,7 +137,7 @@ class DonationBookingServiceTest {
 
         assertThat(response.bloodBankName()).isEqualTo("Makeni Regional Blood Bank");
         assertThat(response.bookingDate()).isEqualTo(TODAY.plusDays(3));
-        assertThat(response.timeOfDay()).isEqualTo(BookingTimeOfDay.AFTERNOON);
+        assertThat(response.visitTime()).isEqualTo(LocalTime.of(14, 0));
         assertThat(response.status()).isEqualTo(BookingStatus.BOOKED);
         assertThat(response.createdAt()).isEqualTo(NOW);
         verify(notificationService).notifyBookingMade(any(DonationBooking.class));
@@ -202,7 +202,7 @@ class DonationBookingServiceTest {
 
         assertThatThrownBy(() -> service.book(payload(TODAY.plusDays(5)), donorPrincipal()))
             .isInstanceOf(ConflictException.class)
-            .hasMessageContaining("You already have a donation booked for 30 October 2026, morning at Makeni");
+            .hasMessageContaining("You already have a donation booked for 30 October 2026 at 9:00 am at Makeni");
         verify(bookingRepository, never()).save(any());
     }
 
@@ -356,7 +356,7 @@ class DonationBookingServiceTest {
         verify(bookingRepository).save(saved.capture());
         assertThat(saved.getValue().getBloodBank()).isSameAs(bank);
         assertThat(saved.getValue().getStatus()).isEqualTo(BookingStatus.BOOKED);
-        assertThat(saved.getValue().getTimeOfDay()).isEqualTo(BookingTimeOfDay.AFTERNOON);
+        assertThat(saved.getValue().getVisitTime()).isEqualTo(LocalTime.of(14, 0));
     }
 
     // ---------- the "today" reminder and suspension ----------

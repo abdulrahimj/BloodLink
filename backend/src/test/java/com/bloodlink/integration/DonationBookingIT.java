@@ -105,6 +105,8 @@ class DonationBookingIT {
     void setUp() throws Exception {
         clock.reset();
         today = LocalDate.now(clock);
+        // 07:00 today: a visit booked for today at 9:00 am or later is still to come, whatever time the tests run.
+        moveClockTo(today, 7);
         job = new BatchExpiryNotificationJob(notificationService, bloodBankRepository, donationBookingService, clock,
             BatchExpiryNotificationJob.DEFAULT_CRON);
         bank = newBank("Booking Bank");
@@ -128,15 +130,15 @@ class DonationBookingIT {
         Donor donor = donor("Aminata Kamara", null);
         String token = signIn(donor.getUser());
 
-        book(token, bank, today.plusDays(3), "AFTERNOON").andExpect(status().isCreated())
+        book(token, bank, today.plusDays(3), "14:00").andExpect(status().isCreated())
             .andExpect(jsonPath("$.bloodBankName").value(bank.getName()))
             .andExpect(jsonPath("$.bookingDate").value(today.plusDays(3).toString()))
-            .andExpect(jsonPath("$.timeOfDay").value("AFTERNOON"))
+            .andExpect(jsonPath("$.visitTime").value("14:00"))
             .andExpect(jsonPath("$.status").value("BOOKED"));
         flush();
 
         assertThat(messages(staff, NotificationType.DONATION_BOOKED)).containsExactly(
-            "Aminata Kamara booked a donation for " + DATE.format(today.plusDays(3)) + ", afternoon.");
+            "Aminata Kamara booked a donation for " + DATE.format(today.plusDays(3)) + " at 2:00 pm.");
         assertThat(messages(suspendedStaff, NotificationType.DONATION_BOOKED)).isEmpty();
         assertThat(messages(otherStaff, NotificationType.DONATION_BOOKED)).isEmpty();
         mockMvc.perform(get("/api/bookings/me").header("Authorization", bearer(token)))
@@ -148,20 +150,31 @@ class DonationBookingIT {
         Donor donor = donor("Fatmata Sesay", null);
         String token = signIn(donor.getUser());
 
-        book(token, bank, today.minusDays(1), "MORNING").andExpect(status().isBadRequest())
+        book(token, bank, today.minusDays(1), "09:00").andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.fieldErrors.bookingDate").value("The date cannot be in the past"));
-        book(token, bank, today.plusDays(31), "MORNING").andExpect(status().isBadRequest())
+        book(token, bank, today.plusDays(31), "09:00").andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.fieldErrors.bookingDate").value("Choose a date within the next 30 days"));
-        book(token, bank, today.plusDays(1), "EVENING").andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.fieldErrors.timeOfDay").exists());
-        Map<String, Object> noBank = new HashMap<>(Map.of("bookingDate", today.plusDays(1).toString(), "timeOfDay", "MORNING"));
+        book(token, bank, today.plusDays(1), "morning").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.visitTime").value("Choose a time"));
+        book(token, bank, today.plusDays(1), "07:30").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.visitTime").value("Choose a time between 8:00 am and 4:00 pm"));
+        book(token, bank, today.plusDays(1), "16:30").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.visitTime").value("Choose a time between 8:00 am and 4:00 pm"));
+        book(token, bank, today.plusDays(1), "10:15").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.visitTime").value("Choose a time on the hour or at half past"));
+        // The clock stands at 07:00 today (setUp): a time already gone today is refused, a later one is fine.
+        moveClockTo(today, 11);
+        book(token, bank, today, "11:00").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.visitTime").value("That time has already passed today. Choose a later time or another day"));
+        moveClockTo(today, 7);
+        Map<String, Object> noBank = new HashMap<>(Map.of("bookingDate", today.plusDays(1).toString(), "visitTime", "09:00"));
         postBooking(token, noBank).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.bloodBankId").exists());
         BloodBank missing = new BloodBank();
         missing.setId(UUID.randomUUID());
-        book(token, missing, today.plusDays(1), "MORNING").andExpect(status().isNotFound());
+        book(token, missing, today.plusDays(1), "09:00").andExpect(status().isNotFound());
 
-        book(token, bank, today.plusDays(30), "MORNING").andExpect(status().isCreated());
-        book(token, otherBank, today.plusDays(2), "AFTERNOON").andExpect(status().isConflict());
+        book(token, bank, today.plusDays(30), "09:00").andExpect(status().isCreated());
+        book(token, otherBank, today.plusDays(2), "14:00").andExpect(status().isConflict());
         flush();
 
         assertThat(bookingRepository.findByDonorIdOrderByCreatedAtAsc(donor.getId())).singleElement()
@@ -171,7 +184,7 @@ class DonationBookingIT {
     @Test
     void anIneligibleOrSuspendedDonorAndEveryOtherRoleAreRefused() throws Exception {
         Donor recovering = donor("Recovering Donor", LocalDate.now().minusDays(10));
-        book(signIn(recovering.getUser()), bank, today.plusDays(1), "MORNING").andExpect(status().isConflict())
+        book(signIn(recovering.getUser()), bank, today.plusDays(1), "09:00").andExpect(status().isConflict())
             .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("You can book a donation from")));
 
         Donor suspended = donor("Suspended Donor", null);
@@ -180,10 +193,10 @@ class DonationBookingIT {
         userRepository.save(suspended.getUser());
         flush();
         // A suspended account's token stops working at once (the filter leaves it unauthenticated).
-        book(suspendedToken, bank, today.plusDays(1), "MORNING").andExpect(status().isUnauthorized());
+        book(suspendedToken, bank, today.plusDays(1), "09:00").andExpect(status().isUnauthorized());
 
         for (String token : List.of(staffToken, hospitalToken, adminToken)) {
-            book(token, bank, today.plusDays(1), "MORNING").andExpect(status().isForbidden());
+            book(token, bank, today.plusDays(1), "09:00").andExpect(status().isForbidden());
             mockMvc.perform(get("/api/bookings/me").header("Authorization", bearer(token))).andExpect(status().isForbidden());
         }
         flush();
@@ -199,7 +212,7 @@ class DonationBookingIT {
         Donor donor = donor("Mariama Bangura", null);
         String token = signIn(donor.getUser());
         Donor someoneElse = donor("Someone Else", null);
-        book(token, bank, today, "MORNING").andExpect(status().isCreated());
+        book(token, bank, today, "09:00").andExpect(status().isCreated());
 
         // There is no booking id in the address: another donor can only ever reach their own (none).
         cancel(signIn(someoneElse.getUser())).andExpect(status().isNotFound());
@@ -208,17 +221,17 @@ class DonationBookingIT {
         flush();
 
         assertThat(messages(staff, NotificationType.DONATION_BOOKING_CANCELLED)).containsExactly(
-            "Mariama Bangura cancelled their donation booking for " + DATE.format(today) + ", morning.");
+            "Mariama Bangura cancelled their donation booking for " + DATE.format(today) + " at 9:00 am.");
         mockMvc.perform(get("/api/bookings/me").header("Authorization", bearer(token))).andExpect(status().isNoContent());
         // The booking is closed, so a new one may be made.
-        book(token, otherBank, today.plusDays(1), "AFTERNOON").andExpect(status().isCreated());
+        book(token, otherBank, today.plusDays(1), "14:00").andExpect(status().isCreated());
     }
 
     @Test
     void aBookingCannotBeCancelledOnceItsDateHasPassed() throws Exception {
         Donor donor = donor("Late Canceller", null);
         String token = signIn(donor.getUser());
-        book(token, bank, today, "AFTERNOON").andExpect(status().isCreated());
+        book(token, bank, today, "14:00").andExpect(status().isCreated());
         flush();
 
         clock.advance(Duration.ofDays(1));
@@ -234,7 +247,7 @@ class DonationBookingIT {
     @Test
     void aDonationAtTheBookedBankMarksTheBookingAttendedAndLinksIt() throws Exception {
         Donor donor = donor("Attending Donor", null);
-        book(signIn(donor.getUser()), bank, today, "MORNING").andExpect(status().isCreated());
+        book(signIn(donor.getUser()), bank, today, "09:00").andExpect(status().isCreated());
 
         JsonNode receipt = json(recordDonation(staffToken, donor).andExpect(status().isCreated()).andReturn());
         flush();
@@ -249,7 +262,7 @@ class DonationBookingIT {
     @Test
     void aDonationAtAnotherBankCancelsTheBookingAndTellsTheBookedBankOnly() throws Exception {
         Donor donor = donor("Elsewhere Donor", null);
-        book(signIn(donor.getUser()), bank, today.plusDays(5), "AFTERNOON").andExpect(status().isCreated());
+        book(signIn(donor.getUser()), bank, today.plusDays(5), "14:00").andExpect(status().isCreated());
 
         recordDonation(otherStaffToken, donor).andExpect(status().isCreated());
         flush();
@@ -259,7 +272,7 @@ class DonationBookingIT {
         assertThat(booking.getDonation()).isNull();
         assertThat(messages(staff, NotificationType.DONATION_BOOKING_CANCELLED)).containsExactly(
             "Elsewhere Donor's donation booking for " + DATE.format(today.plusDays(5))
-                + ", afternoon was cancelled automatically: they have since donated at another blood bank.");
+                + " at 2:00 pm was cancelled automatically: they have since donated at another blood bank.");
         assertThat(messages(otherStaff, NotificationType.DONATION_BOOKING_CANCELLED)).isEmpty();
     }
 
@@ -274,13 +287,13 @@ class DonationBookingIT {
         donorRepository.save(morningToday);
         Donor cancelled = donor("Cancelled Visit", null);
         Donor elsewhere = donor("Other Bank Visit", null);
-        book(signIn(afternoonToday.getUser()), bank, today, "AFTERNOON").andExpect(status().isCreated());
-        book(signIn(morningTomorrow.getUser()), bank, today.plusDays(1), "MORNING").andExpect(status().isCreated());
-        book(signIn(morningToday.getUser()), bank, today, "MORNING").andExpect(status().isCreated());
+        book(signIn(afternoonToday.getUser()), bank, today, "14:00").andExpect(status().isCreated());
+        book(signIn(morningTomorrow.getUser()), bank, today.plusDays(1), "09:00").andExpect(status().isCreated());
+        book(signIn(morningToday.getUser()), bank, today, "09:00").andExpect(status().isCreated());
         String cancelledToken = signIn(cancelled.getUser());
-        book(cancelledToken, bank, today.plusDays(2), "MORNING").andExpect(status().isCreated());
+        book(cancelledToken, bank, today.plusDays(2), "09:00").andExpect(status().isCreated());
         cancel(cancelledToken).andExpect(status().isOk());
-        book(signIn(elsewhere.getUser()), otherBank, today.plusDays(1), "MORNING").andExpect(status().isCreated());
+        book(signIn(elsewhere.getUser()), otherBank, today.plusDays(1), "09:00").andExpect(status().isCreated());
         flush();
 
         JsonNode rows = upcoming(staffToken);
@@ -308,15 +321,15 @@ class DonationBookingIT {
     void theReminderGoesOnceTheDayBeforeAndTheStartupCatchUpSendsADueOne() throws Exception {
         Donor tomorrow = donor("Tomorrow Donor", null);
         Donor later = donor("Later Donor", null);
-        book(signIn(tomorrow.getUser()), bank, today.plusDays(1), "MORNING").andExpect(status().isCreated());
-        book(signIn(later.getUser()), otherBank, today.plusDays(2), "AFTERNOON").andExpect(status().isCreated());
+        book(signIn(tomorrow.getUser()), bank, today.plusDays(1), "09:00").andExpect(status().isCreated());
+        book(signIn(later.getUser()), otherBank, today.plusDays(2), "14:00").andExpect(status().isCreated());
         flush();
 
         job.runBookings();
         job.runBookings();
         flush();
         assertThat(messages(tomorrow.getUser(), NotificationType.DONATION_BOOKING_REMINDER))
-            .containsExactly("Your donation at " + bank.getName() + " is tomorrow morning.");
+            .containsExactly("Your donation at " + bank.getName() + " is tomorrow at 9:00 am.");
         assertThat(messages(later.getUser(), NotificationType.DONATION_BOOKING_REMINDER)).isEmpty();
 
         // The next day the server starts at 09:00, after the 06:00 run it missed: the catch-up sends the due one.
@@ -324,14 +337,14 @@ class DonationBookingIT {
         job.catchUpOnStartup();
         flush();
         assertThat(messages(later.getUser(), NotificationType.DONATION_BOOKING_REMINDER))
-            .containsExactly("Your donation at " + otherBank.getName() + " is tomorrow afternoon.");
+            .containsExactly("Your donation at " + otherBank.getName() + " is tomorrow at 2:00 pm.");
         assertThat(messages(tomorrow.getUser(), NotificationType.DONATION_BOOKING_REMINDER)).hasSize(1);
     }
 
     @Test
     void aSuspendedDonorGetsNoReminder() throws Exception {
         Donor donor = donor("Suspended Before Visit", null);
-        book(signIn(donor.getUser()), bank, today.plusDays(1), "MORNING").andExpect(status().isCreated());
+        book(signIn(donor.getUser()), bank, today.plusDays(1), "09:00").andExpect(status().isCreated());
         donor.getUser().setStatus(AccountStatus.SUSPENDED);
         userRepository.save(donor.getUser());
         flush();
@@ -352,12 +365,12 @@ class DonationBookingIT {
 
         // 05:00: one visit booked for tomorrow before today's run; 06:00 run; 10:00: another booked for tomorrow.
         moveClockTo(today, 5);
-        book(earlyToken, bank, today.plusDays(1), "MORNING").andExpect(status().isCreated());
+        book(earlyToken, bank, today.plusDays(1), "09:00").andExpect(status().isCreated());
         flush();
         moveClockTo(today, 6);
         job.runBookings();
         moveClockTo(today, 10);
-        book(lateToken, bank, today.plusDays(1), "AFTERNOON").andExpect(status().isCreated());
+        book(lateToken, bank, today.plusDays(1), "14:00").andExpect(status().isCreated());
         flush();
         assertThat(messages(late.getUser(), NotificationType.DONATION_BOOKING_REMINDER))
             .as("no day-before reminder for a booking made after the run").isEmpty();
@@ -370,16 +383,16 @@ class DonationBookingIT {
         flush();
 
         assertThat(messages(late.getUser(), NotificationType.DONATION_BOOKING_REMINDER))
-            .containsExactly("Your donation at " + bank.getName() + " is today, afternoon.");
+            .containsExactly("Your donation at " + bank.getName() + " is today at 2:00 pm.");
         assertThat(messages(early.getUser(), NotificationType.DONATION_BOOKING_REMINDER))
             .as("the early booker had the day-before reminder only, never a second")
-            .containsExactly("Your donation at " + bank.getName() + " is tomorrow morning.");
+            .containsExactly("Your donation at " + bank.getName() + " is tomorrow at 9:00 am.");
     }
 
     @Test
     void aSuspendedDonorGetsNoTodayReminderEither() throws Exception {
         Donor donor = donor("Suspended On The Day", null);
-        book(signIn(donor.getUser()), bank, today, "MORNING").andExpect(status().isCreated());
+        book(signIn(donor.getUser()), bank, today, "09:00").andExpect(status().isCreated());
         donor.getUser().setStatus(AccountStatus.SUSPENDED);
         userRepository.save(donor.getUser());
         flush();
@@ -397,7 +410,7 @@ class DonationBookingIT {
     void suspendingADonorCancelsTheirOpenVisitTellsTheBankAndReactivationDoesNotRestoreIt() throws Exception {
         Donor donor = donor("Suspended Booker", null);
         String token = signIn(donor.getUser());
-        book(token, bank, today.plusDays(4), "MORNING").andExpect(status().isCreated());
+        book(token, bank, today.plusDays(4), "09:00").andExpect(status().isCreated());
         flush();
 
         setStatus(donor.getUser(), "SUSPENDED").andExpect(status().isOk());
@@ -408,7 +421,7 @@ class DonationBookingIT {
         assertThat(booking.getClosedAt()).isNotNull();
         assertThat(messages(staff, NotificationType.DONATION_BOOKING_CANCELLED)).containsExactly(
             "Suspended Booker's donation booking for " + DATE.format(today.plusDays(4))
-                + ", morning was cancelled because the donor's account was suspended.");
+                + " at 9:00 am was cancelled because the donor's account was suspended.");
         assertThat(messages(suspendedStaff, NotificationType.DONATION_BOOKING_CANCELLED)).isEmpty();
         assertThat(messages(otherStaff, NotificationType.DONATION_BOOKING_CANCELLED)).isEmpty();
         assertThat(upcoming(staffToken)).isEmpty();
@@ -438,8 +451,8 @@ class DonationBookingIT {
         Donor past = donor("Missed Donor", null);
         Donor current = donor("Current Donor", null);
         String pastToken = signIn(past.getUser());
-        book(pastToken, bank, today, "MORNING").andExpect(status().isCreated());
-        book(signIn(current.getUser()), bank, today.plusDays(1), "AFTERNOON").andExpect(status().isCreated());
+        book(pastToken, bank, today, "09:00").andExpect(status().isCreated());
+        book(signIn(current.getUser()), bank, today.plusDays(1), "14:00").andExpect(status().isCreated());
         flush();
 
         clock.advance(Duration.ofDays(1));
@@ -455,8 +468,8 @@ class DonationBookingIT {
 
     // ---------- helpers ----------
 
-    private ResultActions book(String token, BloodBank at, LocalDate date, String timeOfDay) throws Exception {
-        return postBooking(token, Map.of("bloodBankId", at.getId().toString(), "bookingDate", date.toString(), "timeOfDay", timeOfDay));
+    private ResultActions book(String token, BloodBank at, LocalDate date, String visitTime) throws Exception {
+        return postBooking(token, Map.of("bloodBankId", at.getId().toString(), "bookingDate", date.toString(), "visitTime", visitTime));
     }
 
     private ResultActions postBooking(String token, Map<String, Object> body) throws Exception {

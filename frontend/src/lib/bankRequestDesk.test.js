@@ -76,17 +76,18 @@ test("the units box steps between 1 and the most this bank can give", () => {
 test("visits are counted for today and the week, and grouped by day", () => {
   const now = new Date("2026-12-10T09:00:00Z");
   const visits = [
-    { id: "v1", bookingDate: "2026-12-10", timeOfDay: "MORNING", donorName: "Aminata", bloodType: "O+" },
-    { id: "v2", bookingDate: "2026-12-10", timeOfDay: "AFTERNOON", donorName: "Ibrahim", bloodType: null },
-    { id: "v3", bookingDate: "2026-12-11", timeOfDay: "MORNING", donorName: "Fatmata", bloodType: "A-" },
-    { id: "v4", bookingDate: "2026-12-20", timeOfDay: "AFTERNOON", donorName: "Mohamed", bloodType: "B+" },
+    { id: "v1", bookingDate: "2026-12-10", visitTime: "09:00", donorName: "Aminata", bloodType: "O+" },
+    { id: "v2", bookingDate: "2026-12-10", visitTime: "14:30", donorName: "Ibrahim", bloodType: null },
+    { id: "v3", bookingDate: "2026-12-11", visitTime: "08:00", donorName: "Fatmata", bloodType: "A-" },
+    { id: "v4", bookingDate: "2026-12-20", visitTime: "12:00", donorName: "Mohamed", bloodType: "B+" },
   ];
   assert.deepEqual(visitTotals(visits, now), { today: 2, week: 3, all: 4 });
   const days = visitsByDay(visits, now);
   assert.deepEqual(days.map((d) => [d.label, d.count, d.isToday]), [
     ["Today", "2 visits", true], ["Tomorrow", "1 visit", false], ["Sun 20 Dec", "1 visit", false],
   ]);
-  assert.deepEqual(visitDetails(visits[1]), { half: "Afternoon", group: "?", groupLabel: "Blood group not recorded yet" });
-  assert.deepEqual(visitDetails(visits[0]), { half: "Morning", group: "O+", groupLabel: "Blood group O+" });
+  assert.deepEqual(visitDetails(visits[1]), { time: "2:30 pm", period: "afternoon", group: "?", groupLabel: "Blood group not recorded yet" });
+  assert.deepEqual(visitDetails(visits[0]), { time: "9:00 am", period: "morning", group: "O+", groupLabel: "Blood group O+" });
+  assert.equal(visitDetails(visits[3]).period, "afternoon", "noon counts as afternoon");
   assert.deepEqual(visitsByDay([], now), []);
 });

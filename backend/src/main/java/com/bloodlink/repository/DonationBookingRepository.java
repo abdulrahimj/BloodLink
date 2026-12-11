@@ -26,13 +26,13 @@ public interface DonationBookingRepository extends JpaRepository<DonationBooking
         """)
     Optional<DonationBooking> findOpenByDonorId(@Param("donorId") UUID donorId);
 
-    /** A bank's open bookings from :today on, donor and account fetched; sorted by date then morning first. */
+    /** A bank's open bookings from :today on, donor and account fetched; sorted by date then time. */
     @Query("""
         select b from DonationBooking b join fetch b.donor d join fetch d.user
          where b.bloodBank.id = :bloodBankId and b.status = com.bloodlink.domain.enums.BookingStatus.BOOKED
            and b.bookingDate >= :today
          order by b.bookingDate asc,
-                  case when b.timeOfDay = com.bloodlink.domain.enums.BookingTimeOfDay.MORNING then 0 else 1 end asc,
+                  b.visitTime asc,
                   b.createdAt asc, b.id asc
         """)
     List<DonationBooking> findUpcomingForBank(@Param("bloodBankId") UUID bloodBankId, @Param("today") LocalDate today);

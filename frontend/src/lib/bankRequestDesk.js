@@ -6,7 +6,7 @@
  */
 
 import { shortDate } from "./bankDashboard.js";
-import { addDays, utcToday } from "./donationBooking.js";
+import { addDays, utcToday, visitTimeLabel } from "./donationBooking.js";
 import { requestProgress } from "./bloodRequestDesk.js";
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -128,7 +128,7 @@ export function visitTotals(visits, now = new Date()) {
 }
 
 /**
- * The visits grouped by day, in the server's order (date, then morning first, Business Rule 29), each day headed
+ * The visits grouped by day, in the server's order (date, then time, Business Rule 29), each day headed
  * "Today", "Tomorrow" or "Fri 12 Dec", with how many are booked that day.
  */
 export function visitsByDay(visits, now = new Date()) {
@@ -147,10 +147,14 @@ export function visitsByDay(visits, now = new Date()) {
   return days.map((day) => ({ ...day, count: plural(day.visits.length, "visit") }));
 }
 
-/** A visit's half-day and blood group, worded for its row. */
+/**
+ * A visit's time and blood group, worded for its card: the time ("9:30 am") and whether it falls in the morning or the
+ * afternoon, which only picks the chip's colour and icon.
+ */
 export function visitDetails(visit) {
   return {
-    half: visit.timeOfDay === "AFTERNOON" ? "Afternoon" : "Morning",
+    time: visitTimeLabel(visit.visitTime),
+    period: visit.visitTime && visit.visitTime >= "12:00" ? "afternoon" : "morning",
     group: visit.bloodType ?? "?",
     groupLabel: visit.bloodType ? `Blood group ${visit.bloodType}` : "Blood group not recorded yet",
   };

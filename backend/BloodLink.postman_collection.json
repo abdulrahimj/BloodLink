@@ -1695,9 +1695,9 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"bloodBankId\": \"{{makeniBloodBankId}}\",\n  \"bookingDate\": \"2026-11-05\",\n  \"timeOfDay\": \"MORNING\"\n}"
+              "raw": "{\n  \"bloodBankId\": \"{{makeniBloodBankId}}\",\n  \"bookingDate\": \"2026-11-05\",\n  \"visitTime\": \"09:30\"\n}"
             },
-            "description": "DONOR only (any other role 403). Change `bookingDate` to a date from today to today + 30. 201 with the booking; the bank's active staff get DONATION_BOOKED. 409 if the donor is not eligible today (it names the date they may book from) or already has an open booking; 400 on `bookingDate` outside the window, on `timeOfDay` other than MORNING/AFTERNOON; 404 for an unknown bank."
+            "description": "DONOR only (any other role 403). Change `bookingDate` to a date from today to today + 30. 201 with the booking; the bank's active staff get DONATION_BOOKED. 409 if the donor is not eligible today (it names the date they may book from) or already has an open booking; 400 on `bookingDate` outside the window, on `visitTime` not a half-hour slot from 08:00 to 16:00 (\"HH:mm\", UTC) or already past today; 404 for an unknown bank."
           }
         },
         {
@@ -1770,7 +1770,7 @@
                 "value": "Bearer {{bankStaffToken}}"
               }
             ],
-            "description": "The caller's own bank's BOOKED visits dated today or later, by date then morning first: `{ id, bookingDate, timeOfDay, donorName, bloodType }` (`bloodType` null when not recorded). Active blood bank staff only; ADMIN, hospital staff and donors 403."
+            "description": "The caller's own bank's BOOKED visits dated today or later, by date then time: `{ id, bookingDate, visitTime, donorName, bloodType }` (`bloodType` null when not recorded). Active blood bank staff only; ADMIN, hospital staff and donors 403."
           }
         }
       ]

@@ -1,10 +1,12 @@
 package com.bloodlink.booking.dto;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
 import java.util.UUID;
 
 import com.bloodlink.domain.DonationBooking;
-import com.bloodlink.domain.enums.BookingTimeOfDay;
 
 /**
  * One upcoming visit on the Blood Bank Dashboard (Business Rule 29): deliberately narrow, no phone or address.
@@ -12,7 +14,8 @@ import com.bloodlink.domain.enums.BookingTimeOfDay;
 public record UpcomingBookingResponse(
     UUID id,
     LocalDate bookingDate,
-    BookingTimeOfDay timeOfDay,
+    /** "09:30". */
+    @JsonFormat(pattern = "HH:mm") LocalTime visitTime,
     String donorName,
     /** The donor's profile group, or null when none is recorded yet (Business Rule 28). */
     String bloodType
@@ -23,7 +26,7 @@ public record UpcomingBookingResponse(
         return new UpcomingBookingResponse(
             booking.getId(),
             booking.getBookingDate(),
-            booking.getTimeOfDay(),
+            booking.getVisitTime(),
             booking.getDonor().getUser().getFullName(),
             booking.getDonor().getBloodType() == null ? null : booking.getDonor().getBloodType().getLabel()
         );

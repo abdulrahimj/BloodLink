@@ -3,9 +3,9 @@
 
 import { apiRequest } from './client.js';
 
-/** POST /api/bookings: { bloodBankId, bookingDate "YYYY-MM-DD", timeOfDay MORNING|AFTERNOON } -> the booking. */
-export function createBooking({ bloodBankId, bookingDate, timeOfDay }) {
-  return apiRequest('/api/bookings', { method: 'POST', body: { bloodBankId, bookingDate, timeOfDay } });
+/** POST /api/bookings: { bloodBankId, bookingDate "YYYY-MM-DD", visitTime "HH:mm" (08:00-16:00, half-hourly) } -> the booking. */
+export function createBooking({ bloodBankId, bookingDate, visitTime }) {
+  return apiRequest('/api/bookings', { method: 'POST', body: { bloodBankId, bookingDate, visitTime } });
 }
 
 /** GET /api/bookings/me: the donor's open booking, or null when there is none (204). */

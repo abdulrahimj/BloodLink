@@ -46,7 +46,8 @@ public record BankDashboardResponse(
         long visitsToday,
         /** The first booked visit after today, or null. */
         LocalDate nextVisitDate,
-        String nextVisitTimeOfDay,
+        /** Its time, "09:30" (Business Rule 29). */
+        String nextVisitTime,
         long registeredDonors,
         long eligibleDonors,
         /** Every donation ever recorded at this bank, to today (the Donations card's figure); appended last. */

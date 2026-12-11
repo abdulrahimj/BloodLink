@@ -2,11 +2,13 @@ package com.bloodlink.booking.dto;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
 import java.util.UUID;
 
 import com.bloodlink.domain.DonationBooking;
 import com.bloodlink.domain.enums.BookingStatus;
-import com.bloodlink.domain.enums.BookingTimeOfDay;
 
 /**
  * A donor's own booking (Business Rule 29), as the Donor Portal's booking card shows it.
@@ -16,7 +18,8 @@ public record BookingResponse(
     UUID bloodBankId,
     String bloodBankName,
     LocalDate bookingDate,
-    BookingTimeOfDay timeOfDay,
+    /** "09:30". */
+    @JsonFormat(pattern = "HH:mm") LocalTime visitTime,
     BookingStatus status,
     Instant createdAt
 ) {
@@ -28,7 +31,7 @@ public record BookingResponse(
             booking.getBloodBank().getId(),
             booking.getBloodBank().getName(),
             booking.getBookingDate(),
-            booking.getTimeOfDay(),
+            booking.getVisitTime(),
             booking.getStatus(),
             booking.getCreatedAt()
         );

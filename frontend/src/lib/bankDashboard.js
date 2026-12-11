@@ -5,6 +5,7 @@
 
 import { stockColumns, waitedFor } from "./hospitalDashboard.js";
 import { monthOnly, withShares } from "./reportCharts.js";
+import { visitTimeLabel } from "./donationBooking.js";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -25,13 +26,14 @@ function daysBetween(fromIso, toIso) {
 }
 
 /**
- * When the next visit is, short enough for a summary card: "tomorrow morning" (or afternoon) when it is tomorrow,
- * otherwise the day alone ("Fri 12 Dec"); Requests & Visits lists the half-day of every visit.
+ * When the next visit is, short enough for a summary card: "tomorrow at 9:30 am" when it is tomorrow, otherwise the day
+ * and time ("Fri 12 Dec, 9:30 am"); Requests & Visits lists the time of every visit.
  */
-export function nextVisitText(date, timeOfDay, today) {
+export function nextVisitText(date, visitTime, today) {
   if (!date) return null;
-  if (today && daysBetween(today, date) === 1) return `tomorrow ${timeOfDay === "AFTERNOON" ? "afternoon" : "morning"}`;
-  return shortDate(date);
+  const time = visitTime ? visitTimeLabel(visitTime) : "";
+  if (today && daysBetween(today, date) === 1) return time ? `tomorrow at ${time}` : "tomorrow";
+  return time ? `${shortDate(date)}, ${time}` : shortDate(date);
 }
 
 /** The Total Donations card's note: the donations recorded this month ("12 this month"), or "None this month yet". */
@@ -53,10 +55,10 @@ export function bankDashboardCards(overview) {
   const cards = overview?.cards ?? {};
   const emergencies = cards.openEmergencies ?? 0;
   const open = cards.openRequests ?? 0;
-  const next = nextVisitText(cards.nextVisitDate, cards.nextVisitTimeOfDay, overview?.today);
+  const next = nextVisitText(cards.nextVisitDate, cards.nextVisitTime, overview?.today);
   const today = cards.visitsToday ?? 0;
 
-  // Today's count first; then the next day with a visit, without its half-day when today's already take the room.
+  // Today's count first; then the next day with a visit, without its time when today's already take the room.
   let visitsNote = "None booked";
   if (today > 0) {
     const nextDay = cards.nextVisitDate && overview?.today && daysBetween(overview.today, cards.nextVisitDate) === 1

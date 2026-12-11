@@ -276,7 +276,7 @@ and a trigger could not see an uncommitted concurrent one; the pessimistic row l
 | donor_id | UUID, FK -> Donor |
 | blood_bank_id | UUID, FK -> BloodBank |
 | booking_date | date — today to today + 30 (UTC) when booked, checked in code |
-| time_of_day | enum: MORNING, AFTERNOON (DB CHECK) |
+| visit_time | time — when the visit starts: on the hour or half past, 08:00 to 16:00 (DB CHECK `donation_bookings_visit_time_slot`). Replaced the MORNING/AFTERNOON `time_of_day` in V40, which gave existing bookings 09:00 and 14:00 |
 | status | enum: BOOKED, CANCELLED, ATTENDED, MISSED (DB CHECK) |
 | donation_id | UUID, FK -> Donation, nullable, unique — set exactly when ATTENDED (DB CHECK) |
 | created_at | timestamp |
@@ -1536,17 +1536,22 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Known limits:** the confirmation is a yes/no flag, not "I confirm replacing A+": if another staff member
       changes the profile between the lookup and a confirmed submit, the confirmed donation still replaces it (both
       changes are audited). A donor is not notified when their group is set or changed.
-29. **An eligible donor books a donation visit: one blood bank, one date, morning or afternoon.** The project owner's
-    decisions, final. No exact times and no capacity limits; **a booking never changes stock.** Schema: `V27`
-    (`donation_bookings`, three notification types). Package `com.bloodlink.booking` (`DonationBookingService`).
+29. **An eligible donor books a donation visit: one blood bank, one date and one time.** The project owner's
+    decisions. No capacity limits; **a booking never changes stock.** Schema: `V27`
+    (`donation_bookings`, three notification types) and `V40` (an exact time replaced "morning or afternoon", December
+    2026, the project owner's request: a half-day was too broad). Package `com.bloodlink.booking` (`DonationBookingService`).
     "Today" is the UTC date from the injected `Clock` everywhere in this rule.
     - **Who may book: ACTIVE donors ELIGIBLE TODAY** (Business Rule 2, `Donor.isEligibleToDonate()`). The Donor Portal
       shows "Book a Donation" only to an eligible donor without an open booking; the server refuses anyway: an
       ineligible donor is a 409 naming the date they may book from, a suspended one is a 401 at the filter (and a 403
       in the service), any other role a 403 (SecurityConfig `/api/bookings/**` DONOR only, and the service).
-    - **What: `POST /api/bookings` `{ bloodBankId, bookingDate, timeOfDay }`** → 201. The date must be today to today
-      + 30 (`MAX_DAYS_AHEAD`), else a 400 on `bookingDate`; `timeOfDay` MORNING or AFTERNOON, else a 400 on it; an
-      unknown bank a 404. **One open booking per donor:** a second is a 409 (and V27's partial unique index guards
+    - **What: `POST /api/bookings` `{ bloodBankId, bookingDate, visitTime }`** → 201. The date must be today to today
+      + 30 (`MAX_DAYS_AHEAD`), else a 400 on `bookingDate`. `visitTime` is "HH:mm", 24-hour, Sierra Leone time (UTC):
+      **every half hour from 08:00 to 16:00**, and for a visit today later than now — one rule, `VisitTimes`
+      (`com.bloodlink.booking`), held in the database too by V40's CHECK. A 400 on `visitTime` otherwise: "Choose a
+      time" (missing or not a time), "Choose a time between 8:00 am and 4:00 pm", "Choose a time on the hour or at half
+      past", "That time has already passed today. Choose a later time or another day". Any number of donors may book the
+      same time (no capacity limits). An unknown bank a 404. **One open booking per donor:** a second is a 409 (and V27's partial unique index guards
       it); the donor row is write-locked (`DonorRepository.findByUserIdForUpdate`, the lock Record Donation takes) so
       booking, cancelling and a donation for one donor never interleave. An open booking whose date has already
       passed (the daily job has not reached it yet) is closed as MISSED instead of blocking the new one.
@@ -1562,23 +1567,27 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       otherwise CANCELLED, and the booked bank's staff are told ("…was cancelled automatically: they have since donated
       at another blood bank.") — whatever the booking's date.
     - **Staff list: `GET /api/bookings/upcoming`** → the caller's bank's BOOKED visits dated today or later, by date
-      then morning first: date, half-day, donor name and profile blood group (null → "Not recorded" on screen). Active
+      then time: date, time ("09:30"), donor name and profile blood group (null → "Not recorded" on screen). Active
       BLOOD_BANK_STAFF of that bank only, through `ActingBankResolver.resolveForStockChange` before anything is read
       (ADMIN, hospital staff and donors 403). Shown on Requests & Visits as "Upcoming Donation Visits" (Business Rule 44).
     - **Notifications** (each a row first, pushed after commit; `source_blood_bank_id` is the booked bank):
-      DONATION_BOOKED ("Aminata Kamara booked a donation for 31 Oct 2026, morning.") and DONATION_BOOKING_CANCELLED
-      ("… cancelled their donation booking for 31 Oct 2026, morning.") to the bank's ACTIVE staff;
-      DONATION_BOOKING_REMINDER ("Your donation at X is tomorrow morning." / "… is today, morning.") to the ACTIVE donor.
+      DONATION_BOOKED ("Aminata Kamara booked a donation for 31 Oct 2026 at 9:30 am.") and DONATION_BOOKING_CANCELLED
+      ("… cancelled their donation booking for 31 Oct 2026 at 9:30 am.") to the bank's ACTIVE staff;
+      DONATION_BOOKING_REMINDER ("Your donation at X is tomorrow at 9:30 am." / "… is today at 9:30 am.") to the ACTIVE
+      donor. Every notice words the time the same way (`VisitTimes.inWords`, twin of `lib/donationBooking.js`
+      `visitTimeLabel`). Notices sent before V40 keep their old wording.
     - **The daily job** (`BatchExpiryNotificationJob.runBookings`, after the expiry notices, same 06:00 UTC schedule and
       same startup catch-up): marks every BOOKED visit dated before today MISSED (one bulk update, no notification),
       then reminds every BOOKED visit whose `reminder_sent_at` is null and is dated **tomorrow** ("is tomorrow
-      morning.") or **today** ("is today, morning." — a visit booked after that day's run for the next day, or whose
+      at 9:30 am.") or **today** ("is today at 9:30 am." — a visit booked after that day's run for the next day, or whose
       day-before run never happened). **Once per booking, so never both:**
       `reminder_sent_at` is stamped by a conditional update (`… where reminder_sent_at is null`) before the notice is
       written, so a second run or a second server sends nothing; a suspended donor is skipped and not stamped. Each
       step is its own transaction and a failure is logged without stopping the other.
     - **Frontend.** Donor Portal: "Book a Donation" opens a form (blood bank list, date limited to today..+30 in UTC,
-      Morning/Afternoon, then "Book a donation at X on 31 Oct 2026, morning?"); after booking, the dashboard's Recovery &
+      a Time menu of the half-hour slots grouped Morning and Afternoon, today's past ones greyed out and "No times left
+      today" after 4:00 pm, under it "Sierra Leone time. Please arrive a few minutes early."; then "Donate at X on 31 Oct
+      2026 at 9:30 am?"; choosing another date clears a time that date no longer offers); after booking, the dashboard's Recovery &
       Eligibility panel shows the visit with Cancel visit and a confirmation ("Cancel this visit?", Business Rule 42). A 409 re-reads the profile and booking.
       Bell dots: booked green, cancelled navy, reminder amber. Blood bank staff see the visits on Requests & Visits
       (Business Rule 44): Upcoming donation visits (grouped by day, then scrolling; empty: "No visits booked") beside Incoming
@@ -2177,7 +2186,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       - **Recovery & Eligibility**, a large panel: a ring (the share of the 90 days passed and the days left, or a green tick
         once eligible), a line of words, a timeline (last donation, today, eligible from), a care tip, and the **Donate** button
         (Business Rule 29's booking form) while eligible with no visit booked. Once one is booked, the same place shows it:
-        "Visit booked", the date and half-day, the bank, and Cancel visit with a short confirmation ("Cancel this visit?",
+        "Visit booked", the date and time, the bank, and Cancel visit with a short confirmation ("Cancel this visit?",
         Keep it / Yes, cancel); this replaced the Next Visit card. A donor who never
         gave sees "You can donate now" and three steps (book, tested, give). Eligibility is the server's `eligibilityStatus`
         and `eligibleSince` (Business Rule 2); the browser only counts the days between, in UTC.
@@ -2286,7 +2295,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
         every donation recorded here to today, appended last), by `donation_date`; units this bank has given to hospital
         requests in all and this UTC month (`unitsIssuedTotal`, `unitsIssuedThisMonth`, appended last: the sum of its
         contributions' `units_contributed`, Business Rule 20);
-        BOOKED visits dated today or later, today's, and the first one after today with its half-day (Business Rule 29);
+        BOOKED visits dated today or later, today's, and the first one after today with its time (Business Rule 29; the Upcoming Visits card reads "Next: Fri 12 Dec, 9:30 am" or "Next: tomorrow at 9:30 am");
         its roster (Business Rule 21) and, of it, the donors Business Rule 2 lets give today (`Donor.eligibilityCutoff`).
       - `stock`: all eight groups' usable units with Business Rule 3's level.
       - `alerts`: expiring soon (usable batches with units expiring today to today + 28) and expired (past expiry, units
@@ -2346,8 +2355,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       once this bank has given to the request**, which the server refuses anyway, Business Rule 20) beside **Upcoming
       donation visits** (today, the next 7 days and all booked; the visits grouped under Today, Tomorrow or the date, each a small
       card in the request cards' style, December 2026: the soft navy border, a navy edge for today and grey for later days,
-      the blood group tile, the donor with "Blood group O+" or "Blood group not recorded yet" under the name, and Morning
-      (amber) or Afternoon (navy) as a chip on the right). Skeleton
+      the blood group tile, the donor with "Blood group O+" or "Blood group not recorded yet" under the name, and the
+      time ("9:30 am") as a chip on the right, amber with a sun before noon, navy with a sunset from noon). Skeleton
       rows while loading, an error with Try again, and designed empty states. From 1025px the cards share the window and only
       the lists scroll; a narrow request card puts each row's units box and buttons under it; phones and tablets stack the
       cards, requests first. Checked at the six sizes above. The old dashboard's stock table is gone (Blood Inventory has it).

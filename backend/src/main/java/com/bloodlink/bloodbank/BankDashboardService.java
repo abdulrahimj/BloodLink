@@ -148,10 +148,10 @@ public class BankDashboardService {
              where b.blood_bank_id = :bank and b.status = 'BOOKED' and b.booking_date >= :today
             """);
         List<Object[]> next = rows(params, """
-            select b.booking_date, b.time_of_day
+            select b.booking_date, to_char(b.visit_time, 'HH24:MI')
               from donation_bookings b
              where b.blood_bank_id = :bank and b.status = 'BOOKED' and b.booking_date > :today
-             order by b.booking_date, case when b.time_of_day = 'MORNING' then 0 else 1 end, b.id
+             order by b.booking_date, b.visit_time, b.id
              limit 1
             """);
         // The roster (Business Rule 21) and, of it, the donors Business Rule 2 lets give today.

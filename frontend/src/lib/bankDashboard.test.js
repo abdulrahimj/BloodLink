@@ -18,7 +18,7 @@ const overview = {
   cards: {
     usableUnits: 1234, expiringSoonUnits: 20, openRequests: 3, openEmergencies: 2, unitsStillNeeded: 9,
     donationsThisMonth: 12, donationsLastMonth: 9, donationsTotal: 1480, unitsIssuedTotal: 2310, unitsIssuedThisMonth: 37, upcomingVisits: 5, visitsToday: 3,
-    nextVisitDate: "2026-12-11", nextVisitTimeOfDay: "AFTERNOON", registeredDonors: 40, eligibleDonors: 31,
+    nextVisitDate: "2026-12-11", nextVisitTime: "14:30", registeredDonors: 40, eligibleDonors: 31,
   },
   stock: [
     { bloodType: "O+", units: 45, status: "SUFFICIENT" },
@@ -41,9 +41,9 @@ const overview = {
 
 test("shortDate and nextVisitText read the server's dates in UTC", () => {
   assert.equal(shortDate("2026-12-12"), "Sat 12 Dec");
-  assert.equal(nextVisitText("2026-12-11", "AFTERNOON", "2026-12-10"), "tomorrow afternoon");
-  assert.equal(nextVisitText("2026-12-15", "MORNING", "2026-12-10"), "Tue 15 Dec");
-  assert.equal(nextVisitText(null, "MORNING", "2026-12-10"), null);
+  assert.equal(nextVisitText("2026-12-11", "14:30", "2026-12-10"), "tomorrow at 2:30 pm");
+  assert.equal(nextVisitText("2026-12-15", "09:00", "2026-12-10"), "Tue 15 Dec, 9:00 am");
+  assert.equal(nextVisitText(null, "09:00", "2026-12-10"), null);
 });
 
 test("unitsIssuedThisMonthNote gives this month's units, singular or plural, or says there are none yet", () => {
@@ -90,9 +90,9 @@ test("quiet cards say so rather than showing zeros alone", () => {
   assert.equal(cards[4].note, "None booked");
   assert.equal(cards[5].note, "None have given here yet");
   const one = bankDashboardCards({ today: "2026-12-10", cards: { openRequests: 1, openEmergencies: 1, unitsStillNeeded: 1,
-    visitsToday: 0, nextVisitDate: "2026-12-20", nextVisitTimeOfDay: "MORNING" } });
+    visitsToday: 0, nextVisitDate: "2026-12-20", nextVisitTime: "09:00" } });
   assert.equal(one[1].note, "1 emergency · 1 unit");
-  assert.equal(one[4].note, "Next: Sun 20 Dec");
+  assert.equal(one[4].note, "Next: Sun 20 Dec, 9:00 am");
   const calmRequests = bankDashboardCards({ cards: { openRequests: 2, openEmergencies: 0, unitsStillNeeded: 6 } });
   assert.equal(calmRequests[1].note, "6 units still needed");
 });

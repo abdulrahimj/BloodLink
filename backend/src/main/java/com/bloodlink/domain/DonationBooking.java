@@ -2,10 +2,10 @@ package com.bloodlink.domain;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.UUID;
 
 import com.bloodlink.domain.enums.BookingStatus;
-import com.bloodlink.domain.enums.BookingTimeOfDay;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -50,9 +50,9 @@ public class DonationBooking {
     @Column(name = "booking_date", nullable = false, updatable = false)
     private LocalDate bookingDate;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "time_of_day", nullable = false, length = 16, updatable = false)
-    private BookingTimeOfDay timeOfDay;
+    /** The time the visit starts, on the hour or half past, 08:00 to 16:00 (V40 CHECK; Business Rule 29). */
+    @Column(name = "visit_time", nullable = false, updatable = false)
+    private LocalTime visitTime;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 16)

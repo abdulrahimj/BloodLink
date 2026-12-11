@@ -114,11 +114,11 @@ class BankDashboardIT {
         donation(longAgo, bank, today.minusDays(200));
         donation(elsewhere, otherBank, today.minusDays(200));
 
-        // Visits: today morning, tomorrow afternoon, in five days; a cancelled one and the other bank's do not count.
-        booking(givenToday, bank, today, "MORNING", "BOOKED");
-        booking(givenLastMonth, bank, today.plusDays(1), "AFTERNOON", "BOOKED");
-        booking(longAgo, bank, today.plusDays(5), "MORNING", "BOOKED");
-        booking(elsewhere, bank, today.plusDays(1), "MORNING", "CANCELLED");
+        // Visits: today 9:00, tomorrow 14:30, in five days; a cancelled one and the other bank's do not count.
+        booking(givenToday, bank, today, "09:00", "BOOKED");
+        booking(givenLastMonth, bank, today.plusDays(1), "14:30", "BOOKED");
+        booking(longAgo, bank, today.plusDays(5), "09:00", "BOOKED");
+        booking(elsewhere, bank, today.plusDays(1), "08:00", "CANCELLED");
 
         // Requests: an emergency with 2 of 5 from the other bank, an older routine one, one this bank declined, one it
         // filled alone and one it shared.
@@ -163,7 +163,7 @@ class BankDashboardIT {
         assertThat(cards.upcomingVisits()).isEqualTo(3);
         assertThat(cards.visitsToday()).isEqualTo(1);
         assertThat(cards.nextVisitDate()).isEqualTo(today.plusDays(1));
-        assertThat(cards.nextVisitTimeOfDay()).isEqualTo("AFTERNOON");
+        assertThat(cards.nextVisitTime()).isEqualTo("14:30");
         assertThat(cards.registeredDonors()).isEqualTo(3);
         assertThat(cards.eligibleDonors()).isEqualTo(1);
 
@@ -276,13 +276,13 @@ class BankDashboardIT {
             .setParameter(1, donorId).setParameter(2, at.getId()).setParameter(3, date).executeUpdate();
     }
 
-    private void booking(UUID donorId, BloodBank at, LocalDate date, String timeOfDay, String status) {
+    private void booking(UUID donorId, BloodBank at, LocalDate date, String visitTime, String status) {
         entityManager.createNativeQuery("""
-                insert into donation_bookings (donor_id, blood_bank_id, booking_date, time_of_day, status, closed_at)
-                values (?1, ?2, ?3, ?4, ?5, case when ?5 = 'BOOKED' then null else now() end)
+                insert into donation_bookings (donor_id, blood_bank_id, booking_date, visit_time, status, closed_at)
+                values (?1, ?2, ?3, cast(?4 as time), ?5, case when ?5 = 'BOOKED' then null else now() end)
                 """)
             .setParameter(1, donorId).setParameter(2, at.getId()).setParameter(3, date)
-            .setParameter(4, timeOfDay).setParameter(5, status).executeUpdate();
+            .setParameter(4, visitTime).setParameter(5, status).executeUpdate();
     }
 
     private BloodRequest request(BloodType type, int units, UrgencyLevel urgency, RequestStatus status, Instant createdAt) {

@@ -38,7 +38,7 @@ import {
 } from "../lib/donationAppeals.js";
 import {
   bookingDateRange, bookingFormProblems, canCancelBooking, describeBookingQuestion, describeCancelQuestion,
-  timeOfDayLabel, utcToday,
+  noTimesLeft, utcToday, visitTimeChoices, visitTimeLabel,
 } from "../lib/donationBooking.js";
 
 /* BloodLink — Donor Portal: history, eligibility, booking a donation visit (Business Rule 29) and live appeals from
@@ -522,6 +522,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
           border: 1.5px solid var(--line); border-radius: 8px; background: #FBFBFC;
         }
         .dn-field select:focus, .dn-field input:focus { outline: none; border-color: var(--navy); background: #FFF; }
+        .dn-field-hint { font-size: 11.5px; color: var(--ink-muted); }
         .dn-field--choice { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
         .dn-field--choice legend { width: 100%; margin-bottom: 5px; }
         .dn-choice { display: flex; align-items: center; gap: 6px; font-size: clamp(12px, 1.55vh, 13.5px); font-weight: 600; cursor: pointer; }
@@ -1156,7 +1157,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
                       {booking ? (
                         <div className="dd-visit" aria-label="Your booked visit">
                           <span className="dd-booked"><CheckSmallIcon />Visit booked</span>
-                          <div className="dd-visit-when">{formatDay(booking.bookingDate)} · {timeOfDayLabel(booking.timeOfDay)}</div>
+                          <div className="dd-visit-when">{formatDay(booking.bookingDate)} · {visitTimeLabel(booking.visitTime)}</div>
                           <div className="dd-visit-where">{booking.bloodBankName}</div>
                           {cancelStep.error && <div className="dd-visit-error" role="alert">{cancelStep.error}</div>}
                           {cancelStep.confirming ? (
@@ -1322,13 +1323,13 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
 }
 
 /**
- * "Book a Donation" (Business Rule 29): blood bank, date (today to today + 30, UTC), morning or afternoon, then a
- * confirmation step. Checks in lib/donationBooking.js; a 409 re-reads the profile and booking behind it.
+ * "Book a Donation" (Business Rule 29): blood bank, date (today to today + 30, UTC), a time (every half hour from 8:00 am
+ * to 4:00 pm; today's past times are greyed out), then a confirmation step. Checks in lib/donationBooking.js; a 409 re-reads the profile and booking behind it.
  */
 function BookingDialog({ onClose, onBooked, onRefused }) {
   const [banks, setBanks] = useState(null);
   const [banksError, setBanksError] = useState(null);
-  const [form, setForm] = useState({ bloodBankId: "", bookingDate: "", timeOfDay: "" });
+  const [form, setForm] = useState({ bloodBankId: "", bookingDate: "", visitTime: "" });
   const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState(null);
   const [confirming, setConfirming] = useState(false);
@@ -1342,8 +1343,20 @@ function BookingDialog({ onClose, onBooked, onRefused }) {
   const bankName = banks?.find((bank) => bank.id === form.bloodBankId)?.name ?? "";
 
   function update(changes) {
-    setForm((current) => ({ ...current, ...changes }));
+    setForm((current) => {
+      const next = { ...current, ...changes };
+      // A new date can make the chosen time one that has already gone (today): clear it rather than keep a refused time.
+      if (changes.bookingDate !== undefined && next.visitTime) {
+        const stillOpen = visitTimeChoices(next.bookingDate).some((group) =>
+          group.times.some((choice) => choice.value === next.visitTime && !choice.past));
+        if (!stillOpen) next.visitTime = "";
+      }
+      return next;
+    });
   }
+
+  const timeGroups = visitTimeChoices(form.bookingDate);
+  const nothingLeftToday = Boolean(form.bookingDate) && noTimesLeft(form.bookingDate);
 
   function handleContinue(event) {
     event.preventDefault();
@@ -1371,7 +1384,7 @@ function BookingDialog({ onClose, onBooked, onRefused }) {
     <div className="dn-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <form className="dn-modal" onSubmit={handleContinue} noValidate>
         <div className="dn-modal-title">Donate</div>
-        <div className="dn-modal-sub">Choose a blood bank, a day within the next 30 days, and morning or afternoon.</div>
+        <div className="dn-modal-sub">Choose a blood bank, a day within the next 30 days, and a time between 8:00 am and 4:00 pm.</div>
 
         {error && <div className="dn-modal-alert" role="alert">{error}</div>}
         {banksError && <div className="dn-modal-alert" role="alert">{banksError}</div>}
@@ -1393,21 +1406,31 @@ function BookingDialog({ onClose, onBooked, onRefused }) {
           {fieldErrors.bookingDate && <span className="dn-field-err">{fieldErrors.bookingDate}</span>}
         </div>
 
-        <fieldset className="dn-field dn-field--choice" disabled={confirming}>
-          <legend>Time of day</legend>
-          {["MORNING", "AFTERNOON"].map((value) => (
-            <label key={value} className="dn-choice">
-              <input type="radio" name="booking-time" value={value} checked={form.timeOfDay === value}
-                     onChange={() => update({ timeOfDay: value })} />
-              {value === "MORNING" ? "Morning" : "Afternoon"}
-            </label>
-          ))}
-          {fieldErrors.timeOfDay && <span className="dn-field-err">{fieldErrors.timeOfDay}</span>}
-        </fieldset>
+        <div className="dn-field">
+          <label htmlFor="booking-time">Time</label>
+          <select id="booking-time" value={form.visitTime} disabled={confirming || nothingLeftToday}
+                  onChange={(e) => update({ visitTime: e.target.value })}>
+            <option value="">{nothingLeftToday ? "No times left today" : "Select a time…"}</option>
+            {timeGroups.map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.times.map((choice) => (
+                  <option key={choice.value} value={choice.value} disabled={choice.past}>
+                    {choice.label}{choice.past ? " (passed)" : ""}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          {nothingLeftToday
+            ? <span className="dn-field-err">Today's times have all passed. Choose another day.</span>
+            : fieldErrors.visitTime
+              ? <span className="dn-field-err">{fieldErrors.visitTime}</span>
+              : <span className="dn-field-hint">Sierra Leone time. Please arrive a few minutes early.</span>}
+        </div>
 
         {confirming ? (
           <div className="dn-modal-confirm" role="alert">
-            <strong>{describeBookingQuestion(bankName, form.bookingDate, form.timeOfDay)}</strong>
+            <strong>{describeBookingQuestion(bankName, form.bookingDate, form.visitTime)}</strong>
             <div className="dn-modal-actions">
               <button type="button" className="dn-modal-secondary" onClick={() => setConfirming(false)}>Go back</button>
               <button type="button" className="dn-modal-primary" disabled={saving} onClick={handleConfirm}>

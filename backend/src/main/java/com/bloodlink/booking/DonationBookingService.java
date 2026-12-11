@@ -3,6 +3,7 @@ package com.bloodlink.booking;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -25,7 +26,6 @@ import com.bloodlink.domain.Donor;
 import com.bloodlink.domain.enums.AccountStatus;
 import com.bloodlink.domain.enums.BookingCancellation;
 import com.bloodlink.domain.enums.BookingStatus;
-import com.bloodlink.domain.enums.BookingTimeOfDay;
 import com.bloodlink.domain.enums.Role;
 import com.bloodlink.notification.NotificationService;
 import com.bloodlink.repository.BloodBankRepository;
@@ -73,7 +73,8 @@ public class DonationBookingService {
 
     /**
      * Books a visit for the caller: an ACTIVE donor eligible today (Business Rule 2, 409 otherwise) with no other open
-     * booking (409). The date must be today to today + 30 (400 on bookingDate); the bank's staff are notified.
+     * booking (409). The date must be today to today + 30 (400 on bookingDate) and the time one of VisitTimes' half-hour
+     * slots, later than now for a visit today (400 on visitTime); the bank's staff are notified.
      */
     @Transactional
     public BookingResponse book(CreateBookingPayload payload, AuthenticatedUser principal) {
@@ -92,11 +93,13 @@ public class DonationBookingService {
             bookingRepository.saveAndFlush(open.get());
         } else if (open.isPresent()) {
             throw new ConflictException(
-                "You already have a donation booked for %s, %s at %s. Cancel it first to book a different visit."
-                    .formatted(DATE.format(open.get().getBookingDate()), open.get().getTimeOfDay().inWords(),
+                "You already have a donation booked for %s at %s at %s. Cancel it first to book a different visit."
+                    .formatted(DATE.format(open.get().getBookingDate()), VisitTimes.inWords(open.get().getVisitTime()),
                         open.get().getBloodBank().getName()));
         }
         requireBookableDate(payload.bookingDate(), today);
+        LocalTime visitTime = LocalTime.parse(payload.visitTime());
+        VisitTimes.requireBookable(visitTime, payload.bookingDate(), today, LocalTime.ofInstant(now, clock.getZone()));
         BloodBank bank = bloodBankRepository.findById(payload.bloodBankId())
             .orElseThrow(() -> new NotFoundException("No blood bank found for this id."));
 
@@ -104,7 +107,7 @@ public class DonationBookingService {
         booking.setDonor(donor);
         booking.setBloodBank(bank);
         booking.setBookingDate(payload.bookingDate());
-        booking.setTimeOfDay(BookingTimeOfDay.valueOf(payload.timeOfDay()));
+        booking.setVisitTime(visitTime);
         booking.setCreatedAt(now);
         DonationBooking saved = bookingRepository.save(booking);
 
@@ -143,7 +146,7 @@ public class DonationBookingService {
     }
 
     /**
-     * The caller's bank's upcoming visits (open, today or later), date then morning first. Active bank staff of
+     * The caller's bank's upcoming visits (open, today or later), by date then time. Active bank staff of
      * that bank only (ActingBankResolver, before any read): never ADMIN, hospital staff or donors.
      */
     @Transactional(readOnly = true)

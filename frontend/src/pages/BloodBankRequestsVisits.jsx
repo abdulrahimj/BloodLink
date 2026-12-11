@@ -242,16 +242,17 @@ function VisitsCard({ visits, onRetry }) {
                       const details = visitDetails(visit);
                       return (
                         // A card in the request cards' style: the group tile, the donor and their blood group, and the
-                        // half-day as a chip on the right; today's visits carry a navy edge, later ones a grey one.
+                        // visit's time as a chip on the right (amber before noon, navy after); today's visits carry a
+                        // navy edge, later ones a grey one.
                         <li key={visit.id} className={`rv-visit${day.isToday ? " is-today" : ""}`}>
                           <span className={`rv-visit-group${visit.bloodType ? "" : " is-unknown"}`} aria-hidden="true">{details.group}</span>
                           <span className="rv-visit-text">
                             <span className="rv-visit-name">{visit.donorName}</span>
                             <span className={`rv-visit-sub${visit.bloodType ? "" : " rv-visit-note"}`}>{details.groupLabel}</span>
                           </span>
-                          <span className={`rv-half rv-half--${details.half.toLowerCase()}`}>
-                            {details.half === "Morning" ? <SunIcon /> : <SunsetIcon />}{details.half}
-                          </span>
+                          <time className={`rv-half rv-half--${details.period}`} dateTime={`${visit.bookingDate}T${visit.visitTime}`}>
+                            {details.period === "morning" ? <SunIcon /> : <SunsetIcon />}{details.time}
+                          </time>
                         </li>
                       );
                     })}
