@@ -1324,7 +1324,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       write-offs can no longer be opened from the Inventory page (its history is still in the API).
     - **Frontend (Stage 4).** The Inventory table shows, per group, the server's figures only — usable units,
       `expiringSoonUnits`, `expiredUnits` (red when above 0) and a "View N batches" button (`batchCount`); the
-      panel head says how many expired units are waiting to be written off. Above it (December 2026, the four summary
+      panel head says how many expired units are waiting to be written off (a red or green chip). Same columns, wording,
+      solid status badges and buttons as before, restyled lightly in December 2026: a card edged like the chart cards, a
+      grey heading strip, hairline rows that tint under the pointer, a dot in the level's colour beside each group, usable
+      units in bold, expiring units in amber. Above it (December 2026, the four summary
       cards unchanged) two chart cards (`components/InventoryStock.jsx`, styles `inventory.css`, figures
       `lib/inventoryStock.js`, tested): **Usable units by blood group** (the dashboards' 3D columns in each level's
       colour, with the Low and Critical lines) and **Stock health** (a donut of usable units by level, then each level

@@ -338,14 +338,19 @@ export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNav
         .bi-i-red{background:var(--red);} .bi-i-amber{background:var(--amber);}
         .bi-i-green{background:var(--green);} .bi-i-navy{background:var(--navy);}
 
+        /* The table's card, edged and shadowed like the chart cards above it (inventory.css). */
         .bi-panel {
-          background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
-          padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
+          background: var(--card-bg); border: 1px solid #E6E9EE; border-radius: 14px;
+          box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 4px 14px rgba(16,24,40,.05);
+          padding: clamp(10px, 1.6vh, 16px) clamp(12px, 1.2vw, 18px);
           display: flex; flex-direction: column; min-height: 0;
         }
-        .bi-panel-head { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: clamp(6px, 1vh, 12px); }
-        .bi-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; }
+        .bi-panel-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: clamp(6px, 1vh, 10px); }
+        .bi-panel-title { font-size: clamp(15px, 1.2vw, 16px); font-weight: 800; letter-spacing: -.01em; color: #101828; }
         .bi-panel-link { font-size: 13px; font-weight: 600; color: var(--red); }
+        .bi-chip { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+        .bi-chip--red { background: #FDECEF; color: #A50E26; }
+        .bi-chip--green { background: #E8F5EE; color: #146034; }
         /* The table never scrolls: it takes the height its eight rows need and the chart cards above take what is
            left (inventory.css). Rows grow with the window's height, so all eight show from 720px tall. Where the
            card is narrower than 900px (a tablet) Last Updated steps aside, so every other column still fits. */
@@ -361,23 +366,37 @@ export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNav
         /* Opens the group's batches: outlined navy, so it never competes with the red Send Appeal.
            Slimmer than Send Appeal, so eight rows that all carry one still fit a 768px-tall screen. */
         .bi-batchbtn {
-          background: transparent; color: var(--navy);
-          border: 1.5px solid rgba(28,58,94,.3); border-radius: 6px; cursor: pointer;
+          background: #F2F5F9; color: var(--navy);
+          border: 1px solid #DCE3EC; border-radius: 7px; cursor: pointer;
           font-family: inherit; font-weight: 700; font-size: 12px; line-height: 1.3;
-          padding: clamp(1px, .3vh, 4px) clamp(7px, .7vw, 11px); white-space: nowrap;
+          padding: clamp(2px, .35vh, 4px) clamp(8px, .7vw, 11px); white-space: nowrap;
+          transition: background .15s ease, border-color .15s ease;
         }
-        .bi-batchbtn:hover { background: rgba(28,58,94,.06); border-color: var(--navy); }
+        .bi-batchbtn:hover { background: #E7EDF4; border-color: #C3CFDD; }
         .bi-batchbtn:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
-        .bi-table { width: 100%; border-collapse: collapse; }
+        /* A grey heading strip with rounded ends, hairline rows that tint under the pointer. */
+        .bi-table { width: 100%; border-collapse: separate; border-spacing: 0; }
         .bi-table th {
-          text-align: left; font-size: 12px; font-weight: 700; color: var(--ink-muted);
-          text-transform: uppercase; letter-spacing: .05em;
-          padding: 0 8px clamp(5px, .9vh, 9px); border-bottom: 1.5px solid var(--line);
+          text-align: left; font-size: 11.5px; font-weight: 700; color: #667085;
+          text-transform: uppercase; letter-spacing: .04em; line-height: 1.25;
+          padding: clamp(5px, .8vh, 8px) 10px; background: #F8FAFC;
+          border-top: 1px solid #EEF1F4; border-bottom: 1px solid #EEF1F4;
         }
-        .bi-table td { font-size: clamp(12px, 1.48vh, 13px); padding: clamp(3px, .62vh, 9px) 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+        .bi-table th:first-child { border-left: 1px solid #EEF1F4; border-radius: 8px 0 0 8px; }
+        .bi-table th:last-child { border-right: 1px solid #EEF1F4; border-radius: 0 8px 8px 0; }
+        .bi-table td { font-size: clamp(12px, 1.48vh, 13px); color: #344054; padding: clamp(3px, .62vh, 9px) 10px; border-bottom: 1px solid #F0F2F5; white-space: nowrap; }
         .bi-table tr:last-child td { border-bottom: none; }
-        .bi-grp { font-weight: 800; letter-spacing: -.02em; font-size: clamp(12px, 1.6vh, 14px); }
-        .bi-badge { font-size: 12px; font-weight: 700; padding: 3px clamp(7px, .7vw, 11px); border-radius: 20px; color: #FFF; }
+        .bi-table tbody tr { transition: background .15s ease; }
+        .bi-table tbody tr:hover td { background: #FAFBFD; }
+        .bi-grp { font-weight: 800; letter-spacing: -.02em; font-size: clamp(12px, 1.6vh, 14px); color: #101828; }
+        .bi-grp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 9px; vertical-align: 1px; }
+        .bi-dot-sufficient { background: var(--green); } .bi-dot-low { background: var(--amber); } .bi-dot-critical { background: var(--red); }
+        .bi-units { font-weight: 700; color: #101828; font-variant-numeric: tabular-nums; }
+        /* Coloured figures outrank the row's ink: expiring amber, expired red, nothing grey. */
+        .bi-table td.bi-soon { color: #9A5F0C; font-weight: 700; }
+        .bi-table td.bi-expired { color: var(--red); font-weight: 800; }
+        .bi-table td.bi-muted { color: #98A2B3; }
+        .bi-badge { display: inline-block; min-width: 74px; text-align: center; font-size: 12px; font-weight: 700; padding: 3px clamp(8px, .7vw, 11px); border-radius: 999px; color: #FFF; }
         .bi-b-sufficient { background: var(--green); }
         .bi-b-low { background: var(--amber); }
         .bi-b-critical { background: var(--red); }
@@ -389,13 +408,13 @@ export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNav
            adding stock is the page's main job and appealing is a response to a
            particular row. */
         .bi-appealbtn {
-          background: transparent; color: var(--red);
-          border: 1.5px solid rgba(200,16,46,.35); border-radius: 6px; cursor: pointer;
+          background: #FFF; color: var(--red);
+          border: 1px solid rgba(200,16,46,.45); border-radius: 7px; cursor: pointer; transition: background .15s ease, border-color .15s ease;
           font-family: inherit; font-weight: 700; font-size: 12px;
           padding: clamp(3px, .5vh, 7px) clamp(7px, .7vw, 11px);
           white-space: nowrap;
         }
-        .bi-appealbtn:hover { background: rgba(200,16,46,.07); border-color: var(--red); }
+        .bi-appealbtn:hover { background: #FDECEF; border-color: var(--red); }
         .bi-appealbtn:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
         /* Unavailable: either this bank appealed for the group recently, or it is
            no longer short enough to appeal about (Business Rule 12). Greyed and
@@ -597,8 +616,8 @@ export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNav
                 <div className="bi-panel-title">Blood Inventory Details</div>
                 {/* Replaces the mockup's inert "Export" with what staff must act on. */}
                 {expiredUnits > 0
-                  ? <div className="bi-panel-link">{expiredUnits} expired unit{expiredUnits === 1 ? "" : "s"} to write off</div>
-                  : <div className="bi-panel-link bi-ok">No expired units</div>}
+                  ? <div className="bi-panel-link bi-chip bi-chip--red">{expiredUnits} expired unit{expiredUnits === 1 ? "" : "s"} to write off</div>
+                  : <div className="bi-panel-link bi-chip bi-chip--green">No expired units</div>}
               </div>
               <table className="bi-table">
                 <thead>
@@ -617,9 +636,10 @@ export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNav
                   {stock.map((s) => {
                     return (
                       <tr key={s.bloodType}>
-                        <td className="bi-grp">{s.bloodType}</td>
-                        <td>{s.unitsAvailable}</td>
-                        <td className={s.expiringSoonUnits > 0 ? "" : "bi-muted"}>
+                        {/* The dot repeats the Status colour beside the group, so a short group stands out at a glance. */}
+                        <td className="bi-grp"><i className={`bi-grp-dot bi-dot-${s.status.toLowerCase()}`} aria-hidden="true" />{s.bloodType}</td>
+                        <td className="bi-units">{s.unitsAvailable}</td>
+                        <td className={s.expiringSoonUnits > 0 ? "bi-soon" : "bi-muted"}>
                           {s.expiringSoonUnits > 0 ? s.expiringSoonUnits : "—"}
                         </td>
                         {/* Expired units are on the shelf but not stock: red until written off. */}
