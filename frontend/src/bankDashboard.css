@@ -23,31 +23,38 @@
 }
 
 /* ===== MIDDLE ROW: stock, Needs attention, stock alerts ===== */
-.bb-root .bk-middle { grid-template-columns: minmax(0, 1fr) clamp(230px, 20vw, 300px) clamp(200px, 17vw, 260px); }
+/* The summary cards' six columns and gap, so every edge lines up with a card above (as the Admin Dashboard's alerts
+   line up with its Pending Requests card): the stock chart spans cards 1-3, Needs attention 4-5, the alerts card 6. The
+   charts row below has four columns with the same gap, so its middle edge meets the stock chart's right edge. */
+.bb-root .bk-middle { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.bb-root .bk-middle > .hd-panel--stock { grid-column: span 3; }
+.bb-root .bk-middle > .bk-todo { grid-column: span 2; }
+.bb-root .bk-middle > .bk-alerts { grid-column: span 1; }
 /* An alert card under 240px wide (a laptop window) drops its icon, which only repeats what its colour says. */
 /* The stock alert cards only inform (Blood Inventory is where staff act), so they are plain cards: no pointer, no lift. */
 .bb-root .bk-alert { container-type: inline-size; cursor: default; padding-right: clamp(10px, .9vw, 14px); }
 .bb-root .bk-alert:hover { transform: none; }
 @container (max-width: 239px) { .bb-root .bk-alert .hd-alert-icon { display: none; } }
 /* Four alert cards share the column's height; each puts its heading and number on one line. */
-.bb-root .hd-attention.bk-alerts { grid-template-rows: auto repeat(3, minmax(0, 1fr)); }
+.bb-root .hd-attention.bk-alerts { grid-template-rows: repeat(3, minmax(0, 1fr)); }
 .bb-root .bk-alert { padding-top: clamp(6px, .8vh, 11px); padding-bottom: clamp(6px, .8vh, 11px); }
 .bb-root .bk-alert-copy { flex: 1 1 auto; }
 .bb-root .bk-alert-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
 .bb-root .bk-alert-top .hd-alert-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
 .bb-root .bk-alert-top .hd-alert-value { flex: 0 0 auto; font-size: clamp(18px, 1.5vw, 22px); }
-.bb-root .bk-alert .hd-alert-detail { -webkit-line-clamp: 1; }
+.bb-root .bk-alert .hd-alert-detail { -webkit-line-clamp: 2; }
 .bb-root .bk-alert-note { font-size: 11px; font-weight: 700; color: #FFF; opacity: .95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Needs attention: a white card of three rows, each opening the page that deals with it. */
+/* Needs attention: a white card, its title at the top inside it, then three rows that only inform. */
 .bb-root .bk-todo {
-  min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: clamp(6px, .8vh, 9px);
+  min-width: 0; min-height: 0; display: flex; flex-direction: column;
+  background: #FFF; border-radius: 16px; border: 1px solid rgba(28,58,94,.08);
+  box-shadow: 0 1px 2px rgba(17,24,39,.04), 0 8px 22px -6px rgba(28,58,94,.12);
 }
+.bb-root .bk-todo-head { flex: 0 0 auto; padding: clamp(8px, 1.1vh, 12px) 14px clamp(4px, .6vh, 6px); border-bottom: 1px solid #EEF1F4; }
 .bb-root .bk-todo-list {
   list-style: none; margin: 0; padding: clamp(4px, .6vh, 6px); flex: 1 1 auto; min-height: 0;
   display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 4px;
-  background: #FFF; border-radius: 16px; border: 1px solid rgba(28,58,94,.08);
-  box-shadow: 0 1px 2px rgba(17,24,39,.04), 0 8px 22px -6px rgba(28,58,94,.12);
 }
 .bb-root .bk-todo-list li { min-height: 0; display: flex; }
 .bb-root .bk-todo-list li + li { border-top: 1px solid #EEF1F4; }
@@ -88,13 +95,11 @@
   .bb-root.is-dashboard .bb-main { padding: clamp(8px, 1.2vh, 14px) clamp(12px, 1.4vw, 24px); gap: clamp(6px, .8vh, 10px); }
   .bb-root.is-dashboard .bb-title { font-size: clamp(20px, 1.7vw, 24px); }
 }
-@media (min-width: 1100px) and (min-height: 720px) and (max-height: 820px) {
-  .bb-root .bk-alert .hd-alert-detail { -webkit-line-clamp: 1; }
-}
 
 /* ===== TABLETS AND PHONES ===== */
 @media (max-width: 1024px) {
   .bb-root .bk-middle { grid-template-columns: minmax(0, 1fr); }
+  .bb-root .bk-middle > :is(.hd-panel--stock, .bk-todo, .bk-alerts) { grid-column: 1 / -1; }
   .bb-root .bk-todo-list { grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .bb-root .bk-todo-list li + li { border-top: 0; border-left: 1px solid #EEF1F4; }
   .bb-root .hd-attention.bk-alerts { grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }

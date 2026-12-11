@@ -111,9 +111,11 @@ export default function BloodBankOverview({ bloodBankId, refreshRef }) {
           <StockColumns view={stock} />
         </ChartPanel>
 
-        {/* Needs attention beside the stock chart, then the stock alerts at the far side. */}
+        {/* The middle row shares the summary cards' six columns, as the Admin Dashboard lines its alerts up with the card
+            above: the stock chart under the first three cards, Needs attention under the next two, the stock alerts under
+            the last. Each starts at the row's top edge, so Needs attention carries its title inside its card. */}
         <section className="bk-todo" aria-labelledby="bk-todo-title">
-          <div className="hd-attention-head"><span className="hd-attention-title" id="bk-todo-title">Needs attention</span></div>
+          <div className="hd-attention-head bk-todo-head"><span className="hd-attention-title" id="bk-todo-title">Needs attention</span></div>
           <ul className="bk-todo-list">
             {todo.map((item) => (
               <li key={item.key}>
@@ -130,12 +132,12 @@ export default function BloodBankOverview({ bloodBankId, refreshRef }) {
           </ul>
         </section>
 
+        {/* No visible heading, as on the Admin Dashboard: the cards name themselves; screen readers hear "Stock alerts". */}
         <aside className="hd-attention bk-alerts" aria-label="Stock alerts">
-          <div className="hd-attention-head"><span className="hd-attention-title">Stock alerts</span></div>
           {alerts.map((alert) => (
             <div key={alert.key} className={`hd-alert bk-alert bl-summary bl-summary--${alert.tone}`}>
               <span className="hd-alert-icon" aria-hidden="true">{ALERT_ICONS[alert.tone === "green" ? "clear" : alert.key]}</span>
-              {/* The heading and its number share the top line, so four cards fit the column. */}
+              {/* The heading and its number share the top line. */}
               <span className="hd-alert-copy bk-alert-copy">
                 <span className="bk-alert-top">
                   <span className="hd-alert-title">{alert.title}</span>

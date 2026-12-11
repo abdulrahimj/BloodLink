@@ -2303,14 +2303,18 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       Issued**, navy, every unit this bank has given to hospital requests, "37 units this month" or "None this month yet";
       Total Donations, green, every donation recorded at this bank, "12 this month" or "None this month yet"; Upcoming
       Visits, wine, "3 today · next tomorrow" or "Next: Fri 12 Dec"; Registered Donors, red, "268 can donate today" (five
-      colours for six cards, so red is at both ends and never beside itself); then **Current Blood Stock** (a column per group coloured by level, the Low and Critical lines) beside
-      **Needs attention** (the oldest open emergency, today's visits, expired stock to write off; plain cards
-      that only inform, not buttons) and, at the far right, **Stock alerts** (Critical Groups naming the groups under 15 units;
+      colours for six cards, so red is at both ends and never beside itself); then, on the same six columns, so every
+      edge lines up with a card above as the Admin Dashboard's alerts line up with its Pending Requests card (December 2026), **Current Blood Stock** under cards 1-3 (a column per group coloured by level, the Low and Critical lines) beside
+      **Needs attention** under cards 4-5 (its title inside its white card, so its top meets the stock chart's; the oldest
+      open emergency, today's visits, expired stock to write off; plain cards
+      that only inform, not buttons) and, under the last card, **Stock alerts** (no visible heading, as on the Admin
+      Dashboard; Critical Groups naming the groups under 15 units;
       Expiring Soon with the first expiry date; **Written Off**, the units this bank wrote off
       this UTC month, with last month beside it, read from `byMonth`'s `unitsWrittenOff`, navy as a
       record rather than a warning (`writtenOffCard`); each green when clear; each card's heading and number share its
       top line; three cards since December 2026, when Expired Units was removed as the same figure Needs attention
-      already lists as a task; plain cards that only inform, not buttons — Blood Inventory is where staff act); then four charts over the last 12 months: Donation Trend,
+      already lists as a task; plain cards that only inform, not buttons — Blood Inventory is where staff act); then four charts over the last 12 months, with the same gap, so
+      their middle edge meets the stock chart's: Donation Trend,
       Units Supplied, Stock In and Out (in against supplied plus written off) and Request Outcomes (gave all, gave some,
       declined). The stock columns, chart cards, donut and alert cards are the Hospital Dashboard's own parts
       (`HospitalDashboardCharts.jsx`; `hospitalDashboard.css`'s rules now apply under `.bb-root` too), so the two dashboards
