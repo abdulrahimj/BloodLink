@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  attentionItems, bankDashboardCards, bankOutcomeSlices, bankStockView, donationsThisMonthNote, flowFoot,
+  attentionItems, bankDashboardCards, bankOutcomeSlices, bankStockView, donationsThisMonthNote, unitsIssuedThisMonthNote, flowFoot,
   FLOW_SERIES, monthColumns, nextVisitText, shortDate, stockAlertCards, writtenOffCard,
 } from "./bankDashboard.js";
 
@@ -16,7 +16,7 @@ const overview = {
   lowBelow: 40,
   cards: {
     usableUnits: 1234, expiringSoonUnits: 20, openRequests: 3, openEmergencies: 2, unitsStillNeeded: 9,
-    donationsThisMonth: 12, donationsLastMonth: 9, donationsTotal: 1480, upcomingVisits: 5, visitsToday: 3,
+    donationsThisMonth: 12, donationsLastMonth: 9, donationsTotal: 1480, unitsIssuedTotal: 2310, unitsIssuedThisMonth: 37, upcomingVisits: 5, visitsToday: 3,
     nextVisitDate: "2026-12-11", nextVisitTimeOfDay: "AFTERNOON", registeredDonors: 40, eligibleDonors: 31,
   },
   stock: [
@@ -45,6 +45,14 @@ test("shortDate and nextVisitText read the server's dates in UTC", () => {
   assert.equal(nextVisitText(null, "MORNING", "2026-12-10"), null);
 });
 
+test("unitsIssuedThisMonthNote gives this month's units, singular or plural, or says there are none yet", () => {
+  assert.equal(unitsIssuedThisMonthNote(37), "37 units this month");
+  assert.equal(unitsIssuedThisMonthNote(1), "1 unit this month");
+  assert.equal(unitsIssuedThisMonthNote(1200), "1,200 units this month");
+  assert.equal(unitsIssuedThisMonthNote(0), "None this month yet");
+  assert.equal(unitsIssuedThisMonthNote(undefined), "None this month yet");
+});
+
 test("donationsThisMonthNote gives this month's donations, or says there are none yet", () => {
   assert.equal(donationsThisMonthNote(12), "12 this month");
   assert.equal(donationsThisMonthNote(1200), "1,200 this month");
@@ -52,19 +60,23 @@ test("donationsThisMonthNote gives this month's donations, or says there are non
   assert.equal(donationsThisMonthNote(undefined), "None this month yet");
 });
 
-test("the five cards carry the figures and their notes", () => {
+test("the six cards carry the figures and their notes", () => {
   const cards = bankDashboardCards(overview);
-  assert.deepEqual(cards.map((card) => card.key), ["units", "requests", "donations", "visits", "donors"]);
-  assert.deepEqual(cards.map((card) => card.tone), ["red", "amber", "green", "navy", "wine"]);
+  assert.deepEqual(cards.map((card) => card.key), ["units", "requests", "issued", "donations", "visits", "donors"]);
+  // Five colours for six cards: red twice, at the two ends, so a colour never sits beside itself.
+  assert.deepEqual(cards.map((card) => card.tone), ["red", "amber", "navy", "green", "wine", "red"]);
   assert.equal(cards[0].figure, "1,234");
   assert.equal(cards[0].note, "20 expiring soon");
   assert.equal(cards[1].label, "Hospital Requests");
   assert.equal(cards[1].note, "2 emergencies · 9 units");
-  assert.equal(cards[2].figure, "1,480");
-  assert.equal(cards[2].label, "Total Donations");
-  assert.equal(cards[2].note, "12 this month");
-  assert.equal(cards[3].note, "3 today · next tomorrow");
-  assert.equal(cards[4].note, "31 can donate today");
+  assert.equal(cards[2].figure, "2,310");
+  assert.equal(cards[2].label, "Total Units Issued");
+  assert.equal(cards[2].note, "37 units this month");
+  assert.equal(cards[3].figure, "1,480");
+  assert.equal(cards[3].label, "Total Donations");
+  assert.equal(cards[3].note, "12 this month");
+  assert.equal(cards[4].note, "3 today · next tomorrow");
+  assert.equal(cards[5].note, "31 can donate today");
 });
 
 test("quiet cards say so rather than showing zeros alone", () => {
@@ -72,12 +84,14 @@ test("quiet cards say so rather than showing zeros alone", () => {
     registeredDonors: 0, expiringSoonUnits: 0 } });
   assert.equal(cards[0].note, "None expiring soon");
   assert.equal(cards[1].note, "None waiting");
-  assert.equal(cards[3].note, "None booked");
-  assert.equal(cards[4].note, "None have given here yet");
+  assert.equal(cards[2].figure, "0");
+  assert.equal(cards[2].note, "None this month yet");
+  assert.equal(cards[4].note, "None booked");
+  assert.equal(cards[5].note, "None have given here yet");
   const one = bankDashboardCards({ today: "2026-12-10", cards: { openRequests: 1, openEmergencies: 1, unitsStillNeeded: 1,
     visitsToday: 0, nextVisitDate: "2026-12-20", nextVisitTimeOfDay: "MORNING" } });
   assert.equal(one[1].note, "1 emergency · 1 unit");
-  assert.equal(one[3].note, "Next: Sun 20 Dec");
+  assert.equal(one[4].note, "Next: Sun 20 Dec");
   const calmRequests = bankDashboardCards({ cards: { openRequests: 2, openEmergencies: 0, unitsStillNeeded: 6 } });
   assert.equal(calmRequests[1].note, "6 units still needed");
 });
@@ -92,19 +106,21 @@ test("bankStockView maps Sufficient to the shared columns' Healthy and keeps the
 });
 
 test("stock alert cards report each alert and turn green when clear", () => {
-  const [critical, expiring, expired, writtenOff] = stockAlertCards(overview);
+  const alerts = stockAlertCards(overview);
+  // Expired units are a task in "Needs attention", so they are not repeated among the alerts.
+  assert.deepEqual(alerts.map((card) => card.key), ["critical", "expiring", "writtenOff"]);
+  const [critical, expiring, writtenOff] = alerts;
   assert.equal(critical.value, "3");
   assert.equal(critical.detail, "O-, A-, B- under 15 units");
   assert.equal(critical.note, "");
   assert.equal(expiring.tone, "amber");
   assert.equal(expiring.detail, "1 batch within 28 days");
   assert.equal(expiring.note, "First: Sun 20 Dec");
-  assert.equal(expired.detail, "2 batches to write off");
   assert.equal(writtenOff.tone, "green");
   assert.equal(writtenOff.detail, "Nothing written off this month");
 
   const clear = stockAlertCards({ stock: [], alerts: { windowDays: 28, expiringSoon: { units: 0 }, expired: { units: 0 } } });
-  assert.deepEqual(clear.map((card) => card.tone), ["green", "green", "green", "green"]);
+  assert.deepEqual(clear.map((card) => card.tone), ["green", "green", "green"]);
   assert.equal(clear[1].detail, "Nothing expires within 28 days");
 });
 

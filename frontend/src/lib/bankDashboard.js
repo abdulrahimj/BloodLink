@@ -39,7 +39,16 @@ export function donationsThisMonthNote(thisMonth) {
   return Number(thisMonth ?? 0) > 0 ? `${count(thisMonth)} this month` : "None this month yet";
 }
 
-/** The five summary cards, left to right, in the portals' summary colours. */
+/** The Total Units Issued card's note: units given to hospitals this month ("12 units this month"), or "None this month yet". */
+export function unitsIssuedThisMonthNote(thisMonth) {
+  return Number(thisMonth ?? 0) > 0 ? `${plural(thisMonth, "unit")} this month` : "None this month yet";
+}
+
+/**
+ * The six summary cards, left to right: the blood and hospitals half (stock, requests, units given), then the donors
+ * half (donations, visits, donors). Five colours for six cards, so red is used twice, at the two ends, where the repeat
+ * never touches itself in any layout (six across, three across on tablets, two across on phones).
+ */
 export function bankDashboardCards(overview) {
   const cards = overview?.cards ?? {};
   const emergencies = cards.openEmergencies ?? 0;
@@ -62,11 +71,14 @@ export function bankDashboardCards(overview) {
       note: open === 0 ? "None waiting"
         : emergencies > 0 ? `${plural(emergencies, "emergency", "emergencies")} · ${plural(cards.unitsStillNeeded, "unit")}`
         : `${plural(cards.unitsStillNeeded, "unit")} still needed` },
+    // Every unit this bank has ever given to hospital requests, with this month's under it.
+    { key: "issued", tone: "navy", figure: count(cards.unitsIssuedTotal), label: "Total Units Issued",
+      note: unitsIssuedThisMonthNote(cards.unitsIssuedThisMonth) },
     // Every donation ever recorded at this bank, with this month's count under it.
     { key: "donations", tone: "green", figure: count(cards.donationsTotal), label: "Total Donations",
       note: donationsThisMonthNote(cards.donationsThisMonth) },
-    { key: "visits", tone: "navy", figure: count(cards.upcomingVisits), label: "Upcoming Visits", note: visitsNote },
-    { key: "donors", tone: "wine", figure: count(cards.registeredDonors), label: "Registered Donors",
+    { key: "visits", tone: "wine", figure: count(cards.upcomingVisits), label: "Upcoming Visits", note: visitsNote },
+    { key: "donors", tone: "red", figure: count(cards.registeredDonors), label: "Registered Donors",
       note: cards.registeredDonors > 0 ? `${count(cards.eligibleDonors)} can donate today` : "None have given here yet" },
   ];
 }
@@ -87,16 +99,15 @@ export function bankStockView(overview) {
 }
 
 /**
- * The four stock alert cards at the right of the stock chart: critical groups, units expiring soon, expired units
- * awaiting write-off, and units written off this month. Each is green when there is nothing to report. They only
- * inform; Blood Inventory is where staff act.
+ * The three stock alert cards at the right of the stock chart: critical groups, units expiring soon, and units written
+ * off this month. Each is green when there is nothing to report. They only inform; Blood Inventory is where staff act.
+ * Expired units awaiting write-off are not repeated here: "Needs attention" lists them as a task (attentionItems).
  */
 export function stockAlertCards(overview) {
   const stock = overview?.stock ?? [];
   const criticalBelow = overview?.criticalBelow ?? 15;
   const critical = stock.filter((group) => group.status === "CRITICAL");
   const soon = overview?.alerts?.expiringSoon ?? {};
-  const expired = overview?.alerts?.expired ?? {};
   const windowDays = overview?.alerts?.windowDays ?? 28;
 
   return [
@@ -111,12 +122,6 @@ export function stockAlertCards(overview) {
           note: `First: ${shortDate(soon.earliestExpiry)}` }
       : { key: "expiring", tone: "green", title: "Expiring Soon", value: "0",
           detail: `Nothing expires within ${windowDays} days`, note: "" },
-    expired.units > 0
-      ? { key: "expired", tone: "wine", title: "Expired Units", value: count(expired.units),
-          detail: `${plural(expired.batches, "batch", "batches")} to write off`,
-          note: "Not counted as stock" }
-      : { key: "expired", tone: "green", title: "Expired Units", value: "0",
-          detail: "Nothing awaiting write-off", note: "" },
     writtenOffCard(overview),
   ];
 }

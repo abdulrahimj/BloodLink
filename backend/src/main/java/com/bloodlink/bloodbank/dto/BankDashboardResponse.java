@@ -50,7 +50,11 @@ public record BankDashboardResponse(
         long registeredDonors,
         long eligibleDonors,
         /** Every donation ever recorded at this bank, to today (the Donations card's figure); appended last. */
-        long donationsTotal
+        long donationsTotal,
+        /** Every unit this bank has ever given to hospital requests (its contributions, Business Rule 20), to now. */
+        long unitsIssuedTotal,
+        /** Of those, the units given this UTC calendar month. */
+        long unitsIssuedThisMonth
     ) {}
 
     /** One group's usable units and level (CRITICAL, LOW or SUFFICIENT, Business Rule 3). */

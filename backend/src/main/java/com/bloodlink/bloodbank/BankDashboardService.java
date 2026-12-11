@@ -101,6 +101,7 @@ public class BankDashboardService {
         params.put("cutoff", Donor.eligibilityCutoff(today));
         params.put("monthStart", thisMonth.atDay(1));
         params.put("lastMonthStart", thisMonth.minusMonths(1).atDay(1));
+        params.put("monthStartAt", utc(thisMonth.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant()));
         params.put("fromDate", period.from());
         params.put("from", utc(period.startInstant()));
         params.put("to", utc(period.endInstantExclusive()));
@@ -134,6 +135,13 @@ public class BankDashboardService {
               from donations d
              where d.blood_bank_id = :bank and d.donation_date <= :today
             """);
+        // Units this bank has given to hospital requests: all time, and this UTC month (Total Units Issued card).
+        Object[] issued = single(params, """
+            select coalesce(sum(c.units_contributed), 0),
+                   coalesce(sum(c.units_contributed) filter (where c.contributed_at >= :monthStartAt), 0)
+              from blood_request_contributions c
+             where c.blood_bank_id = :bank and c.contributed_at < :to
+            """);
         Object[] visits = single(params, """
             select count(*), count(*) filter (where b.booking_date = :today)
               from donation_bookings b
@@ -156,7 +164,7 @@ public class BankDashboardService {
         return new Cards(usable, expiringSoon, number(requests[0]), number(requests[1]), number(requests[2]),
             number(donations[0]), number(donations[1]), number(visits[0]), number(visits[1]),
             next.isEmpty() ? null : date(next.get(0)[0]), next.isEmpty() ? null : (String) next.get(0)[1],
-            number(donors[0]), number(donors[1]), number(donations[2]));
+            number(donors[0]), number(donors[1]), number(donations[2]), number(issued[0]), number(issued[1]));
     }
 
     /** Batches with units left: expiring within the 28-day window (usable), and expired (Business Rule 24's words). */

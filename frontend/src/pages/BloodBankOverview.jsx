@@ -87,7 +87,7 @@ export default function BloodBankOverview({ bloodBankId, refreshRef }) {
 
   return (
     <div className="hd-view bk-view">
-      {/* ---- five summary cards ---- */}
+      {/* ---- six summary cards: blood and hospitals, then donors ---- */}
       <div className="hd-stats">
         {cards.map((card) => (
           <div key={card.key} className={`bb-stat hd-stat bl-summary bl-summary--${card.tone}`}>
@@ -196,6 +196,7 @@ function PieIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M21 12a9 9
 const STAT_ICONS = {
   units: <svg viewBox="0 0 24 24" fill="#FFF"><path d="M12 2S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2 12 2z" /></svg>,
   requests: <svg viewBox="0 0 24 24" {...W}><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9" /></svg>,
+  issued: <svg viewBox="0 0 24 24" {...W}><path d="M2 7h11v10H2zM13 10h4.5l3.5 3.5V17h-8" /><circle cx="6.5" cy="18.5" r="1.8" /><circle cx="17" cy="18.5" r="1.8" /></svg>,
   donations: <svg viewBox="0 0 24 24" {...W}><rect x="3" y="9" width="18" height="12" rx="2" /><path d="M3 13h18M12 9v12M12 9S9.5 3 7 5.5 12 9 12 9zM12 9s2.5-6 5-3.5S12 9 12 9z" /></svg>,
   visits: <svg viewBox="0 0 24 24" {...W}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M8.5 15l2.5 2.5 4.5-4.5" /></svg>,
   donors: <svg viewBox="0 0 24 24" fill="#FFF"><circle cx="9" cy="8" r="3.4" /><circle cx="17" cy="9" r="2.7" /><path d="M2 20c0-3.6 3.1-5.8 7-5.8s7 2.2 7 5.8z" /><path d="M16.5 14.4c3 .3 5.5 2.3 5.5 5.6h-5.2c0-2-.4-3.9-.3-5.6z" /></svg>,
@@ -204,7 +205,6 @@ const STAT_ICONS = {
 const ALERT_ICONS = {
   critical: <svg viewBox="0 0 24 24" {...W} strokeWidth="2.2"><path d="M12 3 2 20h20L12 3z" /><path d="M12 10v4M12 17.5v.01" /></svg>,
   expiring: <svg viewBox="0 0 24 24" {...W}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></svg>,
-  expired: <svg viewBox="0 0 24 24" {...W}><path d="M8 2v4M16 2v4M3 9h18" /><rect x="3" y="4" width="18" height="17" rx="2" /><path d="m9 13 6 6m0-6-6 6" /></svg>,
   writtenOff: <svg viewBox="0 0 24 24" {...W}><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6" /></svg>,
   clear: <svg viewBox="0 0 24 24" {...S} strokeWidth="2.6"><path d="M4 12.5 9.5 18 20 7" /></svg>,
 };

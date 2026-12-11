@@ -136,6 +136,11 @@ class BankDashboardIT {
         contribution(shared, bank, 1, now);
         contribution(shared, otherBank, 2, now);
         shared.close(RequestStatus.FULFILLED, now);
+        // Given over a year ago: outside the 12 months the charts cover, but part of the all-time units issued.
+        BloodRequest lastYear = request(BloodType.O_POSITIVE, 3, UrgencyLevel.ROUTINE, RequestStatus.PENDING,
+            now.minus(400, ChronoUnit.DAYS));
+        contribution(lastYear, bank, 3, now.minus(400, ChronoUnit.DAYS));
+        lastYear.close(RequestStatus.FULFILLED, now.minus(400, ChronoUnit.DAYS));
         entityManager.flush();
 
         BankDashboardResponse overview = read(bank.getId(), signIn(staff));
@@ -153,6 +158,8 @@ class BankDashboardIT {
         assertThat(cards.donationsThisMonth()).isEqualTo(1);
         assertThat(cards.donationsLastMonth()).isEqualTo(1);
         assertThat(cards.donationsTotal()).isEqualTo(3);         // today, last month, 200 days ago; not the other bank's
+        assertThat(cards.unitsIssuedTotal()).isEqualTo(8);       // 4 alone + 1 shared + 3 a year ago; not the other bank's
+        assertThat(cards.unitsIssuedThisMonth()).isEqualTo(5);
         assertThat(cards.upcomingVisits()).isEqualTo(3);
         assertThat(cards.visitsToday()).isEqualTo(1);
         assertThat(cards.nextVisitDate()).isEqualTo(today.plusDays(1));
@@ -194,6 +201,7 @@ class BankDashboardIT {
         BankDashboardResponse overview = read(bank.getId(), signIn(staff));
 
         assertThat(overview.cards().usableUnits()).isZero();
+        assertThat(overview.cards().unitsIssuedTotal()).isZero();
         assertThat(overview.cards().nextVisitDate()).isNull();
         assertThat(overview.alerts().expired()).isEqualTo(new BankDashboardResponse.ExpiryAlert(0, 0, 0, null));
         assertThat(overview.byMonth()).hasSize(12).allMatch(row -> row.donations() == 0 && row.unitsIn() == 0);
