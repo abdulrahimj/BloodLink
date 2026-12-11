@@ -1048,8 +1048,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       donation history as the row does), Blood group (a red chip, "—" when not recorded), Phone (`formatPhoneForDisplay`), Last
       donation ("1 Dec 2026", `formatShortDate`, any bank), Eligibility (a soft badge with a dot, green or amber "Eligible from
       14 Feb 2027"), Donations (this bank's own count; "Donations recorded at this blood bank" on hover) and Edit blood
-      group (Business Rule 28). Every column but Donor is centred, heading and contents alike. **Sorting is on the headers** Donor (A-Z) and Last donation (newest first); the server has no other
-      direction, so clicking the applied one changes nothing (`sortDonorRosterByColumn`). Skeleton rows on first load, the page
+      group (Business Rule 28). Every column but Donor is centred, heading and contents alike. **Sorting is on the
+      headers** Donor (A-Z) and Last donation (newest first); the server has no other direction, so clicking the applied one changes nothing (`sortDonorRosterByColumn`). Skeleton rows on first load, the page
       dimmed while the next loads, an error row with Try again and an empty state with Clear filters. Rows stay one line; where
       the table is narrower than 1020px Donations steps aside, under 860px Phone too; under 1025px wide the table scrolls
       sideways in its frame. Checked at 1920×1080, 1366×768, 1100×720, 820×1180 and 390×844.
