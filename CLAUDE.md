@@ -1744,7 +1744,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       phone (only "something typed" is checked in the browser, as at sign-in) and Send request; afterwards always "If this
       number is registered, an administrator will contact you. Keep your phone nearby.", then "Or call BloodLink on <number>"
       (a tel: link) only when the support phone is set, and Back to sign in. The Admin Console gains a **Password requests**
-      menu item with a red count badge, refreshed by `useNotifications`' 30-second poll (`onPoll`) and by any new request
+      menu item with a red count badge (a bubble on the key icon's corner, so the label stays on one line, December 2026), refreshed by `useNotifications`' 30-second poll (`onPoll`) and by any new request
       notice; the User Accounts page shows "<n> password reset request(s) waiting. View requests →" while any wait (a red link in the table's header row, not a banner above it, so the 13 rows still fit); the page
       lists Waiting (default) or Done — User, Phone (registered), Role, Requested (relative time), then Call (tel:), Reset
       password (the Manage box opened at its Password section; after the reset the row leaves Waiting) and Mark done (inline,
