@@ -2347,6 +2347,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       (Makeni Regional 143 to 225, Holy Spirit 116 to 172 on the owner's database). No notification is written. It checks
       the stock identity of every new batch before it finishes. Backup taken first:
       `C:UsersabdulDesktopMyFileRealProjectsloodlink-backupsloodlink_dev-before-V38-2026-12-11.dump`.
+      **`V39`** (same rules, the owner asked for bars that rise and fall rather than climb with the donations) adds Add
+      New Batch deliveries in January to August, most of each issued to the hospitals in the same month through new FULFILLED
+      requests and the rest written off when it expires, so February, March and June outrank October; current stock is
+      unchanged. Backup first: `bloodlink_dev-before-V39-2026-12-11.dump`, same folder.
     - **Known limit:** the endpoint was not added to the Postman collection (nor were the other dashboards').
 
 ## Pending documentation updates (dissertation chapters — not acted on here)
@@ -2455,8 +2459,8 @@ listed so nothing is forgotten when the chapters are next revised.
     (`createdb bloodlink_smoke`, point `spring.datasource.url` at it, `dropdb` afterwards). Flyway builds
     the schema from scratch, so this costs seconds and cannot damage anything.
   - **Take a `pg_dump` before any manual write to `bloodlink_dev`**, and say in the summary where it was saved.
-  - **Migrations V34, V35 and V38 are the one deliberate exception: they write sample rows into `bloodlink_dev` itself**
-    (Business Rules 39 and 44). They only insert, touch only the donors they created themselves (V38: their donations),
+  - **Migrations V34, V35, V38 and V39 are the one deliberate exception: they write sample rows into `bloodlink_dev` itself**
+    (Business Rules 39 and 44). They only insert, touch only the donors they created themselves (V38: their donations; V39: deliveries of its own),
     and refuse rather than change anything else. Never write another migration like them without the owner asking.
   - **Never report "test data cleaned up" without evidence.** State the exact statements run and the row
     counts they affected, and confirm the deleted count equals the count inserted. If those two numbers
