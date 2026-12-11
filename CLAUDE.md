@@ -2347,14 +2347,14 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       and Settings), redesigned in December 2026 in the Hospital Portal's Blood Requests look (Business Rule 43): an
       **Incoming hospital requests** card (a strip of open requests, emergencies, units still needed and how many this bank
       can help with, meaning it holds at least one usable unit of the group; All / Emergencies / You can help filters with
-      counts, in the server's order; then one row per request, framed by a soft navy border (`#CBD5E1`, deeper navy under
+      counts, in the server's order; then one row per request, framed by a clear navy-grey border (`#8FA0B5`, made stronger at the owner's request so it shows without hovering; near-full navy under
       the pointer; December 2026, the project owner's request, so the requests are clearly separated), with an urgency edge and tag, its status, the hospital,
       reference, ward and age, a bar of units received with each bank's units added up and this bank's called "from you",
       and what this bank holds, "You hold 60 B+ · can cover all 3", "can give 1 of 3" or "No usable B- here"; on the right a
       − / + units box kept to 1 up to the most it can give, Contribute, and Decline, confirmed as before but **not offered
       once this bank has given to the request**, which the server refuses anyway, Business Rule 20) beside **Upcoming
       donation visits** (today, the next 7 days and all booked; the visits grouped under Today, Tomorrow or the date, each a small
-      card in the request cards' style, December 2026: the soft navy border, a navy edge for today and grey for later days,
+      card in the request cards' style, December 2026: the same navy-grey border, a navy edge for today and grey for later days,
       the blood group tile, the donor with "Blood group O+" or "Blood group not recorded yet" under the name, and the
       time ("9:30 am") as a chip on the right, amber with a sun before noon, navy with a sunset from noon). Skeleton
       rows while loading, an error with Try again, and designed empty states. From 1025px the cards share the window and only
