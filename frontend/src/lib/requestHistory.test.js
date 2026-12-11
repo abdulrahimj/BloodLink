@@ -5,7 +5,6 @@ import {
   HISTORY_PAGE_SIZE,
   HISTORY_PAGE_SIZES,
   clearHistoryFilters,
-  shortBankName,
   initialHistoryState,
   applyHistoryFilterChange,
   goToHistoryPage,
@@ -13,8 +12,7 @@ import {
   customRangeProblem,
   buildHistoryParams,
   describeHistoryEmptyState,
-  outcomeBadge, outcomeParts, historyTotalLabel, suppliedShare, supplierLines,
-  suppliedBy,
+  outcomeBadge, outcomeParts, historyTotalLabel, suppliedShare,
   unitsAndGroup,
   closingExplanation,
 } from "./requestHistory.js";
@@ -105,16 +103,6 @@ test("cancelled and rejected badges", () => {
     { text: "Rejected", tone: "rejected" });
 });
 
-test("supplied by lists each bank once with its total", () => {
-  const contributions = [
-    { bloodBankName: "Makeni Regional Blood Bank", unitsContributed: 1 },
-    { bloodBankName: "Holy Spirit Blood Bank", unitsContributed: 1 },
-    { bloodBankName: "Makeni Regional Blood Bank", unitsContributed: 2 },
-  ];
-  assert.equal(suppliedBy(request({ contributions })), "Makeni Regional Blood Bank (3), Holy Spirit Blood Bank (1)");
-  assert.equal(suppliedBy(request()), "None");
-});
-
 test("units and group, singular and plural", () => {
   assert.equal(unitsAndGroup(request()), "5 units O+");
   assert.equal(unitsAndGroup(request({ unitsRequested: 1, bloodType: "AB-" })), "1 unit AB-");
@@ -146,18 +134,3 @@ test("the total and the supplied share read plainly", () => {
   assert.equal(suppliedShare({ unitsRequested: 0, unitsContributed: 0 }), 0);
 });
 
-test("each supplying bank is one line with its units added up", () => {
-  assert.deepEqual(supplierLines({ contributions: [
-    { bloodBankName: "Makeni Regional Blood Bank", unitsContributed: 1 },
-    { bloodBankName: "Holy Spirit Blood Bank", unitsContributed: 2 },
-    { bloodBankName: "Makeni Regional Blood Bank", unitsContributed: 2 },
-  ] }), [{ name: "Makeni Regional Blood Bank", units: 3 }, { name: "Holy Spirit Blood Bank", units: 2 }]);
-  assert.deepEqual(supplierLines({ contributions: [] }), []);
-});
-
-test("bank names drop a trailing Blood Bank for the one-line suppliers column", () => {
-  assert.equal(shortBankName("Makeni Regional Blood Bank"), "Makeni Regional");
-  assert.equal(shortBankName("Holy Spirit blood bank"), "Holy Spirit");
-  assert.equal(shortBankName("Kono Transfusion Centre"), "Kono Transfusion Centre");
-  assert.equal(shortBankName("Blood Bank"), "Blood Bank");
-});

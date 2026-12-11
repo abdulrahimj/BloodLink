@@ -137,34 +137,6 @@ export function suppliedShare(request) {
   return Math.min(1, (request.unitsContributed ?? 0) / request.unitsRequested);
 }
 
-/**
- * A bank's name without a trailing "Blood Bank" ("Makeni Regional"), so two suppliers fit on one table line; the
- * full name stays on hover and in the details box. A name that is only "Blood Bank" is left whole.
- */
-export function shortBankName(name) {
-  const short = (name ?? "").replace(/\s+blood\s+bank$/i, "").trim();
-  return short || name;
-}
-
-/** Each supplying bank once with its units added up, in the order they first gave, for one line per bank in the table. */
-export function supplierLines(request) {
-  const totals = new Map();
-  (request.contributions ?? []).forEach((c) => {
-    totals.set(c.bloodBankName, (totals.get(c.bloodBankName) ?? 0) + c.unitsContributed);
-  });
-  return [...totals].map(([name, units]) => ({ name, units }));
-}
-
-/** "Makeni Regional Blood Bank (2), Holy Spirit Blood Bank (1)", each bank once with its total, or "None". */
-export function suppliedBy(request) {
-  const totals = new Map();
-  request.contributions.forEach((c) => {
-    totals.set(c.bloodBankName, (totals.get(c.bloodBankName) ?? 0) + c.unitsContributed);
-  });
-  if (totals.size === 0) return "None";
-  return [...totals].map(([name, units]) => `${name} (${units})`).join(", ");
-}
-
 /** "4 units O+" / "1 unit AB-". */
 export function unitsAndGroup(request) {
   return `${request.unitsRequested} unit${request.unitsRequested === 1 ? "" : "s"} ${request.bloodType}`;

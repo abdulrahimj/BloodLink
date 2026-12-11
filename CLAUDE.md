@@ -1944,17 +1944,15 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       "Updating…" while a page loads), the filters as `FilterMenu`s (outcome with coloured dots, closed date with "Closed
       any time" as its All, blood group, hospital for banks; Clear filters, which keeps the page size, `clearHistoryFilters`),
       then a framed table with a tinted upper-case header and **one line per request**: Request (#REF), Blood (group chip and
-      units), on the hospital side only Supplied by (each bank and its units on one line, named without "Blood Bank", `shortBankName`, the
-      full names on hover), Urgency (a coloured dot), Outcome (a soft badge — green fulfilled, red rejected, grey cancelled —
+      units), Urgency (a coloured dot), Outcome (a soft badge — green fulfilled, red rejected, grey cancelled —
       with "3 from us" or "2 of 5 supplied" beside it, `outcomeParts`), Raised and Closed (dates, the time on hover) and View.
-      **A bank's table has no Hospital column** (the project owner's choice, December 2026): the details box names the
-      hospital under its title, and the Hospital filter still narrows by it; Outcome takes the freed room. Request and the
-      supplying banks are left-aligned, every other column centred. Then the Donors pager: **Rows per page
+      **The same columns on both sides** (the project owner's choices, December 2026): a bank's table has no Hospital column
+      and a hospital's no Supplied by. The details box names the hospital under its title and lists each bank that supplied
+      the request with its units and time, and the Hospital filter still narrows a bank's list; Outcome takes the freed room.
+      Request is left-aligned, every other column centred. Then the Donors pager: **Rows per page
       13 (the default), 20 or 50** (`HISTORY_PAGE_SIZES`), "Showing 1-13 of N", Previous / Page 1 of N / Next. 13 rows fit
       without the table scrolling from 1100×720 up (checked at 1920×1080, 1366×768, 1280×720 and 1100×720, both portals).
-      A bank's table keeps every column down to a 1100px window (Raised steps aside under 800px). On the hospital side,
-      where the table is narrower than 1100px Raised steps aside, under 920px View shows as its arrow and under 860px
-      Urgency steps aside; under 1025px wide the
+      Every column shows down to a 1100px window (Raised steps aside where the table is under 800px); under 1025px wide the
       table scrolls sideways in its frame, as on Donors. Skeleton rows on first load, the old page dimmed while a new one
       loads, empty and error states (with Clear filters / Try again). The details box is unchanged: the outcome with a bar of
       units supplied, the facts in two columns and each contribution as a line.

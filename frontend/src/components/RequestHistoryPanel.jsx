@@ -8,7 +8,7 @@ import {
 import {
   DATE_PRESETS, HISTORY_PAGE_SIZES, HISTORY_STATUSES, applyHistoryFilterChange, buildHistoryParams, clearHistoryFilters,
   closingExplanation, customRangeProblem, describeHistoryEmptyState, goToHistoryPage, hasActiveHistoryFilters, historyTotalLabel,
-  initialHistoryState, outcomeParts, shortBankName, suppliedBy, suppliedShare, supplierLines, unitsAndGroup,
+  initialHistoryState, outcomeParts, suppliedShare, unitsAndGroup,
 } from "../lib/requestHistory.js";
 import FilterMenu from "./FilterMenu.jsx";
 import "../requestHistory.css";
@@ -89,11 +89,10 @@ export default function RequestHistoryPanel({ side }) {
   const filtered = hasActiveHistoryFilters(filters);
   const firstLoad = !pageData && !error;
 
-  // A bank's table has no Hospital column (the project owner's choice, December 2026): the details box names the
-  // hospital, and the Hospital filter still narrows by it. A hospital's table keeps "Supplied by".
-  const columns = isBank
-    ? ["ref", "units", "urgency", "outcome", "raised", "closed", "action"]
-    : ["ref", "units", "who", "urgency", "outcome", "raised", "closed", "action"];
+  // The same columns on both sides (the project owner's choices, December 2026): a bank's table has no Hospital column
+  // and a hospital's no "Supplied by"; the details box names the hospital, and lists each bank that supplied the request
+  // with its units and time. The Hospital filter still narrows a bank's list by it.
+  const columns = ["ref", "units", "urgency", "outcome", "raised", "closed", "action"];
   const COLUMNS = columns.length;
 
   return (
@@ -157,7 +156,6 @@ export default function RequestHistoryPanel({ side }) {
             <tr>
               <th scope="col" className="rh-col-ref">Request</th>
               <th scope="col" className="rh-col-units">Blood</th>
-              {!isBank && <th scope="col" className="rh-col-who">Supplied by</th>}
               <th scope="col" className="rh-col-urgency">Urgency</th>
               <th scope="col" className="rh-col-outcome">Outcome</th>
               <th scope="col" className="rh-col-raised">Raised</th>
@@ -204,7 +202,6 @@ export default function RequestHistoryPanel({ side }) {
                   <td className="rh-col-units">
                     <span className="rh-units"><span className="rh-group">{r.bloodType}</span>{r.unitsRequested} unit{r.unitsRequested === 1 ? "" : "s"}</span>
                   </td>
-                  {!isBank && <td className="rh-col-who"><Suppliers request={r} /></td>}
                   <td className="rh-col-urgency">
                     <span className={`rh-dot-label rh-tone-${urgencyTone}`}><i aria-hidden="true" />{titleCase(r.urgencyLevel)}</span>
                   </td>
@@ -254,22 +251,6 @@ export default function RequestHistoryPanel({ side }) {
 
       {selected && <RequestDetails entry={selected} side={side} onClose={closeDetails} />}
     </section>
-  );
-}
-
-/**
- * The banks that supplied a request (hospital side), each with its units, on one line: names without "Blood Bank", the
- * full list on hover. "None supplied" when no bank gave any.
- */
-function Suppliers({ request }) {
-  const lines = supplierLines(request);
-  if (lines.length === 0) return <span className="rh-none-cell">None supplied</span>;
-  return (
-    <ul className="rh-suppliers" title={suppliedBy(request)}>
-      {lines.map((line) => (
-        <li key={line.name}><span className="rh-supplier-name">{shortBankName(line.name)}</span><b>{line.units}</b></li>
-      ))}
-    </ul>
   );
 }
 
