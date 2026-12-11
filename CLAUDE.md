@@ -87,7 +87,7 @@ calculation so the count shown before confirming is the set actually notified.
 
 Navy `#1C3A5E`, red `#C8102E`, green `#1E7F45` (sufficient/success), amber `#D98A1F` (low/pending),
 typeface Inter. Consistent sidebar navigation with role label under the logo (on desktop, 1025px and wider, the active item is a tab in the page colour joined to the page by an inward curve above and below it, `responsive.css`; the phone menu keeps a white pill), card-based dashboard
-layout, status badges colour-coded by state. The summary cards at the top of every portal (Admin, Blood Bank dashboard and inventory, Hospital, Donor) are gradients in their own palette colour with white text, from `frontend/src/summaryCards.css` (`bl-summary bl-summary--<tone>`), and so are the Admin Dashboard's three stock alert cards (red, amber, wine; green when there is nothing to report, `getAlertCardSummaryColour`) and the Donor Dashboard's five (Business Rule 42); the text sits on the darker left side so it stays readable (4.5:1, amber included). **Every dashboard column chart is a 3D column** (a lit top and a shaded side, both leaning up and to the right) in the Admin Dashboard's colours: the SVG charts (Admin, Donor) draw `components/ExtrudedBar.jsx`, and the HTML ones that stretch to fit (the Hospital and Blood Bank Dashboards' stock columns, Request Trend, Donation Trend, Units Supplied, Stock In and Out) draw the same faces in CSS (`hospitalDashboard.css`, colours per series from `lib/barFaces.js`, tested); an empty column draws nothing. **Existing components in `/frontend-mockups` already
+layout, status badges colour-coded by state. The summary cards at the top of every portal (Admin, Blood Bank dashboard and inventory, Hospital, Donor) are gradients in their own palette colour with white text, from `frontend/src/summaryCards.css` (`bl-summary bl-summary--<tone>`), and so are the Admin Dashboard's four stock alert cards (red, amber, wine, navy; green when there is nothing to report, `getAlertCardSummaryColour`) and the Donor Dashboard's five (Business Rule 42); the text sits on the darker left side so it stays readable (4.5:1, amber included). **Every dashboard column chart is a 3D column** (a lit top and a shaded side, both leaning up and to the right) in the Admin Dashboard's colours: the SVG charts (Admin, Donor) draw `components/ExtrudedBar.jsx`, and the HTML ones that stretch to fit (the Hospital and Blood Bank Dashboards' stock columns, Request Trend, Donation Trend, Units Supplied, Stock In and Out) draw the same faces in CSS (`hospitalDashboard.css`, colours per series from `lib/barFaces.js`, tested); an empty column draws nothing. **Existing components in `/frontend-mockups` already
 implement this system — reuse and wire them, don't rebuild from scratch.**
 
 ---
@@ -1998,23 +1998,29 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       dashboard's word for SUFFICIENT). Built by `ReportSummaryService.stockGroups`, the same query and zero-fill as Business
       Rule 23's stock section, so the two cannot disagree.
     - **`GET /api/admin/dashboard/stock-alerts`** → `DashboardStockAlertsResponse` `{ expiringSoon{ units, batches, bloodBanks,
-      windowDays }, expired{ units, batches, bloodBanks }, criticalGroups{ count, bloodGroups, totalUnits, criticalBelow } }`:
+      windowDays }, expired{ units, batches, bloodBanks }, criticalGroups{ count, bloodGroups, totalUnits, criticalBelow },
+      writtenOff{ units, entries, bloodBanks, lastMonthUnits } }`:
       expiring soon is usable batches with units expiring today to today + 28 (`StockPolicy`, Business Rule 24); expired is
-      batches past expiry still holding units (awaiting write-off); critical groups are the citywide groups under 15 units.
+      batches past expiry still holding units (awaiting write-off); critical groups are the citywide groups under 15 units;
+      written off is the units bank staff wrote off this UTC calendar month across every bank (Business Rule 24's
+      `batch_write_offs` by `written_off_at`, `BatchWriteOffRepository.summariseBetween`), with last month's units beside it
+      (appended last, December 2026).
     - **`GET /api/admin/reports/donations/total`** → the all-time count of donation rows. **`GET /api/admin/reports/donor-registrations`**
       → twelve `{ month, totalDonors }` rows: DONOR accounts by `users.created_at` UTC month, January–December 2026.
       **`GET /api/admin/reports/donations`** now covers January–December 2026 too (it was the last six months). Both years are
       `AdminReportService.TREND_YEAR = 2026`. All ADMIN only (`/api/admin/**`).
     - **Frontend (`AdminConsole.jsx` `DashboardView`):** five cards (Total Users, Registered Donors, Total Donations, Partner
       Facilities, Pending Requests); **Current Blood Stock** (`components/AdminStockPanel.jsx`: a bar per group coloured by
-      status, with the Critical / Low / Healthy counts) beside three alert cards (`components/AdminStockAlerts.jsx`: Critical
-      Groups, Expiring Soon, Expired Units — each with its own loading, error and Retry, and a link to Reports); then four
+      status, with the Critical / Low / Healthy counts) beside four alert cards (`components/AdminStockAlerts.jsx`: Critical
+      Groups, Expiring Soon, Expired Units and Written Off — the last navy, "This month · N last month" its one line under
+      the number — each with its own loading, error and Retry, and a link to Reports; on a short window the four tighten so
+      every line fits, and on a tablet they sit two by two); then four
       charts: Donors Trend (registrations), Donation Trend, Donors by Blood Group (from `/summary/donors`, untyped donors left
       out) and Request Outcomes. The stock panel and alerts are re-read by the 30-second poll (`useNotifications` `onPoll`);
       `refreshesAdminStock` also reacts to LOW_STOCK_ALERT and the two batch notices, though those are addressed to bank staff,
       so in practice the poll does it. Card and chart logic in `lib/adminStockPanel.js` and `lib/adminStockAlerts.js` (tested,
       with `adminStockDashboard.test.js`). **The dashboard fits the window at 1100px wide and 720px high or more**
-      (`ADMIN_DASHBOARD_MIN_WIDTH` / `_HEIGHT`) and scrolls below either, text never under 11px. The stock chart never scrolls sideways: `AdminStockPanel` measures its box and draws it at the box’s proportions (`getAdminStockChartGeometry(compact, box)`, at least 600 units across, 300 on a phone), scaled evenly. From 1025px the three alert cards are exactly as wide as the Pending Requests card above them and line up with it; a card under 230px wide hides its icon.
+      (`ADMIN_DASHBOARD_MIN_WIDTH` / `_HEIGHT`) and scrolls below either, text never under 11px. The stock chart never scrolls sideways: `AdminStockPanel` measures its box and draws it at the box’s proportions (`getAdminStockChartGeometry(compact, box)`, at least 600 units across, 300 on a phone), scaled evenly. From 1025px the four alert cards are exactly as wide as the Pending Requests card above them and line up with it; a card under 230px wide hides its icon.
     - **Sample data for the trends.** Demo seed `V908` adds older donations by existing demo donors (each at least 120 days
       before their first), and `V909` adds 20–200 fictional donor registrations per month, January–November 2026 (phones from
       `+23276000220`). **`V34` and `V35` are in the main migration folder but act only on a database named `bloodlink_dev`**
@@ -2026,6 +2032,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       Record Donation, so stock is unchanged.
     - Tested in `ReportsIT` (`dashboardStockZeroFillsAllGroupsAndExcludesExpiredBatches`,
       `dashboardStockAlertsRespectExpiryWindowRemaindersAndSharedCriticalClassification`,
+      `dashboardWrittenOffCountsThisMonthAndLastMonthCitywide`,
       `donorRegistrationsAreGroupedByUtcMonthAndLimitedToDonorsIn2026`, and the 403s for other roles).
     - **Known limit:** the trend year is fixed at 2026; from January 2027 the charts need `TREND_YEAR` changed (or made
       relative to today).
@@ -2279,7 +2286,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       **Needs attention** (the oldest open emergency, today's visits, expired stock to write off; plain cards
       that only inform, not buttons) and, at the far right, **Stock alerts** (Critical Groups naming the groups under 15 units;
       Expiring Soon with the first expiry date; Expired Units to write off; **Written Off**, the units this bank wrote off
-      this UTC month, with last month and the twelve months beside it, read from `byMonth`'s `unitsWrittenOff`, navy as a
+      this UTC month, with last month beside it, read from `byMonth`'s `unitsWrittenOff`, navy as a
       record rather than a warning (`writtenOffCard`); each green when clear; each card's heading and number share its
       top line so the four fit the column; plain cards that only inform, not buttons — Blood Inventory is where staff act); then four charts over the last 12 months: Donation Trend,
       Units Supplied, Stock In and Out (in against supplied plus written off) and Request Outcomes (gave all, gave some,

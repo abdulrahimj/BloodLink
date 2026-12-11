@@ -105,17 +105,17 @@ test("stock alert cards report each alert and turn green when clear", () => {
   assert.equal(clear[1].detail, "Nothing expires within 28 days");
 });
 
-test("the Written Off card reads this month, last month and the twelve months from the monthly figures", () => {
+test("the Written Off card reads this month and last month from the monthly figures", () => {
   const byMonth = [month("2026-10", "Oct", { unitsWrittenOff: 4 }), month("2026-11", "Nov", { unitsWrittenOff: 6 }),
     month("2026-12", "Dec", { unitsWrittenOff: 3 })];
   const card = writtenOffCard({ today: "2026-12-10", byMonth });
   assert.equal(card.tone, "navy");
   assert.equal(card.value, "3");
   assert.equal(card.detail, "This month · 6 last month");
-  assert.equal(card.note, "13 in the last 12 months");
+  assert.equal(card.note, "");
 
   const none = writtenOffCard({ today: "2026-12-10", byMonth: [month("2026-11", "Nov", { unitsWrittenOff: 1 }), month("2026-12", "Dec")] });
-  assert.deepEqual([none.tone, none.value, none.detail, none.note], ["green", "0", "None this month · 1 last month", "1 in the last 12 months"]);
+  assert.deepEqual([none.tone, none.value, none.detail, none.note], ["green", "0", "None this month · 1 last month", ""]);
   assert.equal(writtenOffCard({}).detail, "Nothing written off this month");
 });
 

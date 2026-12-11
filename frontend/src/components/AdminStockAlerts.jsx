@@ -109,7 +109,7 @@ export function AdminStockAlertsView({ alerts, loading = false, error = null, on
               ) : (
                 <>
                   <div className="ad-stock-alert-subtitle">{card.subtitle}</div>
-                  <div className="ad-stock-alert-note">{card.note}</div>
+                  {card.note && <div className="ad-stock-alert-note">{card.note}</div>}
                 </>
               )}
             </div>
@@ -138,6 +138,7 @@ function AlertIcon({ kind, tone, state }) {
     warning: <><path d="M12 9v4" /><path d="M12 17h.01" /><path d="m10.3 3.9-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3l-8-14a2 2 0 0 0-3.4 0Z" /></>,
     clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
     expired: <><path d="M8 2v4M16 2v4M3 9h18" /><rect x="3" y="4" width="18" height="17" rx="2" /><path d="m9 13 6 6m0-6-6 6" /></>,
+    bin: <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6" />,
   };
 
   return (

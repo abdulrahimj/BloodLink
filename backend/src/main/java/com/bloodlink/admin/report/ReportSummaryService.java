@@ -1,6 +1,8 @@
 package com.bloodlink.admin.report;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.YearMonth;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
@@ -32,6 +34,7 @@ import com.bloodlink.domain.enums.BloodType;
 import com.bloodlink.domain.enums.RequestStatus;
 import com.bloodlink.domain.enums.StockStatus;
 import com.bloodlink.domain.enums.UrgencyLevel;
+import com.bloodlink.repository.BatchWriteOffRepository;
 import com.bloodlink.repository.BloodBankRepository;
 import com.bloodlink.repository.BloodInventoryBatchRepository;
 import com.bloodlink.repository.BloodRequestContributionRepository;
@@ -56,6 +59,7 @@ public class ReportSummaryService {
     private final DonorRepository donorRepository;
     private final StockPolicy stockPolicy;
     private final ReportInsightQueries insights;
+    private final BatchWriteOffRepository writeOffRepository;
 
     ReportSummaryService(
         BloodInventoryBatchRepository batchRepository,
@@ -65,7 +69,8 @@ public class ReportSummaryService {
         DonationRepository donationRepository,
         DonorRepository donorRepository,
         StockPolicy stockPolicy,
-        ReportInsightQueries insights
+        ReportInsightQueries insights,
+        BatchWriteOffRepository writeOffRepository
     ) {
         this.batchRepository = batchRepository;
         this.bloodBankRepository = bloodBankRepository;
@@ -75,6 +80,7 @@ public class ReportSummaryService {
         this.donorRepository = donorRepository;
         this.stockPolicy = stockPolicy;
         this.insights = insights;
+        this.writeOffRepository = writeOffRepository;
     }
 
     /**
@@ -158,6 +164,12 @@ public class ReportSummaryService {
             .toList();
         var expiringSoon = batchRepository.summariseExpiringSoon(today, StockPolicy.expiringSoonCutoff(today));
         var expired = batchRepository.summariseExpired(today);
+        // Units written off this UTC calendar month and the one before, by written_off_at (Business Rule 24's ledger).
+        Instant thisMonth = today.withDayOfMonth(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        Instant lastMonth = today.withDayOfMonth(1).minusMonths(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        Instant nextMonth = today.withDayOfMonth(1).plusMonths(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        var writtenOff = writeOffRepository.summariseBetween(thisMonth, nextMonth);
+        var writtenOffBefore = writeOffRepository.summariseBetween(lastMonth, thisMonth);
 
         return new DashboardStockAlertsResponse(
             new DashboardStockAlertsResponse.ExpiringSoon(
@@ -169,7 +181,9 @@ public class ReportSummaryService {
                 critical.size(),
                 critical.stream().map(StockGroupRow::bloodType).toList(),
                 critical.stream().mapToLong(StockGroupRow::units).sum(),
-                StockStatus.CRITICAL_BELOW)
+                StockStatus.CRITICAL_BELOW),
+            new DashboardStockAlertsResponse.WrittenOff(
+                writtenOff.getUnits(), writtenOff.getEntries(), writtenOff.getBloodBanks(), writtenOffBefore.getUnits())
         );
     }
 

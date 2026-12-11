@@ -122,7 +122,7 @@ export function stockAlertCards(overview) {
 
 /**
  * The Written Off card: units this bank discarded this UTC month, from the server's monthly figures (the same ones the
- * Stock In and Out chart draws), with last month and the twelve months beside it. Navy rather than a warning colour:
+ * Stock In and Out chart draws), with last month beside it. Navy rather than a warning colour:
  * a write-off is a record of something already dealt with, not a problem waiting.
  */
 export function writtenOffCard(overview) {
@@ -131,13 +131,11 @@ export function writtenOffCard(overview) {
   const index = months.findIndex((row) => row.month === thisKey);
   const thisMonth = index >= 0 ? months[index].unitsWrittenOff : 0;
   const lastMonth = index > 0 ? months[index - 1].unitsWrittenOff : 0;
-  const year = months.reduce((sum, row) => sum + row.unitsWrittenOff, 0);
-  const note = year > 0 ? `${count(year)} in the last 12 months` : "";
   return thisMonth > 0
     ? { key: "writtenOff", tone: "navy", title: "Written Off", value: count(thisMonth),
-        detail: `This month · ${count(lastMonth)} last month`, note }
+        detail: `This month · ${count(lastMonth)} last month`, note: "" }
     : { key: "writtenOff", tone: "green", title: "Written Off", value: "0",
-        detail: lastMonth > 0 ? `None this month · ${count(lastMonth)} last month` : "Nothing written off this month", note };
+        detail: lastMonth > 0 ? `None this month · ${count(lastMonth)} last month` : "Nothing written off this month", note: "" };
 }
 
 /**

@@ -2,7 +2,10 @@ const CARD_DEFINITIONS = [
   { key: 'criticalGroups', title: 'Critical Groups', tone: 'critical', icon: 'warning' },
   { key: 'expiringSoon', title: 'Expiring Soon', tone: 'expiring', icon: 'clock' },
   { key: 'expired', title: 'Expired Units', tone: 'expired', icon: 'expired' },
+  { key: 'writtenOff', title: 'Written Off', tone: 'writtenOff', icon: 'bin' },
 ];
+
+const count = (n) => Number(n ?? 0).toLocaleString('en-GB');
 
 /** Maps the backend alert response to independent, accessible dashboard card states. */
 export function getAdminStockAlertCards({ alerts = null, loading = false, error = null } = {}) {
@@ -29,6 +32,24 @@ export function getAdminStockAlertCards({ alerts = null, loading = false, error 
         subtitle: `Below ${data.criticalBelow} units each`,
         groupNames: Array.isArray(data.bloodGroups) ? data.bloodGroups : [],
         emptyMessage: 'None right now',
+      };
+    }
+
+    // Units bank staff wrote off this UTC month across the city, with last month beside it. A record of what was
+    // dealt with rather than a warning, so navy; green when nothing was written off this month. One line only.
+    if (definition.key === 'writtenOff') {
+      const units = data.units ?? 0;
+      const lastMonth = data.lastMonthUnits ?? 0;
+      const state = units > 0 ? 'active' : 'clear';
+      return {
+        ...definition,
+        state,
+        displayIcon: state === 'clear' ? 'check' : definition.icon,
+        value: units,
+        subtitle: `This month · ${count(lastMonth)} last month`,
+        note: '',
+        tooltip: 'Units written off by bank staff this month',
+        emptyMessage: lastMonth > 0 ? `None this month · ${count(lastMonth)} last month` : 'None this month',
       };
     }
 
@@ -60,7 +81,7 @@ export function getVisibleCriticalGroups(groupNames, maxVisible = 3) {
 }
 
 /** The summary-card colour (summaryCards.css) for an alert card: green when there is nothing to report, otherwise its own. */
-const SUMMARY_COLOURS = { critical: 'red', expiring: 'amber', expired: 'wine' };
+const SUMMARY_COLOURS = { critical: 'red', expiring: 'amber', expired: 'wine', writtenOff: 'navy' };
 
 export function getAlertCardSummaryColour(card) {
   return card?.state === 'clear' ? 'green' : (SUMMARY_COLOURS[card?.tone] ?? 'navy');

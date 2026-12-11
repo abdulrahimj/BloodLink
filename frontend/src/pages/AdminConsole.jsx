@@ -446,7 +446,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-chart-area { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; min-width: 0; min-height: clamp(196px, 22vh, 220px); gap: 10px; }
         .ad-stock-chart-content { grid-column: 2; display: flex; min-width: 0; min-height: 0; }
         .ad-stock-chart-content--full { grid-column: 1 / -1; }
-        .ad-stock-alerts { min-width: 0; min-height: clamp(196px, 22vh, 220px); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(60px, 1fr)); gap: 8px; }
+        .ad-stock-alerts { min-width: 0; min-height: clamp(196px, 22vh, 220px); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(4, minmax(52px, 1fr)); gap: 8px; }
         .ad-stock-alert-card {
           --alert-accent: var(--red); --alert-background: #FDF3F5; --alert-ink: #A50E26;
           position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 60px; overflow: hidden; padding: 9px 12px;
@@ -455,6 +455,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         }
         .ad-stock-alert-card--expiring { --alert-accent: var(--amber); --alert-background: #FBF5EA; --alert-ink: #80500A; }
         .ad-stock-alert-card--expired { --alert-accent: #6B3442; --alert-background: #F7F1F3; --alert-ink: #552735; }
+        .ad-stock-alert-card--writtenOff { --alert-accent: var(--navy); --alert-background: #F1F5FA; --alert-ink: #1C3A5E; }
         .ad-stock-alert-card.is-clear { --alert-accent: var(--green); --alert-background: #F1F7F3; --alert-ink: #17643A; }
         .ad-stock-alert-card--clickable { cursor: pointer; transition: transform .18s ease, box-shadow .18s ease; }
         .ad-stock-alert-card--clickable:hover { transform: translateY(-1px); box-shadow: 0 4px 8px rgba(17,24,39,.045), 0 12px 24px rgba(28,58,94,.1); }
@@ -466,6 +467,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-stock-alert-icon--critical { background: var(--red); }
         .ad-stock-alert-icon--expiring { background: var(--amber); }
         .ad-stock-alert-icon--expired { background: #6B3442; }
+        .ad-stock-alert-icon--writtenOff { background: var(--navy); }
         .ad-stock-alert-icon--clear { background: var(--green); }
         .ad-stock-alert-value { flex: 0 0 auto; overflow: hidden; max-width: 100%; color: var(--ink); font-size: 21px; font-weight: 800; line-height: 1; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }
         .ad-stock-alert-subtitle { overflow: hidden; color: #475467; font-size: 11px; font-weight: 600; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
@@ -589,7 +591,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-stock-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; min-height: 0; }
           .ad-stock-layout > .ad-stock-alerts { grid-column: 1; grid-row: 3; }
           .ad-stock-chart-area { min-height: 260px; }
-          .ad-stock-alerts { min-height: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; }
+          .ad-stock-alerts { min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
           .ad-stock-alert-card { min-height: 88px; }
         }
         @media (min-width: 901px) and (max-height: 899px) {
@@ -608,8 +610,16 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-stock-panel { min-height: 0; gap: clamp(5px, .6vh, 8px); padding: clamp(6px, .8vh, 8px) var(--ad-stock-pad-x); }
           .ad-stock-layout { flex: 1 1 0; min-height: 0; }
           .ad-stock-chart-area { min-height: 0; gap: 6px; }
-          .ad-stock-alerts { min-height: 0; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 6px; }
+          .ad-stock-alerts { min-height: 0; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 6px; }
           .ad-stock-alert-card { min-height: 0; padding: 6px 9px; }
+          /* Four cards share the column: on a short window each tightens so its three lines still fit. */
+          .ad-stock-alert-copy { gap: 1px; }
+          .ad-stock-alert-subtitle, .ad-stock-alert-note { line-height: 1.15; }
+        }
+        @media (min-width: ${ADMIN_DASHBOARD_MIN_WIDTH}px) and (min-height: ${ADMIN_DASHBOARD_MIN_HEIGHT}px) and (max-height: 860px) {
+          .ad-stock-alert-card { padding: 3px 9px; }
+          .ad-stock-alert-value { font-size: 17px; }
+          .ad-stock-alert-groups span { line-height: 1.1; }
           .ad-stock-message, .ad-stock-empty { min-height: 0; }
           .ad-charts { flex: 1 1 0; min-height: 0; gap: clamp(6px, .7vw, 10px); }
           .ad-charts > .ad-panel { overflow: hidden; }
@@ -617,7 +627,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-legend { gap: clamp(3px, .5vh, 6px); }
         }
         @media (max-width: 700px) {
-          .ad-stock-alerts { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(80px, auto)); }
+          .ad-stock-alerts { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(4, minmax(72px, auto)); }
         }
         @media (max-width: 560px) {
           .ad-stock-head { grid-template-columns: minmax(0, 1fr) auto; align-items: flex-start; gap: 10px; }

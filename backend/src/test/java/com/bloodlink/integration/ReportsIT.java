@@ -212,6 +212,36 @@ class ReportsIT {
     }
 
     /**
+     * The Written Off alert counts the units written off this UTC month citywide, with last month's beside it; a
+     * write-off two months back counts in neither. Measured as differences, as other write-offs may exist.
+     */
+    @Test
+    void dashboardWrittenOffCountsThisMonthAndLastMonthCitywide() throws Exception {
+        DashboardStockAlertsResponse.WrittenOff before =
+            page("/api/admin/dashboard/stock-alerts", DashboardStockAlertsResponse.class).writtenOff();
+        BloodBank first = bank("Written Off Bank One " + mark);
+        BloodBank second = bank("Written Off Bank Two " + mark);
+        User staff = user("Written Off Staff " + mark, Role.BLOOD_BANK_STAFF);
+        staff.setBloodBank(first);
+        userRepository.save(staff);
+        BloodInventoryBatch a = stock(first, BloodType.O_POSITIVE, 10, STOCK_TODAY.plusDays(30));
+        BloodInventoryBatch b = stock(second, BloodType.A_POSITIVE, 10, STOCK_TODAY.plusDays(30));
+        LocalDate monthStart = STOCK_TODAY.withDayOfMonth(1);
+        writeOff(a, 3, WriteOffReason.EXPIRED, staff, monthStart.atStartOfDay(ZoneOffset.UTC).toInstant().toString());
+        writeOff(b, 2, WriteOffReason.DAMAGED, staff, monthStart.atTime(9, 0).toInstant(ZoneOffset.UTC).toString());
+        writeOff(a, 4, WriteOffReason.EXPIRED, staff, monthStart.minusDays(1).atTime(23, 59).toInstant(ZoneOffset.UTC).toString());
+        writeOff(b, 1, WriteOffReason.EXPIRED, staff, monthStart.minusMonths(2).atTime(9, 0).toInstant(ZoneOffset.UTC).toString());
+        flush();
+
+        DashboardStockAlertsResponse.WrittenOff after =
+            page("/api/admin/dashboard/stock-alerts", DashboardStockAlertsResponse.class).writtenOff();
+        assertThat(after.units() - before.units()).isEqualTo(5);
+        assertThat(after.entries() - before.entries()).isEqualTo(2);
+        assertThat(after.bloodBanks()).isGreaterThanOrEqualTo(2);
+        assertThat(after.lastMonthUnits() - before.lastMonthUnits()).isEqualTo(4);
+    }
+
+    /**
      * An expired batch is not stock (Business Rule 24): its units appear only in pastExpiryUnits,
      * never in totals or "expiring soon".
      */

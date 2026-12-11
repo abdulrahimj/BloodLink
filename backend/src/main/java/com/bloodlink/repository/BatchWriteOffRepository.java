@@ -1,5 +1,6 @@
 package com.bloodlink.repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,4 +29,21 @@ public interface BatchWriteOffRepository extends Repository<BatchWriteOff, UUID>
          order by w.writtenOffAt asc, w.id asc
         """)
     List<BatchWriteOff> findForBatch(@Param("batchId") UUID batchId);
+
+    /** Units written off citywide from {@code from} (inclusive) to {@code to} (exclusive), the entries and the banks. */
+    @Query("""
+        select coalesce(sum(w.units), 0) as units,
+               count(w.id) as entries,
+               count(distinct w.batch.bloodBank.id) as bloodBanks
+          from BatchWriteOff w
+         where w.writtenOffAt >= :from and w.writtenOffAt < :to
+        """)
+    WrittenOffTotals summariseBetween(@Param("from") Instant from, @Param("to") Instant to);
+
+    /** Totals of the write-offs in a period. */
+    interface WrittenOffTotals {
+        long getUnits();
+        long getEntries();
+        long getBloodBanks();
+    }
 }
