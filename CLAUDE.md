@@ -1619,7 +1619,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       "Use at least 8 characters, and add a number.", "Use no more than 72 characters." Never the password itself.
     - **Frontend:** `lib/passwordRules.js` is the twin, word for word (same messages, tested against the same cases);
       `components/PasswordChecklist.jsx` shows the five parts under every box where a password is chosen
-      (Register, Profile Settings' Change password, Set your own password), each ticking green as it is met, and
+      (Register, Profile Settings' Change password, Set your own password), each ticking green as it is met (on Register the
+      five run side by side and wrap onto two lines, `pwc-root--inline`, so the page stays short), and
       the submit button stays disabled until `meetsPasswordRule` is true. The server still decides. Sign in's and
       Register's password boxes also have a show/hide button (`components/PasswordVisibilityToggle.jsx`), display only.
 31. **An administrator can reset another account's password to a temporary one, which that account must replace at

@@ -2,7 +2,8 @@ import React from "react";
 import { passwordChecklist } from "../lib/passwordRules.js";
 
 /* BloodLink — the live password checklist shown under every "choose a password" box: the five parts of the rule,
-   each ticked green as it is met. Rules from lib/passwordRules.js; styles scoped under .pwc-root. */
+   each ticked green as it is met. Rules from lib/passwordRules.js; styles scoped under .pwc-root. With the className
+   pwc-root--inline (the Register page) the five run side by side and wrap, so they take two lines, not three. */
 
 const ICON = { fill: "none", stroke: "currentColor", strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round" };
 
@@ -18,6 +19,8 @@ export default function PasswordChecklist({ password, id, className = "" }) {
           display: flex; align-items: center; gap: 7px;
           font-family: inherit; font-size: 11.5px; font-weight: 500; line-height: 1.35; color: #6B7280;
         }
+        .pwc-root--inline .pwc-list { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+        .pwc-root--inline .pwc-item { white-space: nowrap; }
         .pwc-item--met { color: #1E7F45; }
         .pwc-mark {
           flex: none; width: 15px; height: 15px; border-radius: 50%; box-sizing: border-box;

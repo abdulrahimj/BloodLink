@@ -441,7 +441,7 @@ export default function Register({ onSignedIn }) {
               {fieldErrors.confirmPassword && <span className="au-err">{fieldErrors.confirmPassword}</span>}
             </div>
             {/* Across both columns, so the five lines take two rows rather than five. */}
-            <PasswordChecklist id="rg-pass-rules" password={form.password} className="au-span" />
+            <PasswordChecklist id="rg-pass-rules" password={form.password} className="au-span pwc-root--inline" />
           </div>
 
           <label className="au-terms">
