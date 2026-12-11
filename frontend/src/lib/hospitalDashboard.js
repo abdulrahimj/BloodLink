@@ -52,8 +52,8 @@ export function dashboardCards(dashboard, now = new Date()) {
 
 /**
  * "Needs attention", the Blood Bank Dashboard's white list of three: open emergencies, the oldest open request and the
- * blood group Makeni holds least of. Each is calm (green) when there is nothing to act on. `target` is the page each
- * one opens: Blood Requests for the first two, Blood Availability for the stock.
+ * blood group Makeni holds least of. Each is calm (green) when there is nothing to act on. The rows only inform, as on
+ * the Blood Bank Dashboard; `target` names the page that deals with each (Blood Requests, or Blood Availability).
  */
 export function attentionItems(dashboard, now = new Date()) {
   const cards = dashboard?.cards ?? {};
@@ -207,6 +207,41 @@ export function groupSupplyRows(byBloodType) {
       receivedShare: Math.min(1, row.receivedUnits / row.requestedUnits),
     }))
     .sort((a, b) => b.requested - a.requested || a.bloodType.localeCompare(b.bloodType));
+}
+
+/** The two lines' colours: navy for what was asked or raised, green for what was filled or received. */
+export const LINE_COLOURS = { asked: "#1C3A5E", got: "#1E7F45" };
+
+/**
+ * Request Trend as two lines (December 2026, the project owner's choice, replacing paired 3D columns): requests raised
+ * and filled per month, each with its total for the legend. The shape DoubleLine draws: categories along the bottom,
+ * one series per line.
+ */
+export function requestTrendLines(trend) {
+  const months = trend?.months ?? [];
+  return {
+    categories: months.map((month) => ({ key: month.key, label: month.label, fullLabel: month.fullLabel })),
+    series: [
+      { key: "raised", label: "Raised", colour: LINE_COLOURS.asked, values: months.map((m) => m.raised), total: trend?.raisedTotal ?? 0 },
+      { key: "filled", label: "Filled", colour: LINE_COLOURS.got, values: months.map((m) => m.fulfilled), total: trend?.filledTotal ?? 0 },
+    ],
+  };
+}
+
+/**
+ * Requested vs Received as two lines over the blood groups asked for (groupSupplyRows, most requested first), so the
+ * gap between the lines is the units that never came.
+ */
+export function supplyLines(rows) {
+  const list = rows ?? [];
+  const sum = (key) => list.reduce((total, row) => total + row[key], 0);
+  return {
+    categories: list.map((row) => ({ key: row.bloodType, label: row.bloodType, fullLabel: row.bloodType })),
+    series: [
+      { key: "requested", label: "Requested", colour: LINE_COLOURS.asked, values: list.map((row) => row.requested), total: sum("requested") },
+      { key: "received", label: "Received", colour: LINE_COLOURS.got, values: list.map((row) => row.received), total: sum("received") },
+    ],
+  };
 }
 
 /** The group with the most units never received, for the chart's one-line headline; null when nothing is short. */

@@ -179,7 +179,6 @@
 :is(.hp-root, .bb-root) .hd-key { width: 10px; height: 10px; border-radius: 3px; }
 :is(.hp-root, .bb-root) .hd-key--raised { background: var(--navy); }
 :is(.hp-root, .bb-root) .hd-key--filled { background: var(--green); }
-:is(.hp-root, .bb-root) .hd-key--short { background: #F6D4DA; }
 :is(.hp-root, .bb-root) .hd-foot { flex: 0 0 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: #5B6676; padding-top: 4px; border-top: 1px solid #F0F2F5; }
 :is(.hp-root, .bb-root) .hd-foot b { color: #A50E26; }
 /* Room above the tallest column for its top face and, above that, the scale's label, so the two never touch. */
@@ -201,13 +200,6 @@
 @container (max-width: 330px) { :is(.hp-root, .bb-root) .hd-axis--months > div:nth-child(even) b { visibility: hidden; } }
 
 /* ===== REQUESTED vs RECEIVED ===== */
-:is(.hp-root, .bb-root) .hd-supply { list-style: none; margin: 0; padding: 0; flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: space-evenly; gap: 2px; }
-:is(.hp-root, .bb-root) .hd-supply li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 8px; line-height: 1.2; }
-:is(.hp-root, .bb-root) .hd-supply-group { font-size: 12.5px; font-weight: 800; color: #1F2733; }
-:is(.hp-root, .bb-root) .hd-supply-track { position: relative; display: block; height: 10px; border-radius: 6px; background: #F6D4DA; overflow: hidden; }
-:is(.hp-root, .bb-root) .hd-supply-track i { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: linear-gradient(90deg, #1E7F45, #2A9A57); }
-:is(.hp-root, .bb-root) .hd-supply-figure { font-size: 12.5px; font-weight: 800; color: #1F2733; white-space: nowrap; font-variant-numeric: tabular-nums; }
-:is(.hp-root, .bb-root) .hd-supply-figure small { font-size: 11px; font-weight: 600; color: #7D8896; }
 
 /* ===== OUTCOMES DONUT ===== */
 :is(.hp-root, .bb-root) .hd-donut-row { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; gap: clamp(10px, 1vw, 16px); }
@@ -299,12 +291,7 @@
   .hp-root .hd-stat .hp-stat-label { font-size: 13px; line-height: 1.2; }
   .hp-root .hd-stat .hp-stat-note { font-size: 11.5px; line-height: 1.25; }
 }
-/* Needs attention's rows open the page that deals with them, so they are buttons: a tint and an arrow under the pointer. */
-.hp-root .bk-todo-item.hd-todo-item { grid-template-columns: auto minmax(0, 1fr) auto; cursor: pointer; transition: background-color .15s ease; }
-.hp-root .hd-todo-item:hover { background: var(--todo-soft); }
-.hp-root .hd-todo-item:focus-visible { outline: 2px solid var(--navy); outline-offset: -2px; }
-.hp-root .hd-todo-go { font-size: 18px; line-height: 1; color: #98A2B3; transition: transform .15s ease, color .15s ease; }
-.hp-root .hd-todo-item:hover .hd-todo-go { color: var(--todo); transform: translateX(2px); }
+/* Needs attention's rows only inform, as on the Blood Bank Dashboard; these are the hospital's own two row colours. */
 .hp-root .bk-todo-item.is-oldest { --todo: #A8650E; --todo-soft: #FBF0E1; }
 .hp-root .bk-todo-item.is-stock { --todo: #6B3442; --todo-soft: #F5EAED; }
 
@@ -335,6 +322,25 @@
 }
 .hp-root .hd-gline-tip b { font-size: 13px; }
 .hp-root .hd-gline-tip span { color: rgba(255,255,255,.78); }
-@media (prefers-reduced-motion: reduce) {
-  .hp-root .hd-todo-item, .hp-root .hd-todo-go { transition: none; }
+
+/* Request Trend and Requested vs Received (HospitalDashboardCharts.jsx DoubleLine): two lines on one scale under their
+   legend, drawn at the box's measured size, in the dashboards' line style: hairline grid, grey numbers, white-ringed dots. */
+.hp-root .hd-dline { position: relative; flex: 1 1 auto; min-height: 120px; outline: none; cursor: crosshair; touch-action: pan-y; }
+.hp-root .hd-dline:focus-visible { box-shadow: 0 0 0 2px var(--navy); border-radius: 8px; }
+.hp-root .hd-dline svg { position: absolute; inset: 0; display: block; overflow: visible; }
+.hp-root .hd-dline-grid { stroke: #E9EDF2; stroke-width: 1; }
+.hp-root .hd-dline-base { stroke: #C9D1DB; stroke-width: 1.2; }
+.hp-root .hd-dline-tick { font-size: 11px; fill: #8792A0; }
+.hp-root .hd-dline-label { font-size: 11px; font-weight: 600; fill: #667085; }
+.hp-root .hd-dline-path { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.hp-root .hd-dline-dot { stroke: #FFF; stroke-width: 1.6; }
+.hp-root .hd-dline-cursor { stroke: #9AA8B8; stroke-width: 1; stroke-dasharray: 3 3; }
+.hp-root .hd-dline-tip {
+  position: absolute; transform: translateX(-50%); pointer-events: none; z-index: 2; white-space: nowrap;
+  display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; border-radius: 8px;
+  background: #1F2733; color: rgba(255,255,255,.85); font-size: 11px; box-shadow: 0 6px 16px -6px rgba(17,24,39,.45);
 }
+.hp-root .hd-dline-tip-title { font-weight: 700; color: #FFF; }
+.hp-root .hd-dline-tip span:not(.hd-dline-tip-title) { display: flex; align-items: center; gap: 5px; }
+.hp-root .hd-dline-tip i { width: 8px; height: 8px; border-radius: 2px; }
+.hp-root .hd-dline-tip b { color: #FFF; font-size: 12px; }

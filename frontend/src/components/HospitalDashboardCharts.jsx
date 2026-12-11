@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { groupLinePoints } from "../lib/hospitalDashboard.js";
+import { trendPoints, trendScale } from "../lib/bankDashboard.js";
 
 /* BloodLink — the Hospital Dashboard's charts (Business Rule 43), drawn in HTML and CSS so they fill whatever space
    the dashboard gives them (styles in hospitalDashboard.css). The columns are the Admin Dashboard's 3D columns, drawn
@@ -160,58 +161,104 @@ export function GroupLine({ view }) {
   );
 }
 
-/** Requests raised (navy) and filled (green) per month, side by side on one scale (trendColumns), as 3D columns. */
-export function RequestTrend({ view }) {
-  return (
-    <div className="hd-cols hd-cols--trend" role="img"
-         aria-label={`Requests raised and filled per month: ${view.months.map((m) => `${m.fullLabel} ${m.raised} raised, ${m.fulfilled} filled`).join("; ")}`}>
-      <div className="hd-legend" aria-hidden="true">
-        <span><i className="hd-key hd-key--raised" />Raised <b>{view.raisedTotal}</b></span>
-        <span><i className="hd-key hd-key--filled" />Filled <b>{view.filledTotal}</b></span>
-      </div>
-      <div className="hd-plot hd-plot--trend" style={{ gridTemplateColumns: `repeat(${view.months.length}, minmax(0, 1fr))` }}>
-        <div className="hd-plot-layer" aria-hidden="true">
-          <i className="hd-gridline" style={{ bottom: "50%" }} />
-          <i className="hd-gridline" style={{ bottom: "100%" }}><span>{view.top} requests</span></i>
-        </div>
-        {view.months.map((month) => (
-          <div className="hd-pair" key={month.key} title={`${month.fullLabel}: ${month.raised} raised, ${month.fulfilled} filled`}>
-            <i className={`hd-pair-bar hd-pair-bar--raised${month.raised > 0 ? "" : " is-empty"}`} style={{ height: `${month.raisedHeight * 100}%` }} />
-            <i className={`hd-pair-bar hd-pair-bar--filled${month.fulfilled > 0 ? "" : " is-empty"}`} style={{ height: `${month.filledHeight * 100}%` }} />
-          </div>
-        ))}
-      </div>
-      <div className="hd-axis hd-axis--months" style={{ gridTemplateColumns: `repeat(${view.months.length}, minmax(0, 1fr))` }}>
-        {view.months.map((month) => <div key={month.key}><b>{month.label}</b></div>)}
-      </div>
-    </div>
-  );
-}
+const DOUBLE_PAD = { top: 14, right: 14, bottom: 22, left: 34 };
 
-/** Per blood group asked for: a track the length of the units requested, filled green as far as units arrived. */
-export function GroupSupply({ rows, short }) {
+/**
+ * Two lines on one scale (December 2026, the project owner's choice): Request Trend (raised and filled per month) and
+ * Requested vs Received (units per blood group), built by requestTrendLines / supplyLines. A legend with each line's
+ * total, a hairline grid with round numbers on the left, a dot on every point, the categories along the bottom (every
+ * other one where they would crowd), and an optional line under the chart. Drawn at the box's measured size; pointing
+ * at it, or focusing it and using Left / Right / Home / End, shows both figures for one category in a tooltip.
+ */
+export function DoubleLine({ view, unit, foot }) {
+  const boxRef = useRef(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [active, setActive] = useState(null);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!box) return undefined;
+    const measure = () => setSize({ width: box.clientWidth, height: box.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
+  const { categories, series } = view;
+  const { max, ticks } = trendScale(Math.max(0, ...series.flatMap((line) => line.values)));
+  const drawn = series.map((line) => ({ ...line, ...trendPoints(line.values, size.width, size.height, max, DOUBLE_PAD) }));
+  const step = drawn[0]?.step ?? 0;
+  const baseY = drawn[0]?.baseY ?? 0;
+  const yOf = (value) => baseY - (value / max) * (baseY - DOUBLE_PAD.top);
+  // Where the points are under 28px apart only every other category is named (the first, third, …), so names never touch.
+  const crowded = categories.length > 1 && step < 28;
+  const shownTicks = baseY - DOUBLE_PAD.top < 90 ? ticks.filter((_, i) => i % 2 === 0) : ticks;
+  const index = Number.isInteger(active) && active >= 0 && active < categories.length ? active : null;
+  const x = (i) => drawn[0]?.points[i]?.x ?? 0;
+
+  function pick(event) {
+    const rect = boxRef.current.getBoundingClientRect();
+    const i = step > 0 ? Math.round((event.clientX - rect.left - DOUBLE_PAD.left) / step) : 0;
+    setActive(Math.min(categories.length - 1, Math.max(0, i)));
+  }
+  function onKeyDown(event) {
+    const last = categories.length - 1;
+    const from = index ?? last;
+    const next = { ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: last }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    setActive(Math.min(last, Math.max(0, next)));
+  }
+
   return (
     <div className="hd-cols">
-    <div className="hd-legend" aria-hidden="true">
-      <span><i className="hd-key hd-key--filled" />Received</span>
-      <span><i className="hd-key hd-key--short" />Not received</span>
-    </div>
-    <ul className="hd-supply" aria-label="Units requested against units received, by blood group">
-      {rows.map((row) => (
-        <li key={row.bloodType} title={`${row.bloodType}: ${row.received} of ${row.requested} units received`}>
-          <b className="hd-supply-group">{row.bloodType}</b>
-          <span className="hd-supply-track" style={{ width: `${Math.max(row.width * 100, 6)}%` }}>
-            <i style={{ width: `${row.receivedShare * 100}%` }} />
-          </span>
-          <span className="hd-supply-figure">
-            {row.received}<small> / {row.requested}</small>
-          </span>
-        </li>
-      ))}
-    </ul>
-    <div className="hd-foot">
-      {short ? <>Most short: <b>{short.bloodType}</b> ({short.short} unit{short.short === 1 ? "" : "s"})</> : "Every unit requested has arrived"}
-    </div>
+      <div className="hd-legend" aria-hidden="true">
+        {series.map((line) => (
+          <span key={line.key}><i className="hd-key" style={{ background: line.colour }} />{line.label} <b>{line.total.toLocaleString("en-GB")}</b></span>
+        ))}
+      </div>
+      <div ref={boxRef} className="hd-dline" tabIndex={0} role="img"
+           aria-label={categories.map((cat, i) => `${cat.fullLabel}: ${series.map((line) => `${line.values[i]} ${line.label.toLowerCase()}`).join(", ")}`).join("; ")}
+           onPointerMove={pick} onPointerLeave={() => setActive(null)} onBlur={() => setActive(null)} onKeyDown={onKeyDown}>
+        {size.width > 0 && (
+          <svg width={size.width} height={size.height} aria-hidden="true" style={{ fontFamily: FONT }}>
+            {shownTicks.map((tick) => (
+              <g key={tick}>
+                <line x1={DOUBLE_PAD.left} x2={size.width - DOUBLE_PAD.right} y1={yOf(tick)} y2={yOf(tick)} className="hd-dline-grid" />
+                <text x={DOUBLE_PAD.left - 7} y={yOf(tick) + 3.5} textAnchor="end" className="hd-dline-tick">{tick}</text>
+              </g>
+            ))}
+            {index !== null && <line x1={x(index)} x2={x(index)} y1={DOUBLE_PAD.top} y2={baseY} className="hd-dline-cursor" />}
+            {drawn.map((line) => (
+              <g key={line.key}>
+                {line.points.length > 1 && (
+                  <polyline points={line.points.map((p) => `${p.x},${p.y}`).join(" ")} className="hd-dline-path" style={{ stroke: line.colour }} />
+                )}
+                {line.points.map((p) => (
+                  <circle key={p.index} cx={p.x} cy={p.y} r={p.index === index ? 5 : 3.2} fill={line.colour} className="hd-dline-dot" />
+                ))}
+              </g>
+            ))}
+            {categories.map((cat, i) => (!crowded || i % 2 === 0) && (
+              <text key={cat.key} x={x(i)} y={size.height - 5} className="hd-dline-label" textAnchor="middle">
+                {cat.label}
+              </text>
+            ))}
+            <line x1={DOUBLE_PAD.left} x2={size.width - DOUBLE_PAD.right} y1={baseY} y2={baseY} className="hd-dline-base" />
+          </svg>
+        )}
+        {index !== null && (
+          <div className="hd-dline-tip" style={{ left: Math.min(Math.max(x(index), 80), size.width - 80),
+            top: Math.max(0, Math.min(...drawn.map((line) => line.points[index].y)) - 66) }}>
+            <span className="hd-dline-tip-title">{categories[index].fullLabel}</span>
+            {series.map((line) => (
+              <span key={line.key}><i style={{ background: line.colour }} />{line.label} <b>{line.values[index].toLocaleString("en-GB")}</b> {unit}</span>
+            ))}
+          </div>
+        )}
+      </div>
+      {foot && <div className="hd-foot">{foot}</div>}
     </div>
   );
 }

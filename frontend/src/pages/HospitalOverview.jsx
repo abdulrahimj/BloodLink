@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { getHospitalDashboard } from "../api/hospitalReports.js";
 import {
-  attentionItems, dashboardCards, groupSupplyRows, mostShortGroup, outcomeSlices, periodLabel, stockAlertCards,
-  stockColumns, supplierRows, trendColumns,
+  attentionItems, dashboardCards, groupSupplyRows, mostShortGroup, outcomeSlices, periodLabel, requestTrendLines,
+  stockAlertCards, stockColumns, supplierRows, supplyLines, trendColumns,
 } from "../lib/hospitalDashboard.js";
 import { createRefresher } from "../lib/requestRefresh.js";
 import {
-  ChartEmpty, ChartPanel, GroupLine, GroupSupply, OutcomeDonut, RequestTrend, SupplierBars,
+  ChartEmpty, ChartPanel, DoubleLine, GroupLine, OutcomeDonut, SupplierBars,
 } from "../components/HospitalDashboardCharts.jsx";
 import "../bankDashboard.css";
 
@@ -116,23 +116,21 @@ export default function HospitalOverview({ refreshRef, onNavigate }) {
             : <GroupLine view={stock} />}
         </ChartPanel>
 
-        {/* The Blood Bank Dashboard's white list, its title inside the card so its top meets the chart's. Each row opens the
-            page that deals with it (Blood Requests, or Blood Availability for the stock). */}
+        {/* The Blood Bank Dashboard's white list, its title inside the card so its top meets the chart's. Its rows only
+            inform, as on the Blood Bank Dashboard (the project owner's choice): the sidebar opens the pages that act. */}
         <section className="bk-todo" aria-labelledby="hd-todo-title">
           <div className="hd-attention-head bk-todo-head"><span className="hd-attention-title" id="hd-todo-title">Needs attention</span></div>
           <ul className="bk-todo-list">
             {todo.map((item) => (
               <li key={item.key}>
-                <button type="button" className={`bk-todo-item hd-todo-item${item.calm ? " is-calm" : ` is-${item.key}`}`}
-                        onClick={() => onNavigate(item.target)}>
+                <div className={`bk-todo-item${item.calm ? " is-calm" : ` is-${item.key}`}`}>
                   <span className="bk-todo-icon" aria-hidden="true">{item.calm ? CLEAR_ICON : TODO_ICONS[item.key]}</span>
                   <span className="bk-todo-copy">
                     <span className="bk-todo-title">{item.title}</span>
                     <span className="bk-todo-text">{item.text}</span>
                     <span className="bk-todo-meta">{item.meta}</span>
                   </span>
-                  <span className="hd-todo-go" aria-hidden="true">›</span>
-                </button>
+                </div>
               </li>
             ))}
           </ul>
@@ -161,14 +159,15 @@ export default function HospitalOverview({ refreshRef, onNavigate }) {
                     subtitle={period}>
           {trend.raisedTotal + trend.filledTotal === 0
             ? <ChartEmpty title="No requests yet" text="Requests raised in the last 12 months appear here." />
-            : <RequestTrend view={trend} />}
+            : <DoubleLine view={requestTrendLines(trend)} unit="requests" />}
         </ChartPanel>
 
         <ChartPanel id="hd-supply" tone="red" icon={<ScaleIcon />} title="Requested vs Received"
                     subtitle="Units per blood group, last 12 months">
           {supply.length === 0
             ? <ChartEmpty title="Nothing requested" text="Units you ask for, and what arrives, appear here." />
-            : <GroupSupply rows={supply} short={short} />}
+            : <DoubleLine view={supplyLines(supply)} unit="units"
+                          foot={short ? <>Most short: <b>{short.bloodType}</b> ({short.short} unit{short.short === 1 ? "" : "s"})</> : "Every unit requested has arrived"} />}
         </ChartPanel>
 
         <ChartPanel id="hd-outcomes" tone="green" icon={<PieIcon />} title="Request Outcomes"
