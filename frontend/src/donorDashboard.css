@@ -263,17 +263,6 @@
   100% { box-shadow: 0 0 0 0 rgba(30,127,69,0); }
 }
 
-/* "View history ›": a soft red pill, the dashboard's one action colour. */
-.dn-root .dd-panel-link {
-  display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px 5px 12px; border-radius: 999px;
-  font: inherit; font-size: 12px; font-weight: 700; color: #A50E26; cursor: pointer; white-space: nowrap;
-  background: #FDECEF; border: 1px solid rgba(200,16,46,.12);
-  transition: background-color .15s ease, transform .15s ease;
-}
-.dn-root .dd-panel-link span { font-size: 15px; line-height: 1; transition: transform .15s ease; }
-.dn-root .dd-panel-link:hover { background: #FAD9DF; }
-.dn-root .dd-panel-link:hover span { transform: translateX(2px); }
-.dn-root .dd-panel-link:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 .dn-root .dd-chart-wrap { flex: 1 1 auto; position: relative; min-height: clamp(150px, 18vh, 200px); }
 .dn-root .dd-chart-wrap > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .dn-root .dd-bar { cursor: default; }
@@ -396,5 +385,4 @@
 @media (prefers-reduced-motion: reduce) {
   .dn-root .dd-panel, .dn-root .dd-stat--link, .dn-root .dd-donate { transition: none; }
   .dn-root .dd-chart-loading span, .dn-root .dd-live-dot { animation: none; }
-  .dn-root .dd-panel-link, .dn-root .dd-panel-link span { transition: none; }
 }

@@ -1273,8 +1273,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
               </ChartPanel>
 
               <ChartPanel id="dd-chart-banks" tone="navy" icon={<BankIcon />} title="Where You Gave"
-                          subtitle="Your donations by blood bank"
-                          aside={<PanelLink onClick={() => navigateToView("history")}>View history</PanelLink>}>
+                          subtitle="Your donations by blood bank">
                 {shares.total > 0 ? (
                   <div className="dd-donut-row">
                     <BankDonut shares={shares} />
@@ -1295,8 +1294,7 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
               </ChartPanel>
 
               <ChartPanel id="dd-chart-appeals" tone="wine" icon={<MegaphoneOutlineIcon />} title="Your Answers to Appeals"
-                          subtitle="How you answered blood banks' appeals"
-                          aside={<PanelLink onClick={() => navigateToView("appeals")}>View appeals</PanelLink>}>
+                          subtitle="How you answered blood banks' appeals">
                 {appeals.received > 0 ? (
                   <AppealAnswersChart columns={appealColumns(appeals)} />
                 ) : (
@@ -1502,15 +1500,6 @@ function ChartPanel({ id, tone, icon, title, subtitle, aside, children }) {
       </header>
       <div className="dd-chart-wrap">{children}</div>
     </section>
-  );
-}
-
-/** A chart card's link to its page ("View history ›"), drawn as a small pill. */
-function PanelLink({ onClick, children }) {
-  return (
-    <button type="button" className="dd-panel-link" onClick={onClick}>
-      {children}<span aria-hidden="true">›</span>
-    </button>
   );
 }
 

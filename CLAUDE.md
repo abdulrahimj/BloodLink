@@ -2207,7 +2207,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
         donations and the busiest year, `historyHighlights`; the gap row appears from the second donation). Each has a short
         empty message before the first donation.
       - **Four chart cards, two by two**, each a `ChartPanel`: a tinted icon tile, the title with a one-line explanation under
-        it, a chip or a pill link ("View history ›", "View appeals ›") on the right, a hairline under the header, a short
+        it, a chip on the right where the card has one (no links to other pages: Where You Gave's "View history" and Your
+        Answers to Appeals' "View appeals" were removed in December 2026, the project owner's choice; the sidebar opens both pages), a hairline under the header, a short
         accent on the top edge and a soft wash in the corner, all in the card's tone (trend red, appeals wine, where you gave
         navy, the city card the colour of the level it shows). The city card's "Live" chip has a pulsing dot (it stays still
         when the system asks for reduced motion); the figure is re-read every 30 seconds. On a phone the titles wrap rather than being cut.
