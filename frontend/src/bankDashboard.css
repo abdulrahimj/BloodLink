@@ -11,7 +11,7 @@
 /* ===== SUMMARY CARDS ===== */
 /* Six across (the Hospital Dashboard has five): stock, requests and units given, then donations, visits and donors.
    Three across on tablets and two on phones, below. */
-:is(.bb-root, .hp-root):is(.bb-root, .hp-root) .bk-view .hd-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.bb-root.bb-root .bk-view .hd-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .bb-root .hd-stat .bb-stat-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(255,255,255,.9); }
 .bb-root .hd-stat .bb-stat-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* A card under 215px wide (a laptop window) drops its icon, so its words are not cut short. */
@@ -127,7 +127,7 @@
   :is(.bb-root, .hp-root) .bk-todo-list { grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   :is(.bb-root, .hp-root) .bk-todo-list li + li { border-top: 0; border-left: 1px solid #EEF1F4; }
   :is(.bb-root, .hp-root) .hd-attention.bk-alerts { grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  :is(.bb-root, .hp-root):is(.bb-root, .hp-root) .bk-view .hd-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bb-root.bb-root .bk-view .hd-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   :is(.bb-root, .hp-root) .bk-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
@@ -136,7 +136,7 @@
   :is(.bb-root, .hp-root) .hd-attention.bk-alerts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :is(.bb-root, .hp-root) .hd-attention.bk-alerts > :last-child { grid-column: 1 / -1; }
   /* Six cards make three full rows of two, so the last one keeps its own column (the shared rule widens it). */
-  :is(.bb-root, .hp-root):is(.bb-root, .hp-root) .bk-view .hd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  :is(.bb-root, .hp-root):is(.bb-root, .hp-root) .bk-view .hd-stats > :last-child { grid-column: auto; }
+  .bb-root.bb-root .bk-view .hd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bb-root.bb-root .bk-view .hd-stats > :last-child { grid-column: auto; }
   :is(.bb-root, .hp-root) .bk-charts { grid-template-columns: minmax(0, 1fr); }
 }

@@ -90,7 +90,7 @@ public class HospitalDashboardService {
             byStatus(params), suppliers(params));
     }
 
-    /** The five cards in one pass over the hospital's requests, plus this month's received units. */
+    /** The cards in one pass over the hospital's requests, plus the units received this month and in all. */
     private Cards cards(Map<String, Object> params) {
         Object[] row = single(params, """
             select count(*) filter (where r.created_at >= :monthStart and r.created_at < :nextMonth),
@@ -98,20 +98,23 @@ public class HospitalDashboardService {
                    coalesce(sum(r.units_requested - rc.units) filter (where %1$s), 0),
                    count(*) filter (where %1$s and r.urgency_level = 'EMERGENCY'),
                    count(*) filter (where r.status = 'FULFILLED' and r.created_at >= :from and r.created_at < :to),
-                   count(*) filter (where r.status = 'REJECTED' and r.created_at >= :from and r.created_at < :to)
+                   count(*) filter (where r.status = 'REJECTED' and r.created_at >= :from and r.created_at < :to),
+                   count(*)
               from blood_requests r %2$s
              where r.hospital_id = :hospital
             """.formatted(OPEN, RECEIVED));
-        long received = number(scalar(params, """
-            select coalesce(sum(c.units_contributed), 0)
+        Object[] units = single(params, """
+            select coalesce(sum(c.units_contributed) filter (where c.contributed_at >= :monthStart and c.contributed_at < :nextMonth), 0),
+                   coalesce(sum(c.units_contributed), 0)
               from blood_request_contributions c join blood_requests r on r.id = c.blood_request_id
-             where r.hospital_id = :hospital and c.contributed_at >= :monthStart and c.contributed_at < :nextMonth
-            """));
+             where r.hospital_id = :hospital
+            """);
+        long received = number(units[0]);
         long fulfilled = number(row[4]);
         long rejected = number(row[5]);
         Double rate = fulfilled + rejected == 0 ? null : (double) fulfilled / (fulfilled + rejected);
         return new Cards(number(row[0]), number(row[1]), number(row[2]), received, number(row[3]), rate,
-            fulfilled, rejected);
+            fulfilled, rejected, number(row[6]), number(units[1]));
     }
 
     /** The oldest open request (oldest first, id breaking ties), and when the oldest open emergency was raised. */

@@ -25,26 +25,26 @@ export function percent(rate) {
 }
 
 /**
- * The six summary cards, left to right, in the portals' summary colours, laid out as the Blood Bank Dashboard's six
- * (December 2026, the project owner's choice): new requests, open requests, open emergencies, units awaited, units
- * received and the fulfilment rate. Navy appears twice, never side by side.
+ * The five summary cards, left to right, in the portals' summary colours (December 2026, the project owner's choices):
+ * total requests with this month's under it, open requests, units awaited, total units received with this month's
+ * under it, and the fulfilment rate. Open emergencies has no card of its own: Needs attention lists them.
  */
-export function dashboardCards(dashboard, now = new Date()) {
+export function dashboardCards(dashboard) {
   const cards = dashboard?.cards ?? {};
   const open = cards.openRequests ?? 0;
   const emergencies = cards.openEmergencies ?? 0;
-  const waited = waitedFor(dashboard?.attention?.oldestEmergencySince, now);
+  const newThisMonth = cards.requestsThisMonth ?? 0;
+  const receivedThisMonth = cards.unitsReceivedThisMonth ?? 0;
   const rate = percent(cards.fulfilmentRate ?? null);
   return [
-    { key: "month", tone: "navy", figure: cards.requestsThisMonth ?? 0, label: "New Requests", note: "Raised this month" },
+    { key: "total", tone: "navy", figure: cards.totalRequests ?? 0, label: "Total Requests",
+      note: newThisMonth > 0 ? `${newThisMonth.toLocaleString("en-GB")} new this month` : "None new this month" },
     { key: "open", tone: "amber", figure: open, label: "Open Requests",
       note: open === 0 ? "None open" : emergencies > 0 ? `${plural(emergencies, "emergency", "emergencies")} among them` : "Pending or partly filled" },
-    { key: "emergencies", tone: "red", figure: emergencies, label: "Open Emergencies",
-      note: emergencies > 0 && waited ? `Oldest waiting ${waited}` : "None waiting" },
-    { key: "awaiting", tone: "navy", figure: cards.unitsAwaiting ?? 0, label: "Units Awaiting",
+    { key: "awaiting", tone: "red", figure: cards.unitsAwaiting ?? 0, label: "Units Awaiting",
       note: open > 0 ? `Across ${plural(open, "open request")}` : "Nothing outstanding" },
-    { key: "received", tone: "green", figure: cards.unitsReceivedThisMonth ?? 0, label: "Units Received",
-      note: "This month" },
+    { key: "received", tone: "green", figure: cards.unitsReceivedTotal ?? 0, label: "Total Units Received",
+      note: receivedThisMonth > 0 ? `${receivedThisMonth.toLocaleString("en-GB")} this month` : "None this month yet" },
     { key: "rate", tone: "wine", figure: rate ?? "—", label: "Fulfilment Rate",
       note: rate === null ? "Nothing decided yet" : `${cards.fulfilled} filled · ${cards.rejected} rejected` },
   ];

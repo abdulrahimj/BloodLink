@@ -2232,7 +2232,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     Added December 2026, the project owner's decisions (open to change). No migration.
     - **`GET /api/hospital/dashboard`** (`HospitalDashboardController` → `HospitalDashboardService`, package `com.bloodlink.hospital`) →
       `HospitalDashboardResponse`: cards (requests raised this UTC month, open requests, units awaiting, units received this month,
-      open emergencies, fulfilment rate by Business Rule 23's formula, null when nothing is decided), attention (the oldest open
+      open emergencies, fulfilment rate by Business Rule 23's formula, null when nothing is decided; appended December 2026,
+      `totalRequests`, every request the hospital has raised, and `unitsReceivedTotal`, every unit any bank has given it), attention (the oldest open
       request and the oldest open emergency), citywide stock (`ReportSummaryService.dashboardStock`, Business Rule 39's), and over
       the last 12 calendar months (UTC, this one included): raised and filled per month, units requested against received per
       group (CANCELLED left out), requests by status, and units received from each bank. The caller's own hospital only;
@@ -2241,16 +2242,19 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Frontend:** sidebar Dashboard, Blood Requests, Request History, Blood Availability, Reports, Settings. The Dashboard
       (`pages/HospitalOverview.jsx`, charts `components/HospitalDashboardCharts.jsx`, styles `hospitalDashboard.css`, logic
       `lib/hospitalDashboard.js`, tested): laid out as the Blood Bank Dashboard is (December 2026, the project owner's
-      choice; its layout rules in `bankDashboard.css` apply under `.hp-root` too): six summary cards (New Requests, Open
-      Requests, Open Emergencies, Units Awaiting, Units Received, Fulfilment Rate); then, on the same six columns so every
-      edge lines up, **Blood Across Makeni** under cards 1-3, a line chart over the eight blood groups (`GroupLine`: Makeni's
+      choice; its layout rules in `bankDashboard.css` apply under `.hp-root` too): five summary cards (December 2026, the
+      project owner's choices): **Total Requests** (every request raised, "10 new this month" under it), **Open Requests** (how
+      many requests still wait for blood, and how many are emergencies), **Units Awaiting** (the blood units still owed on
+      them), **Total Units Received** (all time, "52 this month" under it) and **Fulfilment Rate**; Open Emergencies has no card,
+      since Needs attention lists them. The hospital keeps its own five-column card row, and from 1025px the middle row shares
+      those five columns so every edge lines up: **Blood Across Makeni** under cards 1-2, a line chart over the eight blood groups (`GroupLine`: Makeni's
       usable units of each group as a navy line with a light area, each point in its level's colour with its units above it,
       the group and its level under the axis, dashed Low and Critical lines, a group's figure on pointing or with the arrow
-      keys; it replaced a 3D column per group), **Needs attention** under cards 4-5 (the Blood Bank Dashboard's white list:
+      keys; it replaced a 3D column per group), **Needs attention** under cards 3-4 (the Blood Bank Dashboard's white list:
       open emergencies, the oldest open request and the group Makeni holds least of, each green when calm; plain rows that
-      only inform, as on the Blood Bank Dashboard, `attentionItems`) and three stock alert cards under card 6 (Critical Groups,
+      only inform, as on the Blood Bank Dashboard, `attentionItems`) and three stock alert cards under card 5 (Critical Groups,
       Low Groups, each green when there are none, and In Stock, `stockAlertCards`); then Request Trend, Requested vs
-      Received, Request Outcomes and Who Supplied You, whose middle edge meets the stock chart's. Request Trend and Requested vs
+      Received, Request Outcomes and Who Supplied You. Request Trend and Requested vs
       Received are two-line charts (`DoubleLine`, December 2026, replacing paired columns and bars): raised and filled per
       month, and units requested and received per blood group asked for (most requested first, "Most short" under it), navy
       for what was asked and green for what came, with each line's total in the legend and both figures on pointing or with

@@ -129,6 +129,8 @@ class HospitalDashboardIT {
         assertThat(cards.fulfilled()).isEqualTo(1);
         assertThat(cards.rejected()).isEqualTo(1);
         assertThat(cards.fulfilmentRate()).isEqualTo(0.5);
+        assertThat(cards.totalRequests()).isEqualTo(5);         // every one of this hospital's, the old one included
+        assertThat(cards.unitsReceivedTotal()).isEqualTo(15);   // 2 + 4 + 9, whenever they arrived
 
         HospitalDashboardResponse.OpenRequest oldest = dashboard.attention().oldestOpen();
         assertThat(oldest.reference()).isEqualTo(oldestOpen.getReference());

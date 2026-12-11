@@ -31,28 +31,29 @@ test('how long something waited is said in its largest whole unit', () => {
   assert.equal(waitedFor('2026-12-01T12:00:00Z', NOW), '9 days');
 });
 
-test('the six cards carry the server figures and say what they mean', () => {
-  const cards = dashboardCards(dashboard, NOW);
+test('the five cards carry the server figures and say what they mean', () => {
+  const cards = dashboardCards({ ...dashboard, cards: { ...dashboard.cards, totalRequests: 40, unitsReceivedTotal: 120 } });
   assert.deepEqual(cards.map((card) => card.label),
-    ['New Requests', 'Open Requests', 'Open Emergencies', 'Units Awaiting', 'Units Received', 'Fulfilment Rate']);
-  assert.deepEqual(cards.map((card) => card.figure), [2, 2, 1, 6, 2, '67%']);
-  assert.deepEqual(cards.map((card) => card.tone), ['navy', 'amber', 'red', 'navy', 'green', 'wine']);
-  assert.equal(cards[0].note, 'Raised this month');
+    ['Total Requests', 'Open Requests', 'Units Awaiting', 'Total Units Received', 'Fulfilment Rate']);
+  assert.deepEqual(cards.map((card) => card.figure), [40, 2, 6, 120, '67%']);
+  assert.deepEqual(cards.map((card) => card.tone), ['navy', 'amber', 'red', 'green', 'wine']);
+  assert.equal(cards[0].note, '2 new this month');
   assert.equal(cards[1].note, '1 emergency among them');
-  assert.equal(cards[2].note, 'Oldest waiting 3 hrs');
-  assert.equal(cards[3].note, 'Across 2 open requests');
-  assert.equal(cards[5].note, '2 filled · 1 rejected');
+  assert.equal(cards[2].note, 'Across 2 open requests');
+  assert.equal(cards[3].note, '2 this month');
+  assert.equal(cards[4].note, '2 filled · 1 rejected');
 });
 
 test('a quiet hospital gets plain wording, never NaN', () => {
   const cards = dashboardCards({ cards: { requestsThisMonth: 0, openRequests: 0, unitsAwaiting: 0,
-    unitsReceivedThisMonth: 0, openEmergencies: 0, fulfilmentRate: null, fulfilled: 0, rejected: 0 }, attention: {} }, NOW);
+    unitsReceivedThisMonth: 0, openEmergencies: 0, fulfilmentRate: null, fulfilled: 0, rejected: 0 }, attention: {} });
+  assert.deepEqual(cards.map((card) => card.figure), [0, 0, 0, 0, '—']);
+  assert.equal(cards[0].note, 'None new this month');
   assert.equal(cards[1].note, 'None open');
-  assert.equal(cards[2].note, 'None waiting');
-  assert.equal(cards[3].note, 'Nothing outstanding');
-  assert.equal(cards[5].figure, '—');
-  assert.equal(cards[5].note, 'Nothing decided yet');
-  assert.equal(dashboardCards({ cards: { openRequests: 3, openEmergencies: 0 } }, NOW)[1].note, 'Pending or partly filled');
+  assert.equal(cards[2].note, 'Nothing outstanding');
+  assert.equal(cards[3].note, 'None this month yet');
+  assert.equal(cards[4].note, 'Nothing decided yet');
+  assert.equal(dashboardCards({ cards: { openRequests: 3, openEmergencies: 0 } })[1].note, 'Pending or partly filled');
   assert.equal(percent(null), null);
   assert.equal(percent(1), '100%');
 });

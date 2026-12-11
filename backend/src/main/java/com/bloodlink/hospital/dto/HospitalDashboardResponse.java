@@ -25,7 +25,7 @@ public record HospitalDashboardResponse(
 ) {
 
     /**
-     * The five summary cards. "This month" is the UTC calendar month. The fulfilment rate is FULFILLED ÷ (FULFILLED +
+     * The summary cards' figures. "This month" is the UTC calendar month. The fulfilment rate is FULFILLED ÷ (FULFILLED +
      * REJECTED) over requests raised in the twelve months, null when none was decided (Business Rule 23's formula).
      */
     public record Cards(
@@ -38,7 +38,11 @@ public record HospitalDashboardResponse(
         long openEmergencies,
         Double fulfilmentRate,
         long fulfilled,
-        long rejected
+        long rejected,
+        /** Every request this hospital has raised, whatever its status (appended December 2026). */
+        long totalRequests,
+        /** Every unit any bank has given this hospital, all time (appended December 2026). */
+        long unitsReceivedTotal
     ) {}
 
     /** The "Needs attention" figures: the oldest open request, and when the oldest open emergency was raised. */

@@ -282,8 +282,16 @@
 /* ===== THE BLOOD BANK LAYOUT (December 2026) =====
    The Hospital Dashboard shares the Blood Bank Dashboard's structure (bankDashboard.css, under .hp-root too); these are
    the hospital's own parts of it. */
-/* Six summary cards: the label stays on one line; a card under 215px wide drops its icon, and under 180px (six across in
-   an 1100px window) the label and note wrap rather than being cut short. */
+/* Five summary cards (the hospital keeps its own five-column row, above). From 1025px the middle row shares those five
+   columns, so every edge lines up with a card: Blood Across Makeni under cards 1-2, Needs attention under 3-4 and the
+   stock alerts under card 5. Tablets and phones stack it, as on the Blood Bank Dashboard. */
+@media (min-width: 1025px) {
+  .hp-root .bk-view .bk-middle { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .hp-root .bk-view .bk-middle > .hd-panel--stock { grid-column: span 2; }
+  .hp-root .bk-view .bk-middle > .bk-todo { grid-column: span 2; }
+}
+/* The label stays on one line; a card under 215px wide drops its icon, and under 180px the label and note wrap rather
+   than being cut short. */
 .hp-root .hd-stat .hp-stat-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @container (max-width: 214px) { .hp-root .hd-stat .hp-stat-icon { display: none; } }
 @container (max-width: 179px) {

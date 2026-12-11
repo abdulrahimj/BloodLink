@@ -12,10 +12,9 @@ import "../bankDashboard.css";
 
 /* BloodLink — the Hospital Dashboard (Business Rule 43): a summary of the hospital's requests and of the blood in
    Makeni, laid out as the Blood Bank Dashboard is (December 2026, the project owner's choice; its layout rules in
-   bankDashboard.css apply under .hp-root too). Six summary cards; then, on the same six columns so every edge lines up,
-   "Blood Across Makeni" (a line chart over the eight blood groups) under cards 1-3, Needs attention under cards 4-5 and
-   the stock alert cards under card 6; then four charts over the last twelve months whose middle edge meets the stock
-   chart's. Read-only: requests are raised and followed on Blood Requests. One server call (GET /api/hospital/dashboard),
+   bankDashboard.css apply under .hp-root too). Five summary cards; then, on the same five columns so every edge lines
+   up, "Blood Across Makeni" (a line chart over the eight blood groups) under cards 1-2, Needs attention under cards 3-4
+   and the stock alert cards under card 5; then four charts over the last twelve months. Read-only: requests are raised and followed on Blood Requests. One server call (GET /api/hospital/dashboard),
    re-read quietly through `refreshRef` on request notices and the 30-second poll. */
 
 export default function HospitalOverview({ refreshRef, onNavigate }) {
@@ -76,7 +75,7 @@ export default function HospitalOverview({ refreshRef, onNavigate }) {
     );
   }
 
-  const cards = dashboardCards(dashboard, now);
+  const cards = dashboardCards(dashboard);
   const todo = attentionItems(dashboard, now);
   const alerts = stockAlertCards(dashboard);
   const stock = stockColumns(dashboard.stock);
@@ -89,7 +88,7 @@ export default function HospitalOverview({ refreshRef, onNavigate }) {
 
   return (
     <div className="hd-view bk-view">
-      {/* ---- six summary cards: new and open requests, emergencies, then units and the fulfilment rate ---- */}
+      {/* ---- five summary cards: requests, open requests, units awaited and received, the fulfilment rate ---- */}
       <div className="hd-stats">
         {cards.map((card) => (
           <div key={card.key} className={`hp-stat hd-stat bl-summary bl-summary--${card.tone}`}>
@@ -199,11 +198,10 @@ function PieIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M21 12a9 9
 function BankIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M3 10l9-6 9 6M5 10v9M19 10v9M9 10v9M15 10v9M3 21h18" /></svg>); }
 
 const STAT_ICONS = {
-  month: <svg viewBox="0 0 24 24" {...W}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 14h6M9 18h4" /></svg>,
+  total: <svg viewBox="0 0 24 24" {...W}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 14h6M9 18h4" /></svg>,
   open: <svg viewBox="0 0 24 24" {...W}><path d="M9 4h6l1 2h3v15H5V6h3z" /><path d="M9 12h6M9 16h4" /></svg>,
   awaiting: <svg viewBox="0 0 24 24" {...W}><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9" /></svg>,
   received: <svg viewBox="0 0 24 24" {...W} strokeWidth="2.6"><path d="M4 12.5 9.5 18 20 7" /></svg>,
-  emergencies: <svg viewBox="0 0 24 24" {...W} strokeWidth="2.2"><path d="M12 3 2 20h20L12 3z" /><path d="M12 10v4M12 17.5v.01" /></svg>,
   rate: <svg viewBox="0 0 24 24" {...W}><circle cx="12" cy="12" r="9" /><path d="M8 12.5l2.5 2.5L16 9.5" /></svg>,
 };
 
