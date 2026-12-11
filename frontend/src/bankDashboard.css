@@ -81,27 +81,6 @@
 
 /* ===== CHARTS ===== */
 .bb-root .bk-charts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-/* Each chart card's heading sits on a band of its own colour, the summary cards' gradient (summaryCards.css) from the
-   darker left, where the white words are, to the lighter right. The band runs to the card's edges (the card rounds its
-   top corners) and takes the place of the short accent line. */
-.bb-root .bk-charts .hd-panel--red   { --band-dark: #A50E26; --band-light: #D42540; }
-.bb-root .bk-charts .hd-panel--navy  { --band-dark: #1C3A5E; --band-light: #2F5D91; }
-.bb-root .bk-charts .hd-panel--green { --band-dark: #17643A; --band-light: #24904F; }
-.bb-root .bk-charts .hd-panel--wine  { --band-dark: #552735; --band-light: #8A4459; }
-.bb-root .bk-charts .hd-panel::after { display: none; }
-.bb-root .bk-charts .hd-panel-head {
-  margin: calc(-1 * clamp(8px, 1vh, 12px)) calc(-1 * clamp(12px, 1.1vw, 16px)) clamp(6px, .9vh, 10px);
-  padding: clamp(8px, 1.1vh, 12px) clamp(12px, 1.1vw, 16px);
-  border-bottom: 0;
-  background:
-    radial-gradient(circle at 92% 0%, rgba(255,255,255,.18), transparent 60%),
-    linear-gradient(120deg, var(--band-dark) 0%, var(--band-light) 100%);
-}
-.bb-root .bk-charts .hd-panel-title { color: #FFF; }
-.bb-root .bk-charts .hd-panel-sub { color: rgba(255,255,255,.86); }
-.bb-root .bk-charts .hd-panel-icon {
-  color: #FFF; background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22);
-}
 /* One column a month is wider, and so a little deeper. */
 .bb-root .hd-pair.bk-pair--single { --bar-depth: 5px; }
 .bb-root .bk-pair--single .hd-pair-bar { width: min(50%, 17px); }

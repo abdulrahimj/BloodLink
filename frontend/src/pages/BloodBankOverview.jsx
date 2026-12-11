@@ -153,7 +153,7 @@ export default function BloodBankOverview({ bloodBankId, refreshRef }) {
 
       {/* ---- four charts over the last twelve months ---- */}
       <div className="hd-charts bk-charts">
-        <ChartPanel id="bk-donations" tone="red" icon={<TrendIcon />} title="Donation Trend"
+        <ChartPanel id="bk-donations" tone="navy" icon={<TrendIcon />} title="Donation Trend"
                     subtitle="Recorded here, last 12 months">
           {donations.totals[0].total === 0
             ? <ChartEmpty title="No donations yet" text="Donations recorded at this bank in the last 12 months appear here." />
@@ -167,14 +167,14 @@ export default function BloodBankOverview({ bloodBankId, refreshRef }) {
             : <MonthBars view={supplied} unit="units" />}
         </ChartPanel>
 
-        <ChartPanel id="bk-flow" tone="green" icon={<FlowIcon />} title="Stock In and Out"
+        <ChartPanel id="bk-flow" tone="navy" icon={<FlowIcon />} title="Stock In and Out"
                     subtitle="Units received against units out">
           {flowTotal === 0
             ? <ChartEmpty title="No stock movement yet" text="Units received, supplied and written off appear here." />
             : <MonthBars view={flow} unit="units" foot={flowFoot(overview.byMonth)} />}
         </ChartPanel>
 
-        <ChartPanel id="bk-outcomes" tone="wine" icon={<PieIcon />} title="Request Outcomes"
+        <ChartPanel id="bk-outcomes" tone="navy" icon={<PieIcon />} title="Request Outcomes"
                     subtitle="Your answers, last 12 months">
           {outcomes.total === 0
             ? <ChartEmpty title="No requests answered yet" text="Requests this bank supplies or declines appear here." />

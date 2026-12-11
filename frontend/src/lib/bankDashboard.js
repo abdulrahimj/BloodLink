@@ -198,11 +198,14 @@ export function monthColumns(byMonth, series) {
 }
 
 /** The four charts' monthly series: donations; units supplied; units in against units out (supplied + written off). */
-export const DONATION_SERIES = [{ key: "donations", label: "Donations", colour: "#C8102E", of: (row) => row.donations }];
+// One chart colour, navy, for figures that are not a status: red, amber and green stay for critical, low and healthy
+// (the stock columns and the request outcomes), so a glance at the page finds the problems. Stock out is the soft
+// grey-blue beside navy, a second shade rather than a warning colour.
+export const DONATION_SERIES = [{ key: "donations", label: "Donations", colour: "#1C3A5E", of: (row) => row.donations }];
 export const SUPPLY_SERIES = [{ key: "supplied", label: "Units supplied", colour: "#1C3A5E", of: (row) => row.unitsSupplied }];
 export const FLOW_SERIES = [
-  { key: "in", label: "In", colour: "#1E7F45", of: (row) => row.unitsIn },
-  { key: "out", label: "Out", colour: "#D98A1F", of: (row) => row.unitsSupplied + row.unitsWrittenOff },
+  { key: "in", label: "In", colour: "#1C3A5E", of: (row) => row.unitsIn },
+  { key: "out", label: "Out", colour: "#7B91A8", of: (row) => row.unitsSupplied + row.unitsWrittenOff },
 ];
 
 /** What the stock-flow chart's foot says: how the units out split between hospitals and write-offs. */

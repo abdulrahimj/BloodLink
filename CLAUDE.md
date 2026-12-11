@@ -2316,9 +2316,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       already lists as a task; plain cards that only inform, not buttons — Blood Inventory is where staff act); then four charts over the last 12 months, with the same gap, so
       their middle edge meets the stock chart's: Donation Trend,
       Units Supplied, Stock In and Out (in against supplied plus written off) and Request Outcomes (gave all, gave some,
-      declined). Each chart card's heading sits on a band of its own colour (Donation Trend red, Units Supplied navy, Stock In
-      and Out green, Request Outcomes wine), the summary cards' gradient with white words, running to the card's edges
-      (December 2026, the project owner's request). The stock columns, chart cards, donut and alert cards are the Hospital Dashboard's own parts
+      declined). The four charts are navy (Stock In and Out: navy in, grey-blue `#7B91A8` out) with white headings and navy icons:
+      red, amber and green are kept for status, the stock columns and the request outcomes, so problems stand out (December
+      2026, the project owner's choice; a coloured band behind each heading was tried and removed as too colourful). The stock columns, chart cards, donut and alert cards are the Hospital Dashboard's own parts
       (`HospitalDashboardCharts.jsx`; `hospitalDashboard.css`'s rules now apply under `.bb-root` too), so the two dashboards
       look alike. Re-read quietly on request, stock and booking notices and the 30-second poll. Fits the window from
       1100×720 with nothing cut short (a summary card under 215px, or an alert card under 240px, drops its icon; a summary
