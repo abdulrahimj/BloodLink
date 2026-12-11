@@ -5,7 +5,7 @@ import { lookupDonorByPhone, recordDonation } from "../api/donations.js";
 import { formatDateTime, formatFullDate, formatHeaderDate } from "../lib/dates.js";
 import { describeAppealReach, donorCount } from "../lib/appealReach.js";
 import { appealButtonLabel as getAppealButtonLabel, appealButtonText as getAppealButtonText } from "../lib/appealStatus.js";
-import { StockHealthCard, UnitsByGroupCard } from "../components/InventoryStock.jsx";
+import { StockHealthCard, StockTrendCard } from "../components/InventoryStock.jsx";
 import "../inventory.css";
 import NotificationBell from "../components/NotificationBell.jsx";
 import AccountMenu from "../components/AccountMenu.jsx";
@@ -607,7 +607,7 @@ export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNav
             </div>
 
             <div className="iv-charts">
-              <UnitsByGroupCard stock={stock} />
+              <StockTrendCard bloodBankId={bloodBankId} refreshKey={refreshKey} />
               <StockHealthCard stock={stock} composition={composition} total={total} />
             </div>
 

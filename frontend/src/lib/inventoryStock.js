@@ -1,5 +1,7 @@
+import { changeText, trendSummary, unitsText } from "./bloodAvailability.js";
+
 /*
- * BloodLink — figures and wording for the Blood Inventory page's two chart cards (Business Rule 24). Every
+ * BloodLink — figures and wording for the Blood Inventory page's two chart cards (Business Rules 24, 44). Every
  * figure is the server's: usable, expiring-soon and expired units, the level (Business Rule 3) and the appeal state
  * (Business Rule 12) all arrive on the inventory rows. This file only arranges them and words them.
  */
@@ -19,35 +21,6 @@ export function levelOf(status) {
   return LEVELS.find((level) => level.status === status) ?? { status, label: String(status ?? ""), colour: "#7B91A8" };
 }
 
-
-/**
- * The column chart's scale: the largest group, and never less than a quarter above the Low line so the two lines
- * always have room, rounded up to a tidy number (10s, then 20s past 100, 50s past 300).
- */
-export function columnScaleTop(values) {
-  const highest = Math.max(Math.ceil(STOCK_LINES.lowBelow * 1.25), ...values);
-  const step = highest > 300 ? 50 : highest > 100 ? 20 : 10;
-  return Math.ceil(highest / step) * step;
-}
-
-/** One 3D column per group, in the server's order, each as a share of the scale; the two lines as shares too. */
-export function inventoryColumns(stock) {
-  const rows = stock ?? [];
-  const top = columnScaleTop(rows.map((row) => row.unitsAvailable));
-  return {
-    top,
-    lowAt: STOCK_LINES.lowBelow / top,
-    criticalAt: STOCK_LINES.criticalBelow / top,
-    columns: rows.map((row) => ({
-      bloodType: row.bloodType,
-      units: row.unitsAvailable,
-      status: row.status,
-      statusLabel: levelOf(row.status).label,
-      colour: levelOf(row.status).colour,
-      height: row.unitsAvailable / top,
-    })),
-  };
-}
 
 /**
  * The stock-health card: for each level, most urgent first, its usable units (the server's composition), its share of
@@ -76,4 +49,23 @@ export function healthHeadline(stock) {
   if (critical) parts.push(`${critical} critical`);
   if (low) parts.push(`${low} low`);
   return `${parts.join(" and ")} of ${(stock ?? []).length} groups`;
+}
+
+/**
+ * The stock trend card's line under its title: today's usable units and how far they moved over the period, from the
+ * Hospital Portal's tested wording ("172 units today · ▲ 12 units (+8%) since 12 Nov"). Empty without data.
+ */
+export function stockTrendHeadline(trend) {
+  const summary = trendSummary(trend);
+  if (!summary) return "";
+  return `${unitsText(summary.today)} today · ${changeText(summary, trend.dates[0])}`;
+}
+
+/**
+ * The lowest day of the period, for the card's footnote ("Lowest: 98 units on 21 Nov"), or null without data. With a
+ * blood group chosen this is the figure that matters most: the day the bank came closest to running out.
+ */
+export function stockTrendLowest(trend) {
+  const summary = trendSummary(trend);
+  return summary ? { units: summary.lowest, date: summary.lowestDate } : null;
 }

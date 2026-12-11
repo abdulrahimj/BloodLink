@@ -1343,8 +1343,11 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       grey heading strip, hairline rows that tint under the pointer, a dot in the level's colour beside each group, usable
       units in bold, expiring units in amber. Above it (December 2026, the four summary
       cards unchanged) two chart cards (`components/InventoryStock.jsx`, styles `inventory.css`, figures
-      `lib/inventoryStock.js`, tested): **Usable units by blood group** (the dashboards' 3D columns in each level's
-      colour, with the Low and Critical lines) and **Stock health** (a donut of usable units by level, then each level
+      `lib/inventoryStock.js`, tested): **the stock trend** (December 2026, the project owner's choice, replacing a column
+      chart of usable units by group that the table below already gave: this bank's usable units at the end of each of the
+      last 30 days as a navy line with a light area, all groups or one from a blood group menu, with the Low and Critical
+      lines when one group is shown, today's figure and the change since the first day under the title, the lowest day
+      underneath, and a day's figure on pointing or with the arrow keys; Business Rule 44's stock-trend endpoint) and **Stock health** (a donut of usable units by level, then each level
       with its groups, units and share). **The table never scrolls:** from 1025px wide it takes the height its eight rows
       need and the chart cards take what is left (rows of about 33px at 720px tall); where its card is under 900px wide
       (a tablet) Last Updated steps aside; on a phone (640px and under) it slides sideways inside its card, as before.
@@ -2237,7 +2240,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       else a 400 on `days`; a group not one of the eight a 400 on `bloodType`; blank means all groups) →
       `StockTrendResponse` `{ from, to, days, bloodType, dates[], banks[{ bloodBankId, name, units[] }], total[] }`: usable units
       at the end of each UTC day, today included, per bank (every bank, A-Z, zero-filled) and citywide. **Nothing stores stock
-      history, so each day is rebuilt from the batch records** (one native query): a batch counts on day d when it was received
+      history, so each day is rebuilt from the batch records** (one native query, `com.bloodlink.stock.StockHistoryQuery`, shared
+      with the Blood Inventory page's trend, Business Rule 44): a batch counts on day d when it was received
       before the end of d and its expiry date is d or later, holding its units received less the allocations of contributions
       made and the write-offs recorded before the end of d. By the stock identity (Business Rule 24) today's figure equals
       today's usable stock. Per-bank totals only, never a batch. Tested in `HospitalStockTrendIT` (a week of known answers
@@ -2358,6 +2362,15 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       New Batch deliveries in January to August, most of each issued to the hospitals in the same month through new FULFILLED
       requests and the rest written off when it expires, so February, March and June outrank October; current stock is
       unchanged. Backup first: `bloodlink_dev-before-V39-2026-12-11.dump`, same folder.
+    - **Blood Inventory's stock trend: `GET /api/blood-banks/{bloodBankId}/stock-trend?bloodType=`** (`BankDashboardController`
+      → `BankStockTrendService`) → `BankStockTrendResponse` `{ bloodBankId, bloodBankName, from, to, days, bloodType, dates[],
+      total[] }`: this bank's usable units at the end of each of the last 30 UTC days, today included (zero-filled), for one
+      blood group or, with none, all eight; rebuilt from the batch records by `StockHistoryQuery`, the Hospital Portal chart's
+      own calculation (Business Rule 43) limited to this bank, so today's figure is today's usable stock. Who: as the
+      overview, active BLOOD_BANK_STAFF of the bank in the path only (`resolveOwnBank`, then a 403 for another bank); a
+      group not one of the eight is a 400 on `bloodType`. Tested in `BankStockTrendIT` (the known answers, another bank's
+      stock left out, the refusals). Drawn by `InventoryStock.jsx` `StockTrendCard`, re-read when the page re-reads the
+      inventory (a new batch, a write-off or a stock notice).
     - **Known limit:** the endpoint was not added to the Postman collection (nor were the other dashboards').
 
 ## Pending documentation updates (dissertation chapters — not acted on here)
@@ -2478,7 +2491,7 @@ listed so nothing is forgotten when the chapters are next revised.
     `DonorOptionalEmailIT`, `AdminFacilityCreationIT`, `PartialFulfilmentIT`, `DonorRosterIT`,
     `AdminUserSearchIT`, `ReportsIT`, `BatchStockSchemaIT`, `BatchStockCutoverIT`, `InventoryApiContractIT`,
     `BatchWriteOffIT`, `AdminStockLockoutIT`, `BatchExpiryNotificationIT`, `NotificationRecipientsIT`,
-    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`, `HospitalStockTrendIT`, `BankDashboardIT`),
+    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`, `HospitalStockTrendIT`, `BankDashboardIT`, `BankStockTrendIT`),
     every one of which is `@Transactional` and rolls back everything it writes,
     so re-running them never leaves residue to clean up.
     Create it once with `createdb bloodlink_test`; Flyway builds the schema on first use like anywhere else.

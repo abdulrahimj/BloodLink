@@ -1,21 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { columnScaleTop, healthHeadline, inventoryColumns, levelOf, stockHealth } from "./inventoryStock.js";
+import { healthHeadline, levelOf, stockHealth, stockTrendHeadline, stockTrendLowest } from "./inventoryStock.js";
 
 const row = (over) => ({ bloodType: "O+", unitsAvailable: 20, status: "LOW", expiringSoonUnits: 0, expiredUnits: 0,
   expiryDate: null, lastUpdated: null, appealAvailability: "NO_SHORTAGE", appealAccepted: false, batchCount: 1, ...over });
-
-test("the column scale leaves room above the Low line and rounds to a tidy number", () => {
-  assert.equal(columnScaleTop([5, 12]), 50);
-  assert.equal(columnScaleTop([87]), 90);
-  assert.equal(columnScaleTop([130]), 140);
-  assert.equal(columnScaleTop([301]), 350);
-  const view = inventoryColumns([row({ unitsAvailable: 25 }), row({ bloodType: "A-", unitsAvailable: 0, status: "CRITICAL" })]);
-  assert.equal(view.top, 50);
-  assert.equal(view.lowAt, 0.8);
-  assert.equal(view.criticalAt, 0.3);
-  assert.deepEqual(view.columns.map((c) => [c.bloodType, c.height, c.statusLabel]), [["O+", 0.5, "Low"], ["A-", 0, "Critical"]]);
-});
 
 test("stock health lists each level, most urgent first, with its units, share and groups", () => {
   const stock = [row({ bloodType: "A+", status: "SUFFICIENT" }), row({ bloodType: "B-", status: "CRITICAL" }), row({ bloodType: "O-", status: "CRITICAL" })];
@@ -26,4 +14,13 @@ test("stock health lists each level, most urgent first, with its units, share an
   assert.equal(healthHeadline(stock), "2 critical of 3 groups");
   assert.equal(healthHeadline([row({ status: "SUFFICIENT" })]), "Every blood group is at a safe level");
   assert.equal(levelOf("LOW").colour, "#D98A1F");
+});
+
+test("the stock trend card says today's units, the change since the first day and the lowest day", () => {
+  const trend = { dates: ["2026-11-12", "2026-11-13", "2026-11-14"], total: [160, 98, 172] };
+  assert.equal(stockTrendHeadline(trend), "172 units today · ▲ 12 units (+8%) since 12 Nov");
+  assert.deepEqual(stockTrendLowest(trend), { units: 98, date: "2026-11-13" });
+  assert.equal(stockTrendHeadline({ dates: ["2026-11-12", "2026-11-13"], total: [5, 1] }), "1 unit today · ▼ 4 units since 12 Nov");
+  assert.equal(stockTrendHeadline({ dates: [], total: [] }), "");
+  assert.equal(stockTrendLowest(null), null);
 });
