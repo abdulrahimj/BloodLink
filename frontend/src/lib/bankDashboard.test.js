@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   attentionItems, bankDashboardCards, bankOutcomeSlices, bankStockView, donationsThisMonthNote, unitsIssuedThisMonthNote, flowFoot,
   FLOW_SERIES, monthColumns, nextVisitText, shortDate, stockAlertCards, writtenOffCard,
+  labelledTrendPoints, namesTrendMonth, trendPoints, trendScale,
 } from "./bankDashboard.js";
 
 const month = (key, label, values = {}) => ({
@@ -172,4 +173,30 @@ test("bankOutcomeSlices keeps every answer in the legend and shares only those w
   assert.equal(view.legend.length, 3);
   assert.deepEqual(view.slices.map((slice) => slice.percent), ["75%", "25%"]);
   assert.equal(bankOutcomeSlices(null).total, 0);
+});
+
+test("the trend line's axis ends on a round number in four equal steps", () => {
+  assert.deepEqual(trendScale(151), { max: 200, ticks: [0, 50, 100, 150, 200] });
+  assert.deepEqual(trendScale(98), { max: 100, ticks: [0, 25, 50, 75, 100] });
+  assert.deepEqual(trendScale(36), { max: 40, ticks: [0, 10, 20, 30, 40] });
+  assert.deepEqual(trendScale(0), { max: 4, ticks: [0, 1, 2, 3, 4] });
+  assert.deepEqual(trendScale(undefined), { max: 4, ticks: [0, 1, 2, 3, 4] });
+});
+
+test("the trend line's points are spread evenly across the plot and scaled to the axis", () => {
+  const pad = { top: 10, right: 10, bottom: 10, left: 10 };
+  const { step, baseY, points } = trendPoints([0, 50, 100], 220, 120, 100, pad);
+  assert.equal(step, 100);
+  assert.equal(baseY, 110);
+  assert.deepEqual(points.map((p) => [p.x, p.y]), [[10, 110], [110, 60], [210, 10]]);
+});
+
+test("a compact trend line labels only the highest and the latest month", () => {
+  const values = [5, 9, 3, 9, 4];
+  assert.deepEqual(labelledTrendPoints(values, false), [0, 1, 2, 3, 4]);
+  assert.deepEqual(labelledTrendPoints(values, true), [1, 4]);
+  assert.deepEqual(labelledTrendPoints([1, 2, 7], true), [2]);
+  assert.deepEqual(labelledTrendPoints([], true), []);
+  assert.equal(namesTrendMonth(1, false), true);
+  assert.deepEqual([0, 1, 2, 3].map((i) => namesTrendMonth(i, true)), [true, false, true, false]);
 });

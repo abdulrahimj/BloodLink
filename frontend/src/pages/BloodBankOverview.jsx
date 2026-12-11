@@ -6,7 +6,7 @@ import {
 } from "../lib/bankDashboard.js";
 import { createRefresher } from "../lib/requestRefresh.js";
 import { ChartEmpty, ChartPanel, OutcomeDonut, StockColumns } from "../components/HospitalDashboardCharts.jsx";
-import { MonthBars } from "../components/BankDashboardCharts.jsx";
+import { MonthBars, TrendLine } from "../components/BankDashboardCharts.jsx";
 import "../hospitalDashboard.css";
 import "../bankDashboard.css";
 
@@ -157,14 +157,14 @@ export default function BloodBankOverview({ bloodBankId, refreshRef }) {
                     subtitle="Recorded here, last 12 months">
           {donations.totals[0].total === 0
             ? <ChartEmpty title="No donations yet" text="Donations recorded at this bank in the last 12 months appear here." />
-            : <MonthBars view={donations} unit="donations" />}
+            : <TrendLine id="bk-donations-line" view={donations} unit="donations" />}
         </ChartPanel>
 
         <ChartPanel id="bk-supplied" tone="navy" icon={<TruckIcon />} title="Units Supplied"
                     subtitle="Given to hospitals, per month">
           {supplied.totals[0].total === 0
             ? <ChartEmpty title="Nothing supplied yet" text="Units this bank gives to hospital requests appear here." />
-            : <MonthBars view={supplied} unit="units" />}
+            : <TrendLine id="bk-supplied-line" view={supplied} unit="units" />}
         </ChartPanel>
 
         <ChartPanel id="bk-flow" tone="navy" icon={<FlowIcon />} title="Stock In and Out"

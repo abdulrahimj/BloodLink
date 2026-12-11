@@ -225,3 +225,60 @@ export function bankOutcomeSlices(outcomes) {
   return { total: legend.reduce((sum, part) => sum + part.value, 0), slices: withShares(legend), legend };
 }
 
+
+/* ---- The trend line (Donation Trend and Units Supplied) ----
+   One series over twelve months is a trend, so these two charts are a navy line with a light area under it, as the
+   Admin Dashboard's Donation Trend is, on every screen size. The arithmetic lives here so it can be tested; the
+   drawing is in components/BankDashboardCharts.jsx, at the box's real pixel size. */
+
+/** The space around the plot, in pixels: room for the axis numbers on the left and the month names underneath. */
+export const TREND_PAD = { top: 22, right: 12, bottom: 24, left: 34 };
+
+/** Below this many pixels between two months the chart is compact: fewer numbers on the points, every other month named. */
+export const TREND_COMPACT_STEP = 34;
+
+/**
+ * A y-axis ending on a round number, in four equal steps of 1, 2, 2.5 or 5 times a power of ten: 151 gives 0, 50, 100,
+ * 150, 200. Never less than 4, so a quiet year still has a sensible scale.
+ */
+export function trendScale(highest) {
+  const raw = Math.max(1, Number(highest) || 0) / 4;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((candidate) => candidate >= raw);
+  const max = Math.max(4, step * 4);
+  const tick = max / 4;
+  return { max, ticks: [0, tick, tick * 2, tick * 3, max] };
+}
+
+/** Where each month's point sits in a box of the given size: evenly spaced from the left edge of the plot to its right. */
+export function trendPoints(values, width, height, max, pad = TREND_PAD) {
+  const plotW = Math.max(10, width - pad.left - pad.right);
+  const plotH = Math.max(10, height - pad.top - pad.bottom);
+  const step = values.length > 1 ? plotW / (values.length - 1) : 0;
+  return {
+    step,
+    baseY: pad.top + plotH,
+    points: values.map((value, index) => ({
+      index, value,
+      x: pad.left + (values.length > 1 ? step * index : plotW / 2),
+      y: pad.top + plotH - (max > 0 ? (value / max) * plotH : 0),
+    })),
+  };
+}
+
+/**
+ * Which points carry their number. With room, every one; when compact, only the highest month (the first, if two tie)
+ * and the latest, so the numbers never collide on a phone. Every figure is still in the tooltip and the text alternative.
+ */
+export function labelledTrendPoints(values, compact) {
+  if (!compact) return values.map((_, index) => index);
+  if (values.length === 0) return [];
+  const highest = values.indexOf(Math.max(...values));
+  const latest = values.length - 1;
+  return highest === latest ? [latest] : [highest, latest];
+}
+
+/** Whether a month is named under the axis: every month with room, otherwise every other one, starting with January. */
+export function namesTrendMonth(index, compact) {
+  return !compact || index % 2 === 0;
+}

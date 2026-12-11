@@ -85,6 +85,28 @@
 .bb-root .hd-pair.bk-pair--single { --bar-depth: 5px; }
 .bb-root .bk-pair--single .hd-pair-bar { width: min(50%, 17px); }
 .bb-root .bk-foot b { color: inherit; }
+/* The trend line (Donation Trend, Units Supplied): the box fills the card under its legend and the chart is drawn at its
+   measured size (BankDashboardCharts.jsx TrendLine); the Admin Dashboard's line, area, dots and axis colours. */
+.bb-root .bk-line { position: relative; flex: 1 1 auto; min-height: 150px; outline: none; cursor: crosshair; touch-action: pan-y; }
+.bb-root .bk-line:focus-visible { box-shadow: 0 0 0 2px var(--navy); border-radius: 8px; }
+.bb-root .bk-line svg { position: absolute; inset: 0; display: block; overflow: visible; font-family: Inter, Arial, sans-serif; }
+.bb-root .bk-line-grid { stroke: #E9EDF2; stroke-width: 1; }
+.bb-root .bk-line-base { stroke: #C9D1DB; stroke-width: 1.2; }
+.bb-root .bk-line-tick { font-size: 11px; fill: #8792A0; }
+.bb-root .bk-line-month { font-size: 11px; fill: #667085; }
+.bb-root .bk-line-value { font-size: 11px; font-weight: 700; fill: #344054; }
+.bb-root .bk-line-shadow { fill: none; stroke: #142B46; stroke-width: 6; stroke-opacity: .12; stroke-linecap: round; stroke-linejoin: round; }
+.bb-root .bk-line-path { fill: none; stroke: #1C3A5E; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.bb-root .bk-line-dot { fill: #1C3A5E; stroke: #FFF; stroke-width: 1.8; }
+.bb-root .bk-line-dot.is-active { fill: #C8102E; }
+.bb-root .bk-line-cursor { stroke: #9AA8B8; stroke-width: 1; stroke-dasharray: 3 3; }
+.bb-root .bk-line-tip {
+  position: absolute; transform: translateX(-50%); pointer-events: none; z-index: 2; white-space: nowrap;
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 9px; border-radius: 8px;
+  background: #1F2733; color: #FFF; font-size: 11px; box-shadow: 0 6px 16px -6px rgba(17,24,39,.45);
+}
+.bb-root .bk-line-tip b { font-size: 13px; }
+.bb-root .bk-line-tip span { color: rgba(255,255,255,.78); }
 /* A narrow outcomes card lists its three answers one under another, so each name shows in full. */
 @container (max-width: 330px) {
   .bb-root .bk-charts .hd-donut-legend { grid-template-columns: minmax(0, 1fr); max-width: 170px; }
