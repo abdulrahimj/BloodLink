@@ -566,7 +566,7 @@ function EditBloodGroupModal({ donor, onClose, onSaved }) {
           <select id="edit-group" value={bloodType} disabled={confirming}
                   onChange={(e) => setBloodType(e.target.value)}>
             <option value="">Select tested group…</option>
-            {BLOOD_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}
+            {DONOR_ROSTER_BLOOD_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}
           </select>
           {fieldErrors.bloodType && <span className="bi-field-err">{fieldErrors.bloodType}</span>}
         </div>
