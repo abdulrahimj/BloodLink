@@ -229,18 +229,32 @@ export function requestTrendLines(trend) {
 }
 
 /**
- * Requested vs Received as two lines over the blood groups asked for (groupSupplyRows, most requested first), so the
- * gap between the lines is the units that never came.
+ * Requested vs Received as stacked 3D columns (December 2026, the project owner's choice, replacing two lines): one
+ * column per blood group asked for, most requested first, as tall as the units requested; its lower part the units
+ * received (green), its upper part the units never received (red). `top` is the tallest column, so it fills the plot;
+ * each part's share is of its own column. Totals for the legend.
  */
-export function supplyLines(rows) {
+export function supplyStack(rows) {
   const list = rows ?? [];
+  const top = Math.max(1, ...list.map((row) => row.requested));
   const sum = (key) => list.reduce((total, row) => total + row[key], 0);
   return {
-    categories: list.map((row) => ({ key: row.bloodType, label: row.bloodType, fullLabel: row.bloodType })),
-    series: [
-      { key: "requested", label: "Requested", colour: LINE_COLOURS.asked, values: list.map((row) => row.requested), total: sum("requested") },
-      { key: "received", label: "Received", colour: LINE_COLOURS.got, values: list.map((row) => row.received), total: sum("received") },
-    ],
+    top,
+    requestedTotal: sum("requested"),
+    receivedTotal: list.reduce((total, row) => total + Math.min(row.received, row.requested), 0),
+    shortTotal: sum("short"),
+    columns: list.map((row) => {
+      const received = Math.min(row.received, row.requested);
+      return {
+        bloodType: row.bloodType,
+        requested: row.requested,
+        received,
+        short: row.short,
+        height: row.requested / top,
+        receivedShare: row.requested > 0 ? received / row.requested : 0,
+        shortShare: row.requested > 0 ? row.short / row.requested : 0,
+      };
+    }),
   };
 }
 

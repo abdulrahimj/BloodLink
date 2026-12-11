@@ -199,7 +199,33 @@
 /* A narrow trend names every other month, so the labels never run into each other. */
 @container (max-width: 330px) { :is(.hp-root, .bb-root) .hd-axis--months > div:nth-child(even) b { visibility: hidden; } }
 
-/* ===== REQUESTED vs RECEIVED ===== */
+/* ===== REQUESTED vs RECEIVED =====
+   A stacked 3D column per blood group (StackedSupply): the column is as tall as the units requested, green below for
+   the units received and red above for those never received. Each part has its own shaded side; the lit top is the
+   upper part's colour (red when anything is short, otherwise green). Parts are drawn received first, so the red
+   part's side covers the corner where the green side leans up into it. */
+.hp-root .hd-plot--supply { padding-top: 22px; }
+.hp-root .hd-plot--supply .hd-plot-layer { top: 22px; }
+.hp-root .hd-key--short { background: var(--red); }
+.hp-root .hd-stack {
+  --bar-depth: 5px; --stack-top: #5FB383;
+  position: absolute; bottom: 0; left: 50%; transform: translateX(calc(-50% - var(--bar-depth) / 2));
+  width: min(56%, 36px); display: flex; flex-direction: column-reverse; transition: height .4s ease, filter .15s ease;
+}
+.hp-root .hd-stack.has-short { --stack-top: #F06B7D; }
+.hp-root .hd-stack::before {
+  content: ""; position: absolute; left: 0; bottom: 100%; width: 100%; height: var(--bar-depth);
+  background: var(--stack-top); transform: skewX(-45deg); transform-origin: left bottom;
+}
+.hp-root .hd-stack-part { position: relative; display: block; flex: 0 0 auto; min-height: 2px; background: var(--part-front); }
+.hp-root .hd-stack-part::after {
+  content: ""; position: absolute; left: 100%; bottom: 0; width: var(--bar-depth); height: 100%;
+  background: var(--part-side); transform: skewY(-45deg); transform-origin: left top;
+}
+.hp-root .hd-stack-part--received { --part-front: #1E7F45; --part-side: #145A30; }
+.hp-root .hd-stack-part--short { --part-front: linear-gradient(90deg, #A50E26, #D92C49); --part-side: #85091F; }
+.hp-root .hd-col:hover .hd-stack { filter: brightness(1.1); }
+.hp-root .hd-plot--supply ~ .hd-axis b { font-size: 11px; letter-spacing: -.01em; }
 
 /* ===== OUTCOMES DONUT ===== */
 :is(.hp-root, .bb-root) .hd-donut-row { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; gap: clamp(10px, 1vw, 16px); }
@@ -276,7 +302,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   :is(.hp-root, .bb-root) .hd-live-dot { animation: none; }
-  :is(.hp-root, .bb-root) .hd-alert, :is(.hp-root, .bb-root) .hd-bar, :is(.hp-root, .bb-root) .hd-pair-bar { transition: none; }
+  :is(.hp-root, .bb-root) .hd-alert, :is(.hp-root, .bb-root) .hd-bar, :is(.hp-root, .bb-root) .hd-pair-bar, .hp-root .hd-stack { transition: none; }
 }
 
 /* ===== THE BLOOD BANK LAYOUT (December 2026) =====

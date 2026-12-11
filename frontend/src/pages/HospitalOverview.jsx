@@ -2,11 +2,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { getHospitalDashboard } from "../api/hospitalReports.js";
 import {
   attentionItems, dashboardCards, groupSupplyRows, mostShortGroup, outcomeSlices, periodLabel, requestTrendLines,
-  stockAlertCards, stockColumns, supplierRows, supplyLines, trendColumns,
+  stockAlertCards, stockColumns, supplierRows, supplyStack, trendColumns,
 } from "../lib/hospitalDashboard.js";
 import { createRefresher } from "../lib/requestRefresh.js";
 import {
-  ChartEmpty, ChartPanel, DoubleLine, GroupLine, OutcomeDonut, SupplierBars,
+  ChartEmpty, ChartPanel, DoubleLine, GroupLine, OutcomeDonut, StackedSupply, SupplierBars,
 } from "../components/HospitalDashboardCharts.jsx";
 import "../bankDashboard.css";
 
@@ -82,6 +82,7 @@ export default function HospitalOverview({ refreshRef, onNavigate }) {
   const trend = trendColumns(dashboard.byMonth);
   const supply = groupSupplyRows(dashboard.byBloodType);
   const short = mostShortGroup(supply);
+  const supplyView = supplyStack(supply);
   const outcomes = outcomeSlices(dashboard.byStatus);
   const suppliers = supplierRows(dashboard.suppliers);
   const period = periodLabel(dashboard.byMonth);
@@ -162,10 +163,11 @@ export default function HospitalOverview({ refreshRef, onNavigate }) {
         </ChartPanel>
 
         <ChartPanel id="hd-supply" tone="red" icon={<ScaleIcon />} title="Requested vs Received"
-                    subtitle="Units per blood group, last 12 months">
+                    subtitle={supply.length === 0 ? "Units per blood group, last 12 months"
+                      : `${supplyView.requestedTotal.toLocaleString("en-GB")} units requested in the last 12 months`}>
           {supply.length === 0
             ? <ChartEmpty title="Nothing requested" text="Units you ask for, and what arrives, appear here." />
-            : <DoubleLine view={supplyLines(supply)} unit="units"
+            : <StackedSupply view={supplyView}
                           foot={short ? <>Most short: <b>{short.bloodType}</b> ({short.short} unit{short.short === 1 ? "" : "s"})</> : "Every unit requested has arrived"} />}
         </ChartPanel>
 

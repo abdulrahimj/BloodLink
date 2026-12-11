@@ -69,6 +69,46 @@ export function StockColumns({ view }) {
   );
 }
 
+/**
+ * Requested vs Received (supplyStack): a stacked 3D column per blood group asked for, as tall as the units requested,
+ * green for the units received and red above it for those never received; the units requested above each column, the
+ * group under it, a legend with the totals and an optional one-line foot. Each column's figures are in its tooltip,
+ * and every figure is in the chart's label for screen readers.
+ */
+export function StackedSupply({ view, foot }) {
+  const count = Math.max(1, view.columns.length);
+  const grid = { gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` };
+  const describe = (c) => `${c.bloodType}: ${c.requested} requested, ${c.received} received, ${c.short} not received`;
+  return (
+    <div className="hd-cols">
+      <div className="hd-legend">
+        <span><i className="hd-key hd-key--filled" />Received <b>{view.receivedTotal.toLocaleString("en-GB")}</b></span>
+        <span><i className="hd-key hd-key--short" />Not received <b>{view.shortTotal.toLocaleString("en-GB")}</b></span>
+      </div>
+      <div className="hd-cols" role="img" aria-label={`Units requested and received by blood group: ${view.columns.map(describe).join("; ")}`}>
+        <div className="hd-plot hd-plot--supply" style={grid}>
+          <div className="hd-plot-layer" aria-hidden="true">
+            {[0.25, 0.5, 0.75, 1].map((at) => <i key={at} className="hd-gridline" style={{ bottom: `${at * 100}%` }} />)}
+          </div>
+          {view.columns.map((column) => (
+            <div className="hd-col" key={column.bloodType} title={describe(column)}>
+              <div className={`hd-stack${column.short > 0 ? " has-short" : ""}`} style={{ height: `${column.height * 100}%` }}>
+                {column.received > 0 && <span className="hd-stack-part hd-stack-part--received" style={{ height: `${column.receivedShare * 100}%` }} />}
+                {column.short > 0 && <span className="hd-stack-part hd-stack-part--short" style={{ height: `${column.shortShare * 100}%` }} />}
+                <span className="hd-bar-value">{column.requested.toLocaleString("en-GB")}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="hd-axis" style={grid} aria-hidden="true">
+          {view.columns.map((column) => <div key={column.bloodType}><b>{column.bloodType}</b></div>)}
+        </div>
+      </div>
+      {foot && <div className="hd-foot">{foot}</div>}
+    </div>
+  );
+}
+
 const LEVEL_COLOURS = { HEALTHY: "#1E7F45", LOW: "#D98A1F", CRITICAL: "#C8102E" };
 const LINE_PAD = { top: 26, right: 74, bottom: 40, left: 10 };
 

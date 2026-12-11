@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   attentionItems, dashboardCards, groupLinePoints, groupSupplyRows, mostShortGroup, outcomeSlices, percent, periodLabel,
-  requestTrendLines, stockAlertCards, stockColumns, supplierRows, supplyLines, trendColumns, waitedFor,
+  requestTrendLines, stockAlertCards, stockColumns, supplierRows, supplyStack, trendColumns, waitedFor,
 } from './hospitalDashboard.js';
 
 const NOW = new Date('2026-12-10T12:00:00Z');
@@ -170,7 +170,7 @@ test('the period reads first month to last', () => {
   assert.equal(periodLabel([]), '');
 });
 
-test('request trend and requested vs received become two lines each, with totals for the legend', () => {
+test('request trend becomes two lines and requested vs received a stacked column per group', () => {
   const trend = requestTrendLines(trendColumns([
     { month: '2026-11', label: 'Nov 2026', raised: 4, fulfilled: 3 },
     { month: '2026-12', label: 'Dec 2026', raised: 2, fulfilled: 2 },
@@ -178,12 +178,16 @@ test('request trend and requested vs received become two lines each, with totals
   assert.deepEqual(trend.categories.map((c) => c.label), ['Nov', 'Dec']);
   assert.deepEqual(trend.series.map((s) => [s.label, s.values, s.total]), [['Raised', [4, 2], 6], ['Filled', [3, 2], 5]]);
 
-  const supply = supplyLines(groupSupplyRows([
+  const supply = supplyStack(groupSupplyRows([
     { bloodType: 'O+', requestedUnits: 10, receivedUnits: 8 },
     { bloodType: 'A+', requestedUnits: 12, receivedUnits: 12 },
     { bloodType: 'B-', requestedUnits: 0, receivedUnits: 0 },
   ]));
-  assert.deepEqual(supply.categories.map((c) => c.label), ['A+', 'O+']);
-  assert.deepEqual(supply.series.map((s) => [s.label, s.values, s.total]), [['Requested', [12, 10], 22], ['Received', [12, 8], 20]]);
-  assert.deepEqual(supplyLines([]).series[0].values, []);
+  assert.deepEqual(supply.columns.map((c) => c.bloodType), ['A+', 'O+']);
+  assert.deepEqual([supply.top, supply.requestedTotal, supply.receivedTotal, supply.shortTotal], [12, 22, 20, 2]);
+  assert.deepEqual(supply.columns.map((c) => [c.received, c.short]), [[12, 0], [8, 2]]);
+  assert.equal(supply.columns[1].height, 10 / 12);
+  assert.equal(supply.columns[1].receivedShare, 0.8);
+  assert.equal(supply.columns[1].shortShare, 0.2);
+  assert.deepEqual(supplyStack([]).columns, []);
 });
