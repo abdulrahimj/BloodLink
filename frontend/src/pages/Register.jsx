@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { registerDonor } from "../api/auth.js";
+import FilterMenu from "../components/FilterMenu.jsx";
 import PasswordChecklist from "../components/PasswordChecklist.jsx";
 import PasswordVisibilityToggle from "../components/PasswordVisibilityToggle.jsx";
 import RateLimitNotice from "../components/RateLimitNotice.jsx";
@@ -8,10 +9,19 @@ import { REGISTER_FORM, countdownKey } from "../lib/rateLimitCountdown.js";
 import { useRateLimitCountdown } from "../lib/useRateLimitCountdown.js";
 
 /* BloodLink — Register (voluntary donor sign-up), fields from the ERD's User and Donor; wired to
-   POST /api/auth/register with an error banner and busy button. Selects carry the backend enum values. */
+   POST /api/auth/register with an error banner and busy button. The form side (December 2026, the project owner's
+   request) is in two titled sections, About you and Create a password; Gender and Blood group are the Admin
+   Console's designed menus (components/FilterMenu.jsx) in place of the browser's own, carrying the backend enum values. */
 
 const ICON = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
+
+/** The Gender enum's values with the words shown for them. */
+const GENDERS = [
+  { value: "FEMALE", label: "Female" },
+  { value: "MALE", label: "Male" },
+  { value: "PREFER_NOT_TO_SAY", label: "Prefer not to say" },
+];
 
 /**
  * Sentinel for "I don't know yet", distinct from the empty placeholder; sent to the API as null.
@@ -122,7 +132,6 @@ export default function Register({ onSignedIn }) {
 
   /** Adds the invalid-input outline when the backend flagged this field. */
   const inputClass = (field) => `au-input${fieldErrors[field] ? " au-input--bad" : ""}`;
-  const selectClass = (field) => `au-select${fieldErrors[field] ? " au-input--bad" : ""}`;
 
   return (
     <div className="au-root">
@@ -168,125 +177,124 @@ export default function Register({ onSignedIn }) {
         .au-point { display: flex; align-items: center; gap: 10px; font-size: clamp(10.5px, 1.55vh, 13.5px); color: rgba(255,255,255,.86); font-weight: 500; }
         .au-point svg { width: clamp(15px, 2.1vh, 18px); height: clamp(15px, 2.1vh, 18px); flex: 0 0 auto; color: #6FD79A; }
 
-        .au-formside { display: flex; align-items: center; justify-content: center; padding: clamp(18px, 3vh, 36px) clamp(20px, 2.8vw, 52px); overflow: hidden; }
-        .au-form { width: 100%; max-width: 470px; margin: 0; }
-        .au-h { font-size: clamp(20px, 3.3vh, 30px); font-weight: 800; letter-spacing: -.03em; margin: 0; }
-        .au-p { font-size: clamp(11px, 1.6vh, 13.5px); color: var(--ink-muted); margin: 5px 0 clamp(12px, 2.2vh, 22px); }
+        /* ===== The form side =====
+           A white page with the form centred in a column up to 480px wide; when the window is too short for it, the
+           column scrolls on its own (the brand side never moves). Fields are the Admin Console's: a 1px grey border,
+           8px corners, a faint shadow and a navy ring on focus. */
+        .au-formside {
+          display: flex; flex-direction: column; overflow-y: auto; background: #FFF;
+          padding: clamp(14px, 2.6vh, 36px) clamp(20px, 3vw, 56px);
+        }
+        .au-form { width: 100%; max-width: 500px; margin: auto; }
 
-        .au-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(8px, 1.3vh, 14px) clamp(10px, 1vw, 16px); }
-        .au-field { display: flex; flex-direction: column; gap: 4px; }
+        .au-h { margin: 0; font-size: clamp(22px, 3.4vh, 28px); font-weight: 800; letter-spacing: -.025em; line-height: 1.15; color: #101828; }
+        .au-p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: #667085; }
+
+        .au-section { margin-top: clamp(12px, 2.2vh, 22px); }
+        .au-section-title {
+          display: flex; align-items: center; gap: 10px; margin: 0 0 clamp(6px, 1.2vh, 12px);
+          font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #667085;
+        }
+        .au-section-title::after { content: ""; flex: 1 1 auto; height: 1px; background: #EAECF0; }
+
+        .au-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(8px, 1.3vh, 14px) 14px; }
+        .au-field { display: flex; flex-direction: column; gap: clamp(4px, .7vh, 6px); min-width: 0; }
         .au-field--full { grid-column: 1 / -1; }
-        .au-label { font-size: clamp(9.5px, 1.35vh, 12px); font-weight: 600; color: #3D3D3D; }
+        .au-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+        .au-label { font-size: 13.5px; font-weight: 600; color: #344054; }
+        .au-note { font-size: 12px; font-weight: 500; color: #98A2B3; white-space: nowrap; }
+
         .au-inwrap { position: relative; display: flex; align-items: center; }
+        .au-input, .au-select {
+          width: 100%; height: clamp(36px, 5.2vh, 44px); margin: 0; padding: 0 12px;
+          font-family: inherit; font-size: 15px; font-weight: 500; color: #101828;
+          background: #FFF; border: 1px solid #D0D5DD; border-radius: 8px; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+          transition: border-color .15s ease, box-shadow .15s ease;
+        }
+        .au-input::placeholder { color: #98A2B3; font-weight: 400; }
+        .au-input[type="date"] { color-scheme: light; }
+        .au-input:hover, .au-select:hover { border-color: #98A2B3; }
+        .au-input:focus, .au-select:focus-visible, .au-select[aria-expanded="true"] {
+          outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12);
+        }
+        .au-input.au-input--password { padding-right: 42px; }
         .au-password-toggle {
-          position: absolute; right: 8px; z-index: 1; display: grid; place-items: center;
-          padding: 5px; border: 0; background: transparent; color: #7A8188; cursor: pointer;
+          position: absolute; right: 6px; z-index: 1; display: grid; place-items: center;
+          padding: 6px; border: 0; border-radius: 6px; background: transparent; color: #667085; cursor: pointer;
           touch-action: none; line-height: 0;
         }
+        .au-password-toggle:hover { background: #F2F4F7; color: #344054; }
         .au-password-toggle svg { width: 17px; height: 17px; }
-        .au-password-toggle:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; border-radius: 4px; }
-        .au-input.au-input--password { padding-right: 42px; }
-        .au-input, .au-select {
-          width: 100%; font-family: inherit;
-          font-size: clamp(11px, 1.55vh, 13.5px); font-weight: 500; color: var(--ink);
-          padding: clamp(8px, 1.35vh, 12px) 13px;
-          border: 1.5px solid var(--line); border-radius: 8px; background: #FBFBFC;
-        }
-        .au-input::placeholder { color: #A8ADB3; font-weight: 400; }
-        .au-input:focus, .au-select:focus { outline: none; border-color: var(--navy); background: #FFF; }
+        .au-password-toggle:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
 
-        /* Wiring states — added for real submit feedback, using the existing tokens. */
-        .au-input--bad { border-color: var(--red); }
-        .au-err { font-size: clamp(9px, 1.25vh, 11px); font-weight: 500; color: var(--red); }
-        .au-optional { font-weight: 500; color: var(--ink-muted); }
+        /* Gender and Blood group: the Admin Console's menus (FilterMenu), dressed as the other fields. */
+        .au-menu { display: flex; width: 100%; }
+        .au-select { padding-right: 10px; text-align: left; cursor: pointer; line-height: normal; }
+        .au-select.is-placeholder .fm-trigger-text { color: #98A2B3; font-weight: 400; }
+
+        .au-input--bad, .au-select[aria-invalid="true"] { border-color: var(--red); }
+        .au-input--bad:focus, .au-select[aria-invalid="true"]:focus-visible { border-color: var(--red); box-shadow: 0 0 0 3px rgba(200,16,46,.12); }
+        .au-err { font-size: 12.5px; font-weight: 500; line-height: 1.35; color: #B42318; }
+        .au-optional { font-weight: 500; color: #98A2B3; }
+
         .au-alert {
-          background: rgba(200,16,46,.07);
-          border: 1.5px solid rgba(200,16,46,.28);
-          color: #8E0B21; border-radius: 8px;
-          padding: clamp(7px, 1.2vh, 10px) 12px;
-          font-size: clamp(10px, 1.42vh, 12.5px); font-weight: 500; line-height: 1.45;
-          font-variant-numeric: tabular-nums;
-          margin-bottom: clamp(9px, 1.5vh, 14px);
+          margin-top: 14px; padding: 10px 12px; border-radius: 8px;
+          background: #FEF3F2; border: 1px solid #FECDCA; color: #912018;
+          font-size: 13px; font-weight: 500; line-height: 1.45; font-variant-numeric: tabular-nums;
         }
-        .au-alert--ok { background: rgba(30,127,69,.08); border-color: rgba(30,127,69,.32); color: #14592F; }
-        .au-submit:disabled { opacity: .68; cursor: not-allowed; }
-        .au-submit[aria-busy="true"] { cursor: progress; }
-        .au-span { grid-column: 1 / -1; margin-top: -4px; }
+        .au-alert--ok { background: #ECFDF3; border-color: #ABEFC6; color: #085D3A; }
+        .au-checklist { grid-column: 1 / -1; margin-top: -2px; }
 
-        .au-terms { display: flex; align-items: flex-start; gap: 9px; margin: clamp(11px, 1.9vh, 18px) 0; font-size: clamp(10px, 1.45vh, 12.5px); color: #3D3D3D; line-height: 1.45; cursor: pointer; }
-        .au-terms input { width: 15px; height: 15px; margin-top: 1px; accent-color: var(--navy); flex: 0 0 auto; cursor: pointer; }
+        .au-terms {
+          display: flex; align-items: flex-start; gap: 10px; margin: clamp(10px, 1.8vh, 18px) 0 clamp(10px, 1.6vh, 16px);
+          font-size: 13px; line-height: 1.5; color: #475467; cursor: pointer;
+        }
+        .au-terms input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--navy); flex: 0 0 auto; cursor: pointer; }
         .au-terms a { color: var(--red); font-weight: 600; text-decoration: none; }
+        .au-terms a:hover { text-decoration: underline; }
+        .au-terms.is-bad { color: #B42318; }
 
         .au-submit {
-          width: 100%; border: none; border-radius: 8px; cursor: pointer;
-          background: var(--red); color: #FFF;
-          font-family: inherit; font-weight: 700;
-          font-size: clamp(12.5px, 1.9vh, 15.5px);
-          padding: clamp(10px, 1.7vh, 14px);
-          transition: background .15s ease;
+          width: 100%; height: clamp(38px, 5.4vh, 46px); border: none; border-radius: 8px; cursor: pointer;
+          background: var(--red); color: #FFF; font-family: inherit; font-size: 15px; font-weight: 700;
+          box-shadow: 0 1px 2px rgba(16,24,40,.08), inset 0 -1px 0 rgba(0,0,0,.12);
+          transition: background .15s ease, box-shadow .15s ease;
         }
-        .au-submit:hover { background: var(--red-dark); }
+        .au-submit:hover:not(:disabled) { background: var(--red-dark); }
+        .au-submit:disabled { background: #E8A3AE; box-shadow: none; cursor: not-allowed; }
+        .au-submit[aria-busy="true"] { cursor: progress; }
         .au-submit:focus-visible, .au-google:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
 
-        .au-or { display: flex; align-items: center; gap: 12px; margin: clamp(10px, 1.8vh, 17px) 0; }
-        .au-or::before, .au-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
-        .au-or span { font-size: clamp(9px, 1.3vh, 11px); color: var(--ink-muted); font-weight: 500; }
+        .au-or { display: flex; align-items: center; gap: 12px; margin: clamp(7px, 1.3vh, 14px) 0; }
+        .au-or::before, .au-or::after { content: ""; flex: 1; height: 1px; background: #EAECF0; }
+        .au-or span { font-size: 12.5px; color: #98A2B3; font-weight: 500; }
 
         .au-google {
-          width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
-          background: #FFF; border: 1.5px solid var(--line); border-radius: 8px; cursor: pointer;
-          font-family: inherit; font-weight: 600; color: #2C2C2C;
-          font-size: clamp(11px, 1.6vh, 13.5px);
-          padding: clamp(9px, 1.5vh, 12px);
-          transition: background .15s ease;
+          width: 100%; height: clamp(36px, 5.2vh, 44px); display: flex; align-items: center; justify-content: center; gap: 10px;
+          background: #FFF; border: 1px solid #D0D5DD; border-radius: 8px; cursor: pointer; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+          font-family: inherit; font-size: 14.5px; font-weight: 600; color: #344054; transition: background .15s ease;
         }
-        .au-google:hover { background: #F7F8F9; }
-        .au-google svg { width: clamp(15px, 2.1vh, 18px); height: clamp(15px, 2.1vh, 18px); }
+        .au-google:hover { background: #F9FAFB; }
+        .au-google svg { width: 18px; height: 18px; }
 
-        .au-foot { text-align: center; margin-top: clamp(11px, 1.9vh, 19px); font-size: clamp(10.5px, 1.5vh, 13px); color: var(--ink-muted); }
+        .au-foot { margin-top: clamp(9px, 1.6vh, 16px); text-align: center; font-size: 13.5px; color: #667085; }
         .au-foot a { color: var(--red); font-weight: 700; text-decoration: none; }
+        .au-foot a:hover { text-decoration: underline; }
+        .au-link { font-size: 13px; }
 
         @media (max-width: 900px) {
           .au-root { grid-template-columns: 1fr; }
           .au-brandside { display: none; }
         }
-        /* Keep authentication form text in the account screens' readable type scale. */
-        .au-formside .au-h { font-size: clamp(24px, 2vw, 30px); }
-        .au-formside .au-p { font-size: 14px; line-height: 1.5; }
-        .au-formside .au-label { font-size: 14px; }
-        .au-formside .au-input,
-        .au-formside .au-select { font-size: 16px; }
-        .au-formside .au-err,
-        .au-formside .au-alert,
-        .au-formside .au-terms,
-        .au-formside .au-check,
-        .au-formside .au-link,
-        .au-formside .au-or span,
-        .au-formside .au-foot,
-        .au-formside .au-support { font-size: 13px; }
-        .au-formside .au-submit,
-        .au-formside .au-google { font-size: 16px; }
+        /* The brand side's readable type scale. */
         .au-pitch p { font-size: 15px; }
-        .au-fact-lbl,
         .au-point { font-size: 13px; }
         .au-brand-tag { font-size: 9px; }
 
-        @media (max-width: 640px) {
-          .au-formside .au-h { font-size: 24px; }
-          .au-formside .au-p { font-size: 14px; }
-          .au-formside .au-label { font-size: 14px; }
-          .au-formside .au-input,
-          .au-formside .au-select { font-size: 16px; }
-          .au-formside .au-err,
-          .au-formside .au-alert,
-          .au-formside .au-terms,
-          .au-formside .au-check,
-          .au-formside .au-link,
-          .au-formside .au-or span,
-          .au-formside .au-foot,
-          .au-formside .au-support { font-size: 13px; }
-          .au-formside .au-submit,
-          .au-formside .au-google { font-size: 16px; }
+        /* A phone: one field per line. */
+        @media (max-width: 560px) {
+          .au-grid { grid-template-columns: 1fr; }
+          .au-input, .au-select { font-size: 16px; }
         }
         @media (prefers-reduced-motion: reduce) { .au-root * { transition: none !important; } }
       `}</style>
@@ -327,132 +335,136 @@ export default function Register({ onSignedIn }) {
       <div className="au-formside">
         <form className="au-form" onSubmit={handleSubmit} noValidate>
           <h2 className="au-h">Create your account</h2>
-          <p className="au-p">Register as a voluntary blood donor in Makeni City.</p>
+          <p className="au-p">Join Makeni City's voluntary blood donor register.</p>
 
           <RateLimitNotice countdown={countdown} />
           {!countdown.waiting && error && <div className="au-alert" role="alert">{error}</div>}
 
-          <div className="au-grid">
-            <div className="au-field au-field--full">
-              <label className="au-label" htmlFor="rg-name">Full Name</label>
-              <input
-                id="rg-name" className={inputClass("fullName")} type="text"
-                placeholder="Enter your full name" autoComplete="name"
-                value={form.fullName} onChange={(e) => update("fullName", e.target.value)}
-              />
-              {fieldErrors.fullName && <span className="au-err">{fieldErrors.fullName}</span>}
-            </div>
-
-            <div className="au-field">
-              <label className="au-label" htmlFor="rg-phone">Phone Number</label>
-              <input
-                id="rg-phone" className={inputClass("phone")} type="tel"
-                placeholder="+232 76 000 000" autoComplete="tel"
-                value={form.phone} onChange={(e) => update("phone", e.target.value)}
-              />
-              {fieldErrors.phone && <span className="au-err">{fieldErrors.phone}</span>}
-            </div>
-            <div className="au-field">
-              {/* Optional: many donors have a phone but no email, and phone is
-                  the sign-in (Business Rule 18). */}
-              <label className="au-label" htmlFor="rg-email">
-                Email Address <span className="au-optional">(optional)</span>
-              </label>
-              <input
-                id="rg-email" className={inputClass("email")} type="email"
-                placeholder="you@example.com" autoComplete="email"
-                value={form.email} onChange={(e) => update("email", e.target.value)}
-              />
-              {fieldErrors.email && <span className="au-err">{fieldErrors.email}</span>}
-            </div>
-
-            <div className="au-field">
-              <label className="au-label" htmlFor="rg-dob">Date of Birth</label>
-              <input
-                id="rg-dob" className={inputClass("dateOfBirth")} type="date"
-                value={form.dateOfBirth} onChange={(e) => update("dateOfBirth", e.target.value)}
-              />
-              {fieldErrors.dateOfBirth && <span className="au-err">{fieldErrors.dateOfBirth}</span>}
-            </div>
-            <div className="au-field">
-              <label className="au-label" htmlFor="rg-gender">Gender</label>
-              {/* values map onto the Gender enum; the visible option text is the mockup's */}
-              <select
-                id="rg-gender" className={selectClass("gender")}
-                value={form.gender} onChange={(e) => update("gender", e.target.value)}
-              >
-                <option value="" disabled>Select</option>
-                <option value="FEMALE">Female</option>
-                <option value="MALE">Male</option>
-                <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
-              </select>
-              {fieldErrors.gender && <span className="au-err">{fieldErrors.gender}</span>}
-            </div>
-
-            <div className="au-field">
-              <label className="au-label" htmlFor="rg-group">Blood Group</label>
-              {/* The group labels are already the API's wire format; "I don't know
-                  yet" carries an empty value and is sent as null. */}
-              <select
-                id="rg-group" className={selectClass("bloodType")}
-                value={form.bloodType} onChange={(e) => update("bloodType", e.target.value)}
-              >
-                <option value="" disabled>Select</option>
-                {BLOOD_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}
-                <option value={BLOOD_GROUP_UNKNOWN}>I don&rsquo;t know yet</option>
-              </select>
-              {fieldErrors.bloodType && <span className="au-err">{fieldErrors.bloodType}</span>}
-            </div>
-            <div className="au-field">
-              <label className="au-label" htmlFor="rg-area">Area / Community</label>
-              <input
-                id="rg-area" className={inputClass("address")} type="text"
-                placeholder="e.g. Wusum, Makeni" autoComplete="address-level2"
-                value={form.address} onChange={(e) => update("address", e.target.value)}
-              />
-              {fieldErrors.address && <span className="au-err">{fieldErrors.address}</span>}
-            </div>
-
-            <div className="au-field">
-              <label className="au-label" htmlFor="rg-pass">Password</label>
-              <div className="au-inwrap">
+          <section className="au-section" aria-labelledby="rg-about">
+            <h3 className="au-section-title" id="rg-about">About you</h3>
+            <div className="au-grid">
+              <div className="au-field">
+                <label className="au-label" htmlFor="rg-name">Full name</label>
                 <input
-                  id="rg-pass" className={`${inputClass("password")} au-input--password`}
-                  type={passwordVisible ? "text" : "password"}
-                  placeholder="Create a password" autoComplete="new-password"
-                  value={form.password} onChange={(e) => update("password", e.target.value)}
-                  aria-describedby="rg-pass-rules"
+                  id="rg-name" className={inputClass("fullName")} type="text"
+                  placeholder="e.g. Aminata Kamara" autoComplete="name"
+                  value={form.fullName} onChange={(e) => update("fullName", e.target.value)}
                 />
-                <PasswordVisibilityToggle visible={passwordVisible} onVisibilityChange={setPasswordVisible} />
+                {fieldErrors.fullName && <span className="au-err">{fieldErrors.fullName}</span>}
               </div>
-              {fieldErrors.password && <span className="au-err">{fieldErrors.password}</span>}
-            </div>
-            <div className="au-field">
-              <label className="au-label" htmlFor="rg-pass2">Confirm Password</label>
-              <div className="au-inwrap">
+              <div className="au-field">
+                <div className="au-label-row">
+                  <label className="au-label" htmlFor="rg-phone">Phone number</label>
+                  <span className="au-note">For signing in</span>
+                </div>
                 <input
-                  id="rg-pass2" className={`${inputClass("confirmPassword")} au-input--password`}
-                  type={confirmPasswordVisible ? "text" : "password"}
-                  placeholder="Re-enter password" autoComplete="new-password"
-                  value={form.confirmPassword} onChange={(e) => update("confirmPassword", e.target.value)}
+                  id="rg-phone" className={inputClass("phone")} type="tel"
+                  placeholder="076 000 000" autoComplete="tel"
+                  value={form.phone} onChange={(e) => update("phone", e.target.value)}
                 />
-                <PasswordVisibilityToggle visible={confirmPasswordVisible} onVisibilityChange={setConfirmPasswordVisible} />
+                {fieldErrors.phone && <span className="au-err">{fieldErrors.phone}</span>}
               </div>
-              {fieldErrors.confirmPassword && <span className="au-err">{fieldErrors.confirmPassword}</span>}
-            </div>
-            {/* Across both columns, so the five lines take two rows rather than five. */}
-            <PasswordChecklist id="rg-pass-rules" password={form.password} className="au-span pwc-root--inline" />
-          </div>
 
-          <label className="au-terms">
+              <div className="au-field">
+                {/* Optional: many donors have a phone but no email, and phone is the sign-in (Business Rule 18). */}
+                <div className="au-label-row">
+                  <label className="au-label" htmlFor="rg-email">Email</label>
+                  <span className="au-note">Optional</span>
+                </div>
+                <input
+                  id="rg-email" className={inputClass("email")} type="email"
+                  placeholder="you@example.com" autoComplete="email"
+                  value={form.email} onChange={(e) => update("email", e.target.value)}
+                />
+                {fieldErrors.email && <span className="au-err">{fieldErrors.email}</span>}
+              </div>
+              <div className="au-field">
+                <label className="au-label" htmlFor="rg-dob">Date of birth</label>
+                <input
+                  id="rg-dob" className={inputClass("dateOfBirth")} type="date" autoComplete="bday"
+                  value={form.dateOfBirth} onChange={(e) => update("dateOfBirth", e.target.value)}
+                />
+                {fieldErrors.dateOfBirth && <span className="au-err">{fieldErrors.dateOfBirth}</span>}
+              </div>
+
+              <div className="au-field">
+                <label className="au-label" htmlFor="rg-gender">Gender</label>
+                <FilterMenu
+                  id="rg-gender" className="au-menu" buttonClassName="au-select" ariaLabel="Gender" placeholder="Select gender"
+                  groups={[{ options: GENDERS }]}
+                  value={form.gender} onChange={(value) => update("gender", value)} invalid={Boolean(fieldErrors.gender)}
+                />
+                {fieldErrors.gender && <span className="au-err">{fieldErrors.gender}</span>}
+              </div>
+              <div className="au-field">
+                {/* The group labels are already the API's wire format; "I don't know yet" is sent as null. */}
+                <label className="au-label" htmlFor="rg-group">Blood group</label>
+                <FilterMenu
+                  id="rg-group" className="au-menu" buttonClassName="au-select" ariaLabel="Blood group" placeholder="Select blood group"
+                  groups={[
+                    { options: BLOOD_GROUPS.map((g) => ({ value: g, label: g, tone: "red" })) },
+                    { options: [{ value: BLOOD_GROUP_UNKNOWN, label: "I don't know yet", tone: "grey" }] },
+                  ]}
+                  value={form.bloodType} onChange={(value) => update("bloodType", value)} invalid={Boolean(fieldErrors.bloodType)}
+                />
+                {fieldErrors.bloodType && <span className="au-err">{fieldErrors.bloodType}</span>}
+              </div>
+
+              <div className="au-field au-field--full">
+                <label className="au-label" htmlFor="rg-area">Area or community</label>
+                <input
+                  id="rg-area" className={inputClass("address")} type="text"
+                  placeholder="e.g. Wusum, Makeni" autoComplete="address-level2"
+                  value={form.address} onChange={(e) => update("address", e.target.value)}
+                />
+                {fieldErrors.address && <span className="au-err">{fieldErrors.address}</span>}
+              </div>
+            </div>
+          </section>
+
+          <section className="au-section" aria-labelledby="rg-security">
+            <h3 className="au-section-title" id="rg-security">Create a password</h3>
+            <div className="au-grid">
+              <div className="au-field">
+                <label className="au-label" htmlFor="rg-pass">Password</label>
+                <div className="au-inwrap">
+                  <input
+                    id="rg-pass" className={`${inputClass("password")} au-input--password`}
+                    type={passwordVisible ? "text" : "password"}
+                    placeholder="Create a password" autoComplete="new-password"
+                    value={form.password} onChange={(e) => update("password", e.target.value)}
+                    aria-describedby="rg-pass-rules"
+                  />
+                  <PasswordVisibilityToggle visible={passwordVisible} onVisibilityChange={setPasswordVisible} />
+                </div>
+                {fieldErrors.password && <span className="au-err">{fieldErrors.password}</span>}
+              </div>
+              <div className="au-field">
+                <label className="au-label" htmlFor="rg-pass2">Confirm password</label>
+                <div className="au-inwrap">
+                  <input
+                    id="rg-pass2" className={`${inputClass("confirmPassword")} au-input--password`}
+                    type={confirmPasswordVisible ? "text" : "password"}
+                    placeholder="Type it again" autoComplete="new-password"
+                    value={form.confirmPassword} onChange={(e) => update("confirmPassword", e.target.value)}
+                  />
+                  <PasswordVisibilityToggle visible={confirmPasswordVisible} onVisibilityChange={setConfirmPasswordVisible} />
+                </div>
+                {fieldErrors.confirmPassword && <span className="au-err">{fieldErrors.confirmPassword}</span>}
+              </div>
+              {/* Across both columns, side by side, so the five rules take two lines. */}
+              <PasswordChecklist id="rg-pass-rules" password={form.password} className="au-checklist pwc-root--inline" />
+            </div>
+          </section>
+
+          <label className={`au-terms${fieldErrors.terms ? " is-bad" : ""}`}>
             <input
               type="checkbox"
               checked={agreed}
               onChange={(e) => setAgreed(e.target.checked)}
             />
             <span>
-              I agree to the <a href="#terms">terms and conditions</a> and consent to
-              BloodLink storing my donor details.
+              I agree to the <a href="#terms">terms and conditions</a> and to BloodLink storing my details.
             </span>
           </label>
 
@@ -463,10 +475,10 @@ export default function Register({ onSignedIn }) {
             {submitting ? "Creating account…" : "Create account"}
           </button>
 
-          <div className="au-or"><span>or sign up with</span></div>
+          <div className="au-or"><span>or</span></div>
 
           {/* Social sign-up is not part of this phase — the button is intentionally inert. */}
-          <button type="button" className="au-google"><GoogleIcon /> Google</button>
+          <button type="button" className="au-google"><GoogleIcon /> Continue with Google</button>
 
           <div className="au-foot">
             Already have an account? <a href="#login">Sign in</a>

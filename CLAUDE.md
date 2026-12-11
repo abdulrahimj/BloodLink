@@ -852,7 +852,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       with the same format check. For every other role Profile Settings still requires one. Staff and
       administrator creation (Business Rule 14, `CreateStaffAccountPayload`) is **unchanged**:
       `@NotBlank @Email`, and its own duplicate message.
-    - **Frontend:** the Register form marks email "(optional)" and sends blank as `null`; Profile Settings
+    - **Frontend:** the Register form marks email "Optional" and sends blank as `null` (the form, redesigned December 2026, is in two titled
+      sections, About you and Create a password, two fields to a row, and fits a 1100×720 window; Gender and Blood group are the
+      Admin Console's `FilterMenu`, Business Rule 22, in place of the browser's own drop-downs); Profile Settings
       shows "(optional)" for donors and treats a null email as empty (it previously assumed one existed).
 19. **An administrator adds new blood banks and hospitals from the Admin Console — create only.**
     `POST /api/admin/blood-banks` and `POST /api/admin/hospitals` (`AdminFacilityController` /
