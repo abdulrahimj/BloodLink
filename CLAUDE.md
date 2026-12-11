@@ -1040,19 +1040,20 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       stored number. **`%` and `_` in the search are literal**, not LIKE wildcards: every search
       pattern is built by `LikePattern.contains` (backslash-escaped, queried with `escape '\'`).
       Shared with Business Rule 22.
-    - **Frontend (redesigned December 2026 in User Accounts' look, the project owner's request):** `pages/BloodBankDonors.jsx`,
-      styles `donorRoster.css`, logic `lib/donorRoster.js` (tested). One card: "Donor roster" with the count, a toolbar (search with
-      an icon, Blood group and Eligibility as `FilterMenu`s, Clear filters while any is active), a framed table with a tinted
-      upper-case header, then the console's pager (rows per page 20 / 50 / 100, "Showing 1-20 of N", Previous / Page 1 of N /
-      Next). Columns: Donor (initials in the donors' soft red — never a photo, Business Rule 41 — and the name, which opens the
-      donation history as the row does), Blood group (a red chip, "—" when not recorded), Phone (`formatPhoneForDisplay`), Last
-      donation ("1 Dec 2026", `formatShortDate`, any bank), Eligibility (a soft badge with a dot, green or amber "Eligible from
-      14 Feb 2027"), Donations (this bank's own count; "Donations recorded at this blood bank" on hover) and Edit blood
-      group (Business Rule 28). Every column but Donor is centred, heading and contents alike. **Sorting is on the
-      headers** Donor (A-Z) and Last donation (newest first); the server has no other direction, so clicking the applied one changes nothing (`sortDonorRosterByColumn`). Skeleton rows on first load, the page
-      dimmed while the next loads, an error row with Try again and an empty state with Clear filters. Rows stay one line; where
-      the table is narrower than 1020px Donations steps aside, under 860px Phone too; under 1025px wide the table scrolls
-      sideways in its frame. Checked at 1920×1080, 1366×768, 1100×720, 820×1180 and 390×844.
+    - **Frontend (redesigned December 2026 in User Accounts' look, the project owner's request):**
+      `pages/BloodBankDonors.jsx`, styles `donorRoster.css`, logic `lib/donorRoster.js` (tested). One card: "Donor roster"
+      with the count, a toolbar (search with an icon, Blood group and Eligibility as `FilterMenu`s, Clear filters while any
+      is active), a framed table with a tinted upper-case header, then the console's pager (rows per page 20 / 50 / 100,
+      "Showing 1-20 of N", Previous / Page 1 of N / Next). Columns: Donor (initials in the donors' soft red — never a photo,
+      Business Rule 41 — and the name, which opens the donation history as the row does), Blood group (a red chip, "—" when
+      not recorded), Phone (`formatPhoneForDisplay`), Last donation ("1 Dec 2026", `formatShortDate`, any bank), Eligibility
+      (a soft badge with a dot, green or amber "Eligible from 14 Feb 2027"), Donations (this bank's own count; "Donations
+      recorded at this blood bank" on hover) and Edit blood group (Business Rule 28). Every column but Donor is centred,
+      heading and contents alike. **Sorting is on the headers** Donor (A-Z) and Last donation (newest first); the server has
+      no other direction, so clicking the applied one changes nothing (`sortDonorRosterByColumn`). Skeleton rows on first
+      load, the page dimmed while the next loads, an error row with Try again and an empty state with Clear filters. Rows
+      stay one line; where the table is narrower than 1020px Donations steps aside, under 860px Phone too; under 1025px wide
+      the table scrolls sideways in its frame. Checked at 1920×1080, 1366×768, 1100×720, 820×1180 and 390×844.
 22. **The Admin Console's User Accounts table is searched, filtered, sorted and paged by the server,
     one page at a time — and no screen downloads every account.**
     - **`GET /api/admin/users`** returns `{ content, page, size, totalElements, totalPages }` (the
