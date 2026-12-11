@@ -1322,10 +1322,21 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       judge no threshold; units written off are reported in the Reports page's Write-offs section, Business Rule 23); stock edited directly in the database raises no
       alert (as before). The batch list shows batches with units left only, so a batch emptied by issues or
       write-offs can no longer be opened from the Inventory page (its history is still in the API).
-    - **Frontend (Stage 4).** The Inventory table shows, per group, the server's figures only — usable units,
-      `expiringSoonUnits`, `expiredUnits` (red when above 0) and a "View N batches" button (`batchCount`); the
-      panel head says how many expired units are waiting to be written off. The browser no longer works
-      anything out from dates. The button opens `BloodBankBatches.jsx`: one card per batch (units left of
+    - **Frontend (Stage 4).** The Inventory page shows, per group, the server's figures only. **Redesigned December
+      2026** (the four summary cards unchanged; `components/InventoryStock.jsx`, styles `inventory.css`, figures and
+      wording `lib/inventoryStock.js`, tested): two chart cards, **Usable units by blood group** (the dashboards' 3D
+      columns in each level's colour, with the Low and Critical lines) and **Stock health** (a donut of usable units by
+      level, then each level with its groups, units and share), above **Stock by blood group**, a table in the Admin
+      Console's style: the group in its level's colour with "Updated 8 Dec, 00:11" under it (the full time as its
+      tooltip), usable units with a gauge marking the Critical and Low lines, the status badge, `expiringSoonUnits` with
+      when the first goes ("First on 26 Dec", amber within 7 days, from the earliest usable `expiryDate`),
+      `expiredUnits` in red with "Write off", an "N batches" button (`batchCount`) and the appeal: a Send appeal
+      button only when the server says one may go, otherwise "Appeal sent", "Donor responded" or "Not short enough"
+      (Business Rules 12 and 25); the card head says how many expired units are waiting to be written off. **The table
+      never scrolls:** from 1025px wide its eight rows share the window's height (about 34px a row at 720px tall, 49px at 1080) and
+      the chart cards take what is left; under 800px of card width each group becomes a small card (two a row on
+      tablets, one on phones). Checked at 1920×1080, 1366×768, 1280×720, 1100×720, 820×1180 and 390×844. The browser no
+      longer works anything out from dates. The button opens `BloodBankBatches.jsx`: one card per batch (units left of
       received, expiry date with "Expires in 5 days" / "Expired 3 days ago", state badge, source), expired
       batches holding units in red with a line asking for a write-off; each card opens its **history**
       (issues to hospitals, write-offs) and, for bank staff only, the **write-off form**: units (1 to what

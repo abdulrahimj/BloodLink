@@ -306,7 +306,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .bi-root.bi-root .bi-charts,
   .hp-root.hp-root .hp-panels,
   .ad-root.ad-root .ad-charts {
     grid-template-columns: minmax(0, 1fr);
@@ -318,7 +317,6 @@
     overflow: visible;
   }
 
-  .bi-root.bi-root .bi-tablepanel,
   .bd-root.bd-root .bd-table-scroll,
   .ad-root.ad-root .ad-table-scroll {
     overflow: auto;
@@ -327,7 +325,6 @@
 
   /* Wide tables keep their columns and scroll sideways inside their card. The Blood Bank Dashboard's stock
      table is not one of them: its four short columns fit a phone, so it is left at the card's width. */
-  .bi-root.bi-root .bi-table,
   .bd-root.bd-root .bd-table,
   .ad-root.ad-root .ad-table {
     min-width: 560px;
