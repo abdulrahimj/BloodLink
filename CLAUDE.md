@@ -2338,7 +2338,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       and Settings), redesigned in December 2026 in the Hospital Portal's Blood Requests look (Business Rule 43): an
       **Incoming hospital requests** card (a strip of open requests, emergencies, units still needed and how many this bank
       can help with, meaning it holds at least one usable unit of the group; All / Emergencies / You can help filters with
-      counts, in the server's order; then one row per request with an urgency edge and tag, its status, the hospital,
+      counts, in the server's order; then one row per request, framed by a soft navy border (`#CBD5E1`, deeper navy under
+      the pointer; December 2026, the project owner's request, so the requests are clearly separated), with an urgency edge and tag, its status, the hospital,
       reference, ward and age, a bar of units received with each bank's units added up and this bank's called "from you",
       and what this bank holds, "You hold 60 B+ · can cover all 3", "can give 1 of 3" or "No usable B- here"; on the right a
       − / + units box kept to 1 up to the most it can give, Contribute, and Decline, confirmed as before but **not offered
