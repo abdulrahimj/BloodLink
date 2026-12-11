@@ -1,7 +1,8 @@
 import React from "react";
 
 /* BloodLink — the Hospital Dashboard's charts (Business Rule 43), drawn in HTML and CSS so they fill whatever space
-   the dashboard gives them (styles in hospitalDashboard.css). The arithmetic is lib/hospitalDashboard.js; every
+   the dashboard gives them (styles in hospitalDashboard.css). The columns are the Admin Dashboard's 3D columns, drawn
+   in CSS (a lit top and a shaded side on each). The arithmetic is lib/hospitalDashboard.js; every
    figure is the server's. Each chart says its figures in words too (tooltips and labels), never by colour alone. */
 
 const FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
@@ -34,7 +35,7 @@ export function ChartEmpty({ title, text }) {
 }
 
 /**
- * Citywide usable units per blood group (stockColumns): a column each, coloured by Business Rule 3's level, with
+ * Citywide usable units per blood group (stockColumns): a 3D column each, coloured by Business Rule 3's level, with
  * the Low and Critical lines across, the units above each column and the level under any that is not Healthy.
  */
 export function StockColumns({ view }) {
@@ -48,7 +49,7 @@ export function StockColumns({ view }) {
         </div>
         {view.columns.map((column) => (
           <div className="hd-col" key={column.bloodType} title={`${column.bloodType}: ${column.units} usable units, ${column.statusLabel}`}>
-            <div className={`hd-bar hd-bar--${column.status.toLowerCase()}`} style={{ height: `${column.height * 100}%` }}>
+            <div className={`hd-bar hd-bar--${column.status.toLowerCase()}${column.units > 0 ? "" : " is-empty"}`} style={{ height: `${column.height * 100}%` }}>
               <span className="hd-bar-value">{column.units.toLocaleString("en-GB")}</span>
             </div>
           </div>
@@ -66,7 +67,7 @@ export function StockColumns({ view }) {
   );
 }
 
-/** Requests raised (navy) and filled (green) per month, side by side on one scale (trendColumns). */
+/** Requests raised (navy) and filled (green) per month, side by side on one scale (trendColumns), as 3D columns. */
 export function RequestTrend({ view }) {
   return (
     <div className="hd-cols hd-cols--trend" role="img"
@@ -82,8 +83,8 @@ export function RequestTrend({ view }) {
         </div>
         {view.months.map((month) => (
           <div className="hd-pair" key={month.key} title={`${month.fullLabel}: ${month.raised} raised, ${month.fulfilled} filled`}>
-            <i className="hd-pair-bar hd-pair-bar--raised" style={{ height: `${month.raisedHeight * 100}%` }} />
-            <i className="hd-pair-bar hd-pair-bar--filled" style={{ height: `${month.filledHeight * 100}%` }} />
+            <i className={`hd-pair-bar hd-pair-bar--raised${month.raised > 0 ? "" : " is-empty"}`} style={{ height: `${month.raisedHeight * 100}%` }} />
+            <i className={`hd-pair-bar hd-pair-bar--filled${month.fulfilled > 0 ? "" : " is-empty"}`} style={{ height: `${month.filledHeight * 100}%` }} />
           </div>
         ))}
       </div>

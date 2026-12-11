@@ -56,7 +56,9 @@
 
 /* ===== CHARTS ===== */
 .bb-root .bk-charts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.bb-root .bk-pair--single .hd-pair-bar { width: min(52%, 18px); }
+/* One column a month is wider, and so a little deeper. */
+.bb-root .hd-pair.bk-pair--single { --bar-depth: 5px; }
+.bb-root .bk-pair--single .hd-pair-bar { width: min(50%, 17px); }
 .bb-root .bk-foot b { color: inherit; }
 /* A narrow outcomes card lists its three answers one under another, so each name shows in full. */
 @container (max-width: 330px) {
