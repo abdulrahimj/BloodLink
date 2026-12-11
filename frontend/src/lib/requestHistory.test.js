@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 
 import {
   HISTORY_PAGE_SIZE,
+  HISTORY_PAGE_SIZES,
+  clearHistoryFilters,
+  shortBankName,
   initialHistoryState,
   applyHistoryFilterChange,
   goToHistoryPage,
@@ -25,9 +28,16 @@ function request(overrides = {}) {
   };
 }
 
-test("starts on page 0 with every filter empty and all time", () => {
+test("starts on page 0, 13 a page, with every filter empty and all time", () => {
+  assert.deepEqual(HISTORY_PAGE_SIZES, [13, 20, 50]);
   assert.deepEqual(initialHistoryState(),
-    { page: 0, status: "", preset: "all", from: "", to: "", bloodType: "", hospitalId: "" });
+    { page: 0, size: 13, status: "", preset: "all", from: "", to: "", bloodType: "", hospitalId: "" });
+});
+
+test("a new page size returns to page 0, and clearing filters keeps the page size", () => {
+  const onPage3 = { ...initialHistoryState(), page: 3, size: 50, status: "REJECTED", bloodType: "O-" };
+  assert.deepEqual(applyHistoryFilterChange(onPage3, { size: 20 }), { ...onPage3, size: 20, page: 0 });
+  assert.deepEqual(clearHistoryFilters(onPage3), { ...initialHistoryState(), size: 50 });
 });
 
 test("a filter change returns to page 0; going to a page keeps the filters", () => {
@@ -54,11 +64,12 @@ test("a backwards custom range is refused before it is sent", () => {
 });
 
 test("the default query is page and size only", () => {
-  assert.deepEqual(buildHistoryParams(initialHistoryState(), TODAY, "hospital"), { page: 0, size: HISTORY_PAGE_SIZE });
+  assert.deepEqual(buildHistoryParams(initialHistoryState(), TODAY, "hospital"), { page: 0, size: 13 });
+  assert.equal(HISTORY_PAGE_SIZE, 13);
 });
 
 test("every filter appears in the query, a preset as from and to", () => {
-  const state = { page: 2, status: "CANCELLED", preset: "7", from: "", to: "", bloodType: "AB-", hospitalId: "h1" };
+  const state = { page: 2, size: 20, status: "CANCELLED", preset: "7", from: "", to: "", bloodType: "AB-", hospitalId: "h1" };
   assert.deepEqual(buildHistoryParams(state, TODAY, "bank"), {
     page: 2, size: 20, status: "CANCELLED", bloodType: "AB-", hospitalId: "h1", from: "2026-10-29", to: "2026-11-04",
   });
@@ -66,7 +77,7 @@ test("every filter appears in the query, a preset as from and to", () => {
 
 test("a hospital never sends hospitalId, and a custom range sends only the ends given", () => {
   const state = { ...initialHistoryState(), preset: "custom", from: "2026-09-01", hospitalId: "h1" };
-  assert.deepEqual(buildHistoryParams(state, TODAY, "hospital"), { page: 0, size: 20, from: "2026-09-01" });
+  assert.deepEqual(buildHistoryParams(state, TODAY, "hospital"), { page: 0, size: 13, from: "2026-09-01" });
 });
 
 test("the empty message tells an empty history from filters matching nothing", () => {
@@ -142,4 +153,11 @@ test("each supplying bank is one line with its units added up", () => {
     { bloodBankName: "Makeni Regional Blood Bank", unitsContributed: 2 },
   ] }), [{ name: "Makeni Regional Blood Bank", units: 3 }, { name: "Holy Spirit Blood Bank", units: 2 }]);
   assert.deepEqual(supplierLines({ contributions: [] }), []);
+});
+
+test("bank names drop a trailing Blood Bank for the one-line suppliers column", () => {
+  assert.equal(shortBankName("Makeni Regional Blood Bank"), "Makeni Regional");
+  assert.equal(shortBankName("Holy Spirit blood bank"), "Holy Spirit");
+  assert.equal(shortBankName("Kono Transfusion Centre"), "Kono Transfusion Centre");
+  assert.equal(shortBankName("Blood Bank"), "Blood Bank");
 });

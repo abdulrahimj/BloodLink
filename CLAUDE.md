@@ -1939,16 +1939,22 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       raised and closed times, each contribution (bank, units, time), how it ended ("All 5 units were supplied.", "Every blood
       bank declined this request.", or the cancellation reason), who cancelled and the ward reference for the hospital only.
       Escape or the scrim closes it. On a phone the rows become small wrapping cards and the filters stack.
-      **Redesigned December 2026** in the Admin Console's table style (styles in `requestHistory.css`, imported by the
-      component): one card, "Finished requests" with the total, the filters as the console's `FilterMenu`s (outcome with
-      coloured dots, closed date with "Closed any time" as its All, blood group, hospital for banks; Clear filters), then a
-      table with 11.5px upper-case headings and 14px cells: Request (#REF, "Raised 6 Dec 2026"), Blood (group and units),
-      Hospital or Supplied by (one line per bank with its units, `supplierLines`), Urgency (a coloured dot), Outcome (badge —
-      green fulfilled, red rejected, grey cancelled — with "3 from us" or "2 of 5 supplied" under it, `outcomeParts`), Closed
-      (date and time) and View. Skeleton rows on first load, the old page dimmed while a new one loads, empty and error states
-      (with Clear filters / Try again), and the console's pager. The details box shows the outcome with a bar of units
-      supplied, the facts in two columns and each contribution as a line. From 1025px the card fills the window and only the
-      table scrolls; a table under 1000px wide shows View as its arrow, and under 860px each request becomes a card.
+      **Redesigned December 2026 in the Donors table's design** (Business Rule 21, the project owner's request; styles in
+      `requestHistory.css`, imported by the component, both portals): one card, "Finished requests" with the total (and
+      "Updating…" while a page loads), the filters as `FilterMenu`s (outcome with coloured dots, closed date with "Closed
+      any time" as its All, blood group, hospital for banks; Clear filters, which keeps the page size, `clearHistoryFilters`),
+      then a framed table with a tinted upper-case header and **one line per request**: Request (#REF), Blood (group chip and
+      units), Hospital or Supplied by (each bank and its units on one line, named without "Blood Bank", `shortBankName`, the
+      full names on hover), Urgency (a coloured dot), Outcome (a soft badge — green fulfilled, red rejected, grey cancelled —
+      with "3 from us" or "2 of 5 supplied" beside it, `outcomeParts`), Raised and Closed (dates, the time on hover) and View.
+      Request and the hospital or banks are left-aligned, every other column centred. Then the Donors pager: **Rows per page
+      13 (the default), 20 or 50** (`HISTORY_PAGE_SIZES`), "Showing 1-13 of N", Previous / Page 1 of N / Next. 13 rows fit
+      without the table scrolling from 1100×720 up (checked at 1920×1080, 1366×768, 1280×720 and 1100×720, both portals).
+      Where the table is narrower than 1000px Raised steps aside (1100px on the hospital side, which gives Supplied by more
+      room for two banks), under 920px View shows as its arrow, under 860px Urgency steps aside; under 1025px wide the
+      table scrolls sideways in its frame, as on Donors. Skeleton rows on first load, the old page dimmed while a new one
+      loads, empty and error states (with Clear filters / Try again). The details box is unchanged: the outcome with a bar of
+      units supplied, the facts in two columns and each contribution as a line.
     - **Known limits:** a request rejected before V9, or a demo one, shows its raising time as its closing time; history is not
       refreshed live (it is read when the page opens or a filter changes); a bank that only *saw* a request (neither gave nor
       declined) has no record of it once it closes.

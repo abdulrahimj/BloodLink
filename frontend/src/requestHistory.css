@@ -1,28 +1,36 @@
 /* BloodLink — Request history (components/RequestHistoryPanel.jsx, Business Rule 36), shared by the Hospital and Blood
-   Bank portals. Dressed as the Admin Console's tables: 11.5px upper-case headings, 13-14px cells, the same filter menus,
-   pager buttons, skeleton and empty states. From 1025px the card fills the window and only the table scrolls; a narrow
-   card (a phone) turns each request into a small card. Colours are literal so it reads the same in both portals. */
+   Bank portals. Dressed as the blood bank's Donors table (donorRoster.css, December 2026, the project owner's request):
+   one white card with the title and count, a toolbar of filter menus, a framed table with a tinted upper-case header and
+   one line per request, then the same pager with Rows per page (13, 20, 50). 13 rows fit the window without the table
+   scrolling from 1100×720 up. Every column but Request and the hospital or banks is centred, heading and contents alike.
+   Colours are literal so it reads the same in both portals. */
 
+/* ---------- the card ---------- */
 .rh-card {
   flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column;
-  background: #FFF; border: 1px solid #E6E8EB; border-radius: 14px; overflow: hidden;
-  box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 6px 18px -10px rgba(16,24,40,.12);
-  container-type: inline-size; color: #101828;
+  background: #FFF; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.07);
+  padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px); color: #101828;
+}
+.rh-head {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 8px 12px; margin-bottom: clamp(6px, 1vh, 12px);
+}
+.rh-title { margin: 0; font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; color: #111; }
+.rh-head-right { display: flex; align-items: center; gap: 10px; }
+.rh-busy { font-size: 12px; color: #7A7A7A; }
+.rh-total {
+  padding: 3px 10px; border-radius: 999px; background: #F2F4F7; color: #344054;
+  font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 
-/* ---------- head and filters ---------- */
-.rh-card-head { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 16px 20px 12px; }
-.rh-head-icon { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: #EBF0F6; color: #1C3A5E; }
-.rh-head-icon svg { width: 19px; height: 19px; }
-.rh-head-text { flex: 1 1 auto; min-width: 0; }
-.rh-title { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -.01em; color: #101828; }
-.rh-sub { margin: 2px 0 0; font-size: 12.5px; line-height: 1.4; color: #667085; }
-.rh-total { flex: 0 0 auto; padding: 4px 11px; border-radius: 999px; background: #F2F4F7; color: #344054; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-
-.rh-toolbar { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 20px 14px; border-bottom: 1px solid #EAECF0; }
-.rh-menu { flex: 0 0 auto; width: 170px; min-width: 0; }
-.rh-menu--group { width: 160px; }
-.rh-menu--wide { width: 230px; }
+/* ---------- toolbar: outcome, closed date (with From / To for a custom range), blood group, hospital ---------- */
+.rh-toolbar {
+  flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap;
+  gap: clamp(6px, .6vw, 10px); margin-bottom: clamp(6px, 1vh, 10px);
+}
+.rh-menu { flex: 0 0 auto; width: 176px; min-width: 0; }
+.rh-menu--group { width: 166px; }
+.rh-menu--wide { width: 240px; }
 .rh-menu .fm-trigger {
   height: 36px; padding: 0 10px 0 12px; font-size: 14px; color: #344054; line-height: normal; background: #FFF;
   border: 1px solid #D0D5DD; border-radius: 8px; box-shadow: 0 1px 2px rgba(16,24,40,.05);
@@ -42,55 +50,80 @@
 }
 .rh-date:focus { outline: none; border-color: #1C3A5E; box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
 .rh-date.is-invalid { border-color: #D92D20; box-shadow: 0 0 0 3px rgba(217,45,32,.12); }
-.rh-range-error { flex: 0 0 auto; margin: 0; padding: 8px 20px; font-size: 13px; font-weight: 600; color: #B42318; background: #FEF3F2; border-bottom: 1px solid #FEE4E2; }
+.rh-range-error { flex: 0 0 auto; margin: 0 0 clamp(6px, 1vh, 10px); padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #B42318; background: #FEF3F2; }
 
+/* Text-like and red, as on the Donors page: it undoes something, and appears only when there is something to undo. */
 .rh-clear {
   height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: transparent;
-  font: inherit; font-size: 13.5px; font-weight: 600; color: #C8102E; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 700; color: #C8102E; cursor: pointer;
 }
 .rh-clear:hover { background: #FDF3F5; }
 
-/* ---------- the table ---------- */
-.rh-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+/* ---------- the table: framed, one line per request ---------- */
+.rh-scroll {
+  flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid #E6E8EB; border-radius: 10px;
+  container: rh-history / inline-size;
+}
 .rh-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .rh-table th {
-  position: sticky; top: 0; z-index: 1; padding: 9px 12px; background: #F8F9FB; border-bottom: 1px solid #EAECF0;
+  position: sticky; top: 0; z-index: 1; padding: clamp(6px, .9vh, 9px) 10px;
+  background: #F8F9FB; border-bottom: 1px solid #E6E8EB;
   color: #667085; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
-  text-align: left; white-space: nowrap;
+  text-align: center; vertical-align: middle; white-space: nowrap;
 }
-.rh-table td { padding: 11px 12px; border-bottom: 1px solid #EAECF0; font-size: 14px; color: #344054; vertical-align: middle; }
+.rh-table td {
+  padding: clamp(4px, .7vh, 8px) 10px; border-bottom: 1px solid #E6E8EB; text-align: center;
+  font-size: clamp(13px, .95vw, 14px); color: #344054; vertical-align: middle;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .rh-table tbody tr:last-child td { border-bottom: 0; }
 .rh-table tbody.is-updating { opacity: .55; transition: opacity .15s ease; }
-.rh-col-ref { width: 146px; }
-.rh-col-units { width: 112px; }
+/* Request and the hospital (or the banks) stay left: references and names read best from one edge. */
+.rh-table :is(th, td):is(.rh-col-ref, .rh-col-who) { text-align: left; }
+
+.rh-col-ref { width: 112px; }
+.rh-col-units { width: 128px; }
 .rh-col-who { width: auto; }
-.rh-col-urgency { width: 116px; }
-.rh-col-outcome { width: 124px; }
-.rh-col-closed { width: 112px; }
-.rh-col-action { width: 84px; text-align: right; }
-/* A table under 1000px wide (a 1100-1280px window) keeps the bank names whole by showing the View button as its arrow
-   alone; the button keeps its full name for screen readers. */
-@container (max-width: 1000px) {
+.rh-col-urgency { width: 118px; }
+.rh-col-outcome { width: 188px; }
+.rh-col-raised { width: 116px; font-variant-numeric: tabular-nums; }
+.rh-col-closed { width: 116px; font-variant-numeric: tabular-nums; }
+/* The View button is never cut short: its cell does not clip. */
+.rh-col-action { width: 98px; }
+.rh-table td.rh-col-action { overflow: visible; }
+/* The hospital side names the banks that supplied each request, often two, so its Outcome ("Fulfilled", rarely with a
+   detail) and dates give up some room to "Supplied by". */
+.rh-table--hospital .rh-col-outcome { width: 150px; }
+.rh-table--hospital :is(.rh-col-raised, .rh-col-closed) { width: 108px; }
+.rh-table--hospital .rh-col-urgency { width: 108px; }
+/* Narrow tables drop the least-needed columns rather than squeezing names: Raised first (the details box has it), then
+   View becomes its arrow (the row opens the details too), then Urgency. */
+@container rh-history (max-width: 999px) { .rh-col-raised { display: none; } }
+/* The hospital side, with two bank names to show, lets Raised go sooner. */
+@container rh-history (max-width: 1099px) { .rh-table--hospital .rh-col-raised { display: none; } }
+@container rh-history (max-width: 919px) {
   .rh-col-action { width: 60px; }
-  .rh-view { width: 32px; padding: 0; justify-content: center; }
+  .rh-view { width: 30px; height: 24px; padding: 0 !important; justify-content: center; }
+  .rh-view svg { width: 16px; height: 16px; }
   .rh-view .rh-view-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .rh-col-urgency { width: 108px; }
 }
-.rh-table th.rh-col-action { text-align: right; }
+@container rh-history (max-width: 859px) { .rh-col-urgency { display: none; } }
 
 .rh-row { cursor: pointer; transition: background-color .12s ease; }
 .rh-row:hover { background: #F9FAFB; }
-.rh-ref { display: block; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13.5px; font-weight: 700; color: #1C3A5E; }
-.rh-cell-sub { display: block; margin-top: 2px; font-size: 12.5px; color: #667085; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rh-units { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; color: #101828; white-space: nowrap; }
-.rh-group { min-width: 38px; height: 28px; padding: 0 6px; border-radius: 8px; display: inline-grid; place-items: center; background: #FDECEF; color: #C8102E; font-size: 13px; font-weight: 800; letter-spacing: -.01em; }
-.rh-who { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; color: #101828; }
-.rh-suppliers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.rh-suppliers li { display: flex; align-items: baseline; gap: 8px; min-width: 0; line-height: 1.35; color: #101828; }
-.rh-supplier-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rh-ref { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; font-weight: 700; color: #1C3A5E; }
+.rh-units { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: #101828; white-space: nowrap; }
+.rh-group {
+  display: inline-grid; place-items: center; min-width: 38px; height: 24px; padding: 0 7px; border-radius: 7px;
+  background: #FDECEF; color: #C8102E; font-size: 12.5px; font-weight: 800; letter-spacing: -.01em;
+}
+.rh-who { font-weight: 600; color: #101828; }
+/* The banks that supplied it (hospital side), one line: each name and its units, cut short, every bank on hover. */
+.rh-suppliers { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; }
+.rh-suppliers li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: #101828; }
+.rh-supplier-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .rh-suppliers b { flex: 0 0 auto; min-width: 22px; padding: 0 6px; border-radius: 999px; background: #ECF7F0; color: #17663A; font-size: 12px; text-align: center; }
 .rh-none-cell { color: #98A2B3; }
-.rh-date-main { display: block; color: #101828; white-space: nowrap; }
 
 .rh-dot-label { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; white-space: nowrap; }
 .rh-dot-label i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
@@ -100,52 +133,74 @@
 .rh-tone-grey { color: #475467; }
 .rh-tone-grey i { background: #98A2B3; }
 
-.rh-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+/* The outcome as a soft badge with a dot, the Donors eligibility look, then "8 from us" or "2 of 5 supplied" beside it. */
+.rh-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 20px;
+  font-size: 12px; font-weight: 700; line-height: 1.45; white-space: nowrap; vertical-align: middle;
+}
 .rh-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.rh-b-fulfilled { background: #ECF7F0; color: #17663A; }
+.rh-b-fulfilled { background: #E9F6EE; color: #17663A; }
 .rh-b-rejected { background: #FEF0F1; color: #B42318; }
 .rh-b-cancelled { background: #F2F4F7; color: #475467; }
+.rh-outcome-detail { margin-left: 7px; font-size: 12.5px; color: #667085; vertical-align: middle; }
 
+/* View: the Donors page's quiet button. */
 .rh-view {
-  position: relative; display: inline-flex; align-items: center; gap: 3px; height: 32px; padding: 0 8px 0 12px; border: 1px solid #D0D5DD; border-radius: 8px;
-  background: #FFF; color: #344054; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
-  box-shadow: 0 1px 2px rgba(16,24,40,.05); transition: background-color .15s ease, border-color .15s ease;
+  position: relative; display: inline-flex; align-items: center; gap: 3px; padding: clamp(3px, .5vh, 5px) 7px clamp(3px, .5vh, 5px) 11px;
+  border: 1px solid #D0D5DD; border-radius: 8px; background: #FFF; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+  color: #1C3A5E; font: inherit; font-size: 12.5px; font-weight: 700; white-space: nowrap; cursor: pointer;
+  transition: background-color .12s ease, border-color .12s ease;
 }
-.rh-view svg { width: 15px; height: 15px; }
-.rh-view:hover { background: #F5F7FA; border-color: #1C3A5E; color: #1C3A5E; }
+.rh-view svg { width: 14px; height: 14px; }
+.rh-view:hover { background: #F5F7FA; border-color: #1C3A5E; }
 .rh-view:focus-visible, .rh-page:focus-visible, .rh-btn:focus-visible, .rh-clear:focus-visible, .rh-close:focus-visible { outline: 2px solid #1C3A5E; outline-offset: 2px; }
 
+/* ---------- loading, error and empty rows ---------- */
 .rh-skeleton td span {
-  display: block; height: 12px; width: 70%; border-radius: 6px;
-  background: linear-gradient(90deg, #F2F4F7 0%, #F8F9FB 40%, #F2F4F7 80%) 0 0 / 200% 100%;
-  animation: rhShimmer 1.4s ease-in-out infinite;
+  display: block; height: 10px; width: 70%; margin: 0 auto; border-radius: 5px;
+  background: linear-gradient(90deg, #EEF0F3 25%, #F6F7F9 50%, #EEF0F3 75%) 0 0 / 200% 100%;
+  animation: rhShimmer 1.2s ease-in-out infinite;
 }
-.rh-skeleton td:last-child span { width: 56px; margin-left: auto; }
-@keyframes rhShimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.rh-skeleton td:is(.rh-col-ref, .rh-col-who) span { margin: 0; }
+@keyframes rhShimmer { to { background-position: -200% 0; } }
 
-.rh-state { padding: clamp(28px, 7vh, 64px) 16px !important; text-align: center; white-space: normal; }
+.rh-table td.rh-state { white-space: normal; text-align: center; padding: clamp(18px, 4vh, 40px) 12px; }
 .rh-state > span { display: block; }
-.rh-state-icon { width: 44px; height: 44px; margin: 0 auto 10px; border-radius: 50%; display: grid !important; place-items: center; background: #F2F4F7; color: #667085; }
+.rh-state-icon { width: 40px; height: 40px; margin: 0 auto 8px; border-radius: 50%; display: grid !important; place-items: center; background: #F2F4F7; color: #667085; }
 .rh-state-icon svg { width: 20px; height: 20px; }
-.rh-state-icon--red { background: #FEF0F1; color: #C8102E; }
-.rh-state-title { font-size: 14.5px; font-weight: 700; color: #344054; }
+.rh-state-icon--red { background: #FDECEE; color: #C8102E; }
+.rh-state-title { font-weight: 650; color: #344054; }
 .rh-state-sub { max-width: 420px; margin: 4px auto 0; font-size: 13px; line-height: 1.5; color: #667085; }
 .rh-btn {
-  margin-top: 12px; height: 34px; padding: 0 14px; border: 1px solid #D0D5DD; border-radius: 8px; background: #FFF;
-  font: inherit; font-size: 13px; font-weight: 650; color: #344054; cursor: pointer; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+  margin-top: 8px; display: inline-flex; align-items: center; padding: 5px 11px; border: 1px solid #D0D5DD; border-radius: 8px; background: #FFF;
+  font: inherit; font-size: 12.5px; font-weight: 700; color: #1C3A5E; cursor: pointer; box-shadow: 0 1px 2px rgba(16,24,40,.05);
 }
 .rh-btn:hover { background: #F5F7FA; border-color: #1C3A5E; }
 
-/* ---------- pager ---------- */
-.rh-pager { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; padding: 12px 20px; border-top: 1px solid #EAECF0; }
-.rh-pager-count { font-size: 13px; font-weight: 600; color: #475467; font-variant-numeric: tabular-nums; }
-.rh-pager-nav { display: flex; align-items: center; gap: 8px; }
-.rh-pager-label { margin-right: 4px; font-size: 13px; font-weight: 700; color: #344054; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.rh-page {
-  display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 12px 0 9px; border: 1px solid #D0D5DD; border-radius: 8px;
-  background: #FFF; box-shadow: 0 1px 2px rgba(16,24,40,.05); color: #344054; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
+/* ---------- pager: rows per page, "Showing 1-13 of 300", Previous / Page 1 of 24 / Next ---------- */
+.rh-pager {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: clamp(8px, 1.2vw, 16px); margin-top: clamp(8px, 1.2vh, 14px);
 }
-.rh-page:last-child { padding: 0 9px 0 12px; }
+.rh-size { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: #7A7A7A; }
+.rh-size .fm-trigger {
+  gap: 6px; padding: 5px 8px 5px 10px; border: 1px solid #D0D5DD; border-radius: 7px; background: #FFF;
+  box-shadow: 0 1px 2px rgba(16,24,40,.05); color: #344054; font-size: 13px; font-weight: 700; line-height: 16px;
+  font-variant-numeric: tabular-nums; transition: border-color .15s ease, box-shadow .15s ease;
+}
+.rh-size .fm-chevron { width: 14px; height: 14px; }
+.rh-size .fm-trigger:hover { border-color: #98A2B3; }
+.rh-size .fm-trigger[aria-expanded="true"],
+.rh-size .fm-trigger:focus-visible { outline: none; border-color: #1C3A5E; box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
+.rh-pager-count { margin-right: auto; font-size: 13px; font-weight: 600; color: #475467; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rh-pager-nav { display: flex; align-items: center; gap: clamp(7px, .9vw, 12px); }
+.rh-pager-label { font-size: 13px; font-weight: 700; color: #344054; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rh-page {
+  display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px 5px 9px;
+  border: 1px solid #D0D5DD; border-radius: 8px; background: #FFF; box-shadow: 0 1px 2px rgba(16,24,40,.05);
+  color: #344054; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
+}
+.rh-page:last-child { padding: 5px 9px 5px 11px; }
 .rh-page svg { width: 15px; height: 15px; }
 .rh-page:hover:not(:disabled) { background: #F5F7FA; border-color: #1C3A5E; color: #1C3A5E; }
 .rh-page:disabled { color: #98A2B3; background: #F9FAFB; box-shadow: none; cursor: not-allowed; }
@@ -188,50 +243,21 @@
 .rh-gift-units { grid-area: units; font-size: 13.5px; font-weight: 700; color: #17663A; }
 .rh-gift-when { grid-area: when; font-size: 12.5px; color: #667085; }
 
-/* ---------- narrow: each request a small card ---------- */
-@container (max-width: 860px) {
-  .rh-card-head { padding: 14px 14px 10px; flex-wrap: wrap; }
-  .rh-head-text { flex: 1 1 0; }
-  .rh-total { margin-left: 50px; }
-  .rh-toolbar { padding: 0 14px 12px; }
-  .rh-menu, .rh-menu--group, .rh-menu--wide { flex: 1 1 calc(50% - 8px); width: auto; }
+/* ---------- phones and tablets: the page scrolls, and the table scrolls sideways inside its frame (as on Donors) ---------- */
+@media (max-width: 1024px) {
+  .rh-card { flex: 0 0 auto; }
+  .rh-scroll { min-height: 220px; max-height: 70vh; -webkit-overflow-scrolling: touch; }
+  /* Wide enough that, with Raised and Urgency stepped aside, a hospital or bank name still shows. */
+  .rh-table { min-width: 720px; }
+}
+@media (max-width: 600px) {
+  .rh-menu, .rh-menu--group, .rh-menu--wide { flex: 1 1 calc(50% - 10px); width: auto; }
   .rh-range { flex: 1 1 100%; }
   .rh-date-field { flex: 1 1 0; }
   .rh-date { flex: 1 1 auto; min-width: 0; width: 100%; }
-  .rh-table { min-width: 0; table-layout: auto; }
-  .rh-table thead { display: none; }
-  .rh-table, .rh-table tbody { display: block; }
-  .rh-table tbody tr { display: grid; }
-  .rh-row, .rh-skeleton {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "ref closed" "units outcome" "who who" "urgency action";
-    gap: 8px 12px; padding: 12px 14px; border-bottom: 1px solid #EAECF0;
-  }
-  .rh-table td { display: block; padding: 0; border: 0; font-size: 13.5px; }
-  .rh-row .rh-col-ref { grid-area: ref; }
-  .rh-row .rh-col-closed { grid-area: closed; text-align: right; }
-  .rh-row .rh-col-units { grid-area: units; }
-  .rh-row .rh-col-outcome { grid-area: outcome; text-align: right; }
-  .rh-row .rh-col-who { grid-area: who; }
-  .rh-row .rh-col-urgency { grid-area: urgency; align-self: center; }
-  .rh-row .rh-col-action { grid-area: action; }
-  .rh-col-ref, .rh-col-units, .rh-col-who, .rh-col-urgency, .rh-col-outcome, .rh-col-closed, .rh-col-action { width: auto; }
-  .rh-skeleton { grid-template-areas: none; grid-template-columns: 1fr 1fr; }
-  .rh-state { display: block; }
-  .rh-pager { padding: 12px 14px; }
-}
-@container (max-width: 420px) {
-  .rh-pager { justify-content: center; }
-  .rh-pager-count { flex: 1 1 100%; text-align: center; }
-  .rh-facts { grid-template-columns: minmax(0, 1fr); }
+  .rh-pager-count { order: -1; flex: 1 1 100%; }
 }
 @media (max-width: 560px) { .rh-facts { grid-template-columns: minmax(0, 1fr); } }
-
-/* Below 1025px the portals let the page grow, so the card takes its own height and nothing scrolls inside it. */
-@media (max-width: 1024px) {
-  .rh-card { flex: 0 0 auto; overflow: visible; }
-  .rh-scroll { overflow-x: auto; overflow-y: visible; }
-}
 @media (prefers-reduced-motion: reduce) {
   .rh-skeleton td span { animation: none; }
   .rh-row, .rh-view, .rh-menu .fm-trigger { transition: none; }

@@ -6,17 +6,18 @@ import {
   canGoToPreviousPage, canGoToNextPage, clampPageToAvailable, describePage, describeShowingRange,
 } from "../lib/pagination.js";
 import {
-  DATE_PRESETS, HISTORY_PAGE_SIZE, HISTORY_STATUSES, applyHistoryFilterChange, buildHistoryParams, closingExplanation,
-  customRangeProblem, describeHistoryEmptyState, goToHistoryPage, hasActiveHistoryFilters, historyTotalLabel,
-  initialHistoryState, outcomeParts, suppliedBy, suppliedShare, supplierLines, unitsAndGroup,
+  DATE_PRESETS, HISTORY_PAGE_SIZES, HISTORY_STATUSES, applyHistoryFilterChange, buildHistoryParams, clearHistoryFilters,
+  closingExplanation, customRangeProblem, describeHistoryEmptyState, goToHistoryPage, hasActiveHistoryFilters, historyTotalLabel,
+  initialHistoryState, outcomeParts, shortBankName, suppliedBy, suppliedShare, supplierLines, unitsAndGroup,
 } from "../lib/requestHistory.js";
 import FilterMenu from "./FilterMenu.jsx";
 import "../requestHistory.css";
 
-/* BloodLink — Request history (Business Rule 36): finished requests, newest closed first, 20 a page, with filters and
-   a details box. Shared by the Blood Bank and Hospital portals; side is "bank" or "hospital". Redesigned in December
-   2026 in the Admin Console's table style (its filter menus, type sizes, pager and empty states); styles in
-   requestHistory.css, wording in lib/requestHistory.js (tested). */
+/* BloodLink — Request history (Business Rule 36): finished requests, newest closed first, 13, 20 or 50 a page, with
+   filters and a details box. Shared by the Blood Bank and Hospital portals; side is "bank" or "hospital". Dressed as the
+   blood bank's Donors table (December 2026, the project owner's request): title and count, a toolbar of filter menus, a
+   framed table with one line per request, and the same pager with Rows per page. Styles in requestHistory.css, wording
+   in lib/requestHistory.js (tested). */
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
 const OUTCOME_TONES = { FULFILLED: "green", REJECTED: "red", CANCELLED: "grey" };
@@ -88,19 +89,17 @@ export default function RequestHistoryPanel({ side }) {
   const filtered = hasActiveHistoryFilters(filters);
   const firstLoad = !pageData && !error;
 
+  const COLUMNS = 8;
+
   return (
     <section className="rh-card" aria-labelledby="rh-title">
-      <header className="rh-card-head">
-        <span className="rh-head-icon" aria-hidden="true"><ArchiveIcon /></span>
-        <div className="rh-head-text">
-          <h2 id="rh-title" className="rh-title">Finished requests</h2>
-          <p className="rh-sub">
-            {isBank ? "Requests your bank supplied or declined, newest closed first." : "Your hospital's requests, newest closed first."}
-            {" "}Select one to see who supplied it and how it ended.
-          </p>
+      <div className="rh-head">
+        <h2 id="rh-title" className="rh-title">Finished requests</h2>
+        <div className="rh-head-right">
+          {loading && pageData && <span className="rh-busy" role="status">Updating…</span>}
+          {pageData && <span className="rh-total">{historyTotalLabel(totalElements)}</span>}
         </div>
-        {pageData && <span className="rh-total">{historyTotalLabel(totalElements)}</span>}
-      </header>
+      </div>
 
       <div className="rh-toolbar" role="group" aria-label="Filter request history">
         <FilterMenu
@@ -141,13 +140,14 @@ export default function RequestHistoryPanel({ side }) {
           />
         )}
         {filtered && (
-          <button type="button" className="rh-clear" onClick={() => setFilters(initialHistoryState())}>Clear filters</button>
+          <button type="button" className="rh-clear" onClick={() => setFilters((current) => clearHistoryFilters(current))}>Clear filters</button>
         )}
       </div>
       {rangeProblem && <p className="rh-range-error" role="alert">{rangeProblem}</p>}
 
+      {/* A framed table, one line per request (the full details are one click away). */}
       <div className="rh-scroll">
-        <table className="rh-table">
+        <table className={`rh-table rh-table--${side}`}>
           <thead>
             <tr>
               <th scope="col" className="rh-col-ref">Request</th>
@@ -155,19 +155,22 @@ export default function RequestHistoryPanel({ side }) {
               <th scope="col" className="rh-col-who">{isBank ? "Hospital" : "Supplied by"}</th>
               <th scope="col" className="rh-col-urgency">Urgency</th>
               <th scope="col" className="rh-col-outcome">Outcome</th>
+              <th scope="col" className="rh-col-raised">Raised</th>
               <th scope="col" className="rh-col-closed">Closed</th>
               <th scope="col" className="rh-col-action"><span className="rh-visually-hidden">Details</span></th>
             </tr>
           </thead>
           <tbody className={loading && pageData ? "is-updating" : ""} aria-busy={loading ? "true" : undefined}>
-            {firstLoad && [0, 1, 2, 3, 4, 5].map((i) => (
+            {firstLoad && Array.from({ length: filters.size }, (_, i) => (
               <tr key={i} className="rh-skeleton" aria-hidden="true">
-                {[0, 1, 2, 3, 4, 5, 6].map((c) => <td key={c}><span /></td>)}
+                {["ref", "units", "who", "urgency", "outcome", "raised", "closed", "action"].map((c) => (
+                  <td key={c} className={`rh-col-${c}`}><span /></td>
+                ))}
               </tr>
             ))}
 
             {error && (
-              <tr><td colSpan={7} className="rh-state">
+              <tr><td colSpan={COLUMNS} className="rh-state">
                 <span className="rh-state-icon rh-state-icon--red" aria-hidden="true"><AlertIcon /></span>
                 <span className="rh-state-title" role="alert">Request history could not be loaded</span>
                 <span className="rh-state-sub">{error}</span>
@@ -176,42 +179,38 @@ export default function RequestHistoryPanel({ side }) {
             )}
 
             {!error && emptyMessage && (
-              <tr><td colSpan={7} className="rh-state">
+              <tr><td colSpan={COLUMNS} className="rh-state">
                 <span className="rh-state-icon" aria-hidden="true"><ArchiveIcon /></span>
                 <span className="rh-state-title">{filtered ? "No matching requests" : "No finished requests yet"}</span>
                 <span className="rh-state-sub">{emptyMessage}</span>
-                {filtered && <button type="button" className="rh-btn" onClick={() => setFilters(initialHistoryState())}>Clear filters</button>}
+                {filtered && <button type="button" className="rh-btn" onClick={() => setFilters((current) => clearHistoryFilters(current))}>Clear filters</button>}
               </td></tr>
             )}
 
             {!error && rows.map((entry) => {
               const r = entry.request;
               const outcome = outcomeParts(entry, side);
+              const raised = dateAndTime(r.createdAt);
               const closed = dateAndTime(r.closedAt);
               const urgencyTone = URGENCY_TONES[r.urgencyLevel] ?? "grey";
               return (
                 <tr key={r.id} className="rh-row" onClick={() => setSelected(entry)}>
-                  <td className="rh-col-ref">
-                    <span className="rh-ref">#{r.reference}</span>
-                    <span className="rh-cell-sub">Raised {dateAndTime(r.createdAt).date}</span>
-                  </td>
+                  <td className="rh-col-ref"><span className="rh-ref">#{r.reference}</span></td>
                   <td className="rh-col-units">
                     <span className="rh-units"><span className="rh-group">{r.bloodType}</span>{r.unitsRequested} unit{r.unitsRequested === 1 ? "" : "s"}</span>
                   </td>
                   <td className="rh-col-who">
-                    {isBank ? <span className="rh-who">{r.hospitalName}</span> : <Suppliers request={r} />}
+                    {isBank ? <span className="rh-who" title={r.hospitalName}>{r.hospitalName}</span> : <Suppliers request={r} />}
                   </td>
                   <td className="rh-col-urgency">
                     <span className={`rh-dot-label rh-tone-${urgencyTone}`}><i aria-hidden="true" />{titleCase(r.urgencyLevel)}</span>
                   </td>
-                  <td className="rh-col-outcome">
+                  <td className="rh-col-outcome" title={outcome.detail ? `${outcome.label} · ${outcome.detail}` : outcome.label}>
                     <span className={`rh-badge rh-b-${outcome.tone}`}>{outcome.label}</span>
-                    {outcome.detail && <span className="rh-cell-sub">{outcome.detail}</span>}
+                    {outcome.detail && <span className="rh-outcome-detail">{outcome.detail}</span>}
                   </td>
-                  <td className="rh-col-closed">
-                    <span className="rh-date-main">{closed.date}</span>
-                    {closed.time && <span className="rh-cell-sub">{closed.time}</span>}
-                  </td>
+                  <td className="rh-col-raised" title={raised.time ? `${raised.date}, ${raised.time}` : raised.date}>{raised.date}</td>
+                  <td className="rh-col-closed" title={closed.time ? `${closed.date}, ${closed.time}` : closed.date}>{closed.date}</td>
                   <td className="rh-col-action">
                     <button type="button" className="rh-view"
                             aria-label={`View request #${r.reference}, ${unitsAndGroup(r)}, ${outcome.label}`}
@@ -226,15 +225,24 @@ export default function RequestHistoryPanel({ side }) {
         </table>
       </div>
 
+      {/* The Donors pager: Rows per page, "Showing 1-13 of N", then Previous / Page 1 of N / Next. */}
       <footer className="rh-pager">
-        <span className="rh-pager-count">{pageData ? describeShowingRange(filters.page, HISTORY_PAGE_SIZE, totalElements) : " "}</span>
+        <div className="rh-size">
+          <span aria-hidden="true">Rows per page</span>
+          <FilterMenu
+            ariaLabel="Rows per page" compact
+            groups={[{ options: HISTORY_PAGE_SIZES.map((n) => ({ value: n, label: String(n) })) }]}
+            value={filters.size} onChange={(size) => update({ size })}
+          />
+        </div>
+        <span className="rh-pager-count">{pageData ? describeShowingRange(filters.page, filters.size, totalElements) : ""}</span>
         <div className="rh-pager-nav">
-          <span className="rh-pager-label">{describePage(filters.page, totalPages)}</span>
-          <button type="button" className="rh-page" disabled={!canGoToPreviousPage(filters.page)}
+          <button type="button" className="rh-page" disabled={!canGoToPreviousPage(filters.page) || loading}
                   onClick={() => setFilters((current) => goToHistoryPage(current, current.page - 1))}>
             <ChevronIcon left />Previous
           </button>
-          <button type="button" className="rh-page" disabled={!canGoToNextPage(filters.page, totalPages)}
+          <span className="rh-pager-label">{describePage(filters.page, totalPages)}</span>
+          <button type="button" className="rh-page" disabled={!canGoToNextPage(filters.page, totalPages) || loading}
                   onClick={() => setFilters((current) => goToHistoryPage(current, current.page + 1))}>
             Next<ChevronIcon />
           </button>
@@ -246,14 +254,17 @@ export default function RequestHistoryPanel({ side }) {
   );
 }
 
-/** The banks that supplied a request, one line each with its units, or "None supplied" (hospital side). */
+/**
+ * The banks that supplied a request (hospital side), each with its units, on one line: names without "Blood Bank", the
+ * full list on hover. "None supplied" when no bank gave any.
+ */
 function Suppliers({ request }) {
   const lines = supplierLines(request);
   if (lines.length === 0) return <span className="rh-none-cell">None supplied</span>;
   return (
     <ul className="rh-suppliers" title={suppliedBy(request)}>
       {lines.map((line) => (
-        <li key={line.name}><span className="rh-supplier-name">{line.name}</span><b>{line.units}</b></li>
+        <li key={line.name}><span className="rh-supplier-name">{shortBankName(line.name)}</span><b>{line.units}</b></li>
       ))}
     </ul>
   );

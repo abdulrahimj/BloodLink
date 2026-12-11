@@ -3,8 +3,14 @@
 
 import { cancelledReasonLine } from "./requestCancellation.js";
 
-/** One page is 20 requests, as the server's default. */
-export const HISTORY_PAGE_SIZE = 20;
+/**
+ * "Rows per page", as on the Donors page: 13 first, the most that fit the window without the table scrolling, then 20
+ * and 50, which scroll inside the table.
+ */
+export const HISTORY_PAGE_SIZES = [13, 20, 50];
+
+/** The page size a fresh page starts with. */
+export const HISTORY_PAGE_SIZE = HISTORY_PAGE_SIZES[0];
 
 /** The three finished outcomes, labelled as the badges say them. */
 export const HISTORY_STATUSES = [
@@ -24,7 +30,12 @@ export const DATE_PRESETS = [
 
 /** Everything the page filters and pages by, in one object so one function can change any of it. */
 export function initialHistoryState() {
-  return { page: 0, status: "", preset: "all", from: "", to: "", bloodType: "", hospitalId: "" };
+  return { page: 0, size: HISTORY_PAGE_SIZE, status: "", preset: "all", from: "", to: "", bloodType: "", hospitalId: "" };
+}
+
+/** "Clear filters": every filter emptied and page 0, the page size kept (as on the Donors page). */
+export function clearHistoryFilters(state) {
+  return { ...initialHistoryState(), size: state.size ?? HISTORY_PAGE_SIZE };
 }
 
 /** A filter change always goes back to page 0, since the old page no longer describes the results. */
@@ -60,7 +71,7 @@ export function customRangeProblem({ preset, from, to }) {
 
 /** The query for GET /api/requests/history; empty filters are left out, and hospitalId is sent only by a bank. */
 export function buildHistoryParams(state, today, side) {
-  const params = { page: state.page, size: HISTORY_PAGE_SIZE };
+  const params = { page: state.page, size: state.size ?? HISTORY_PAGE_SIZE };
   if (state.status) params.status = state.status;
   if (state.bloodType) params.bloodType = state.bloodType;
   if (side === "bank" && state.hospitalId) params.hospitalId = state.hospitalId;
@@ -124,6 +135,15 @@ export function historyTotalLabel(totalElements) {
 export function suppliedShare(request) {
   if (!request.unitsRequested) return 0;
   return Math.min(1, (request.unitsContributed ?? 0) / request.unitsRequested);
+}
+
+/**
+ * A bank's name without a trailing "Blood Bank" ("Makeni Regional"), so two suppliers fit on one table line; the
+ * full name stays on hover and in the details box. A name that is only "Blood Bank" is left whole.
+ */
+export function shortBankName(name) {
+  const short = (name ?? "").replace(/\s+blood\s+bank$/i, "").trim();
+  return short || name;
 }
 
 /** Each supplying bank once with its units added up, in the order they first gave, for one line per bank in the table. */
