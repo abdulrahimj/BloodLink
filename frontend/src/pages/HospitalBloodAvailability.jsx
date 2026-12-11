@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { formatDateTime } from "../lib/dates.js";
 import {
   BLOOD_GROUPS, CRITICAL_BELOW, EXPIRING_SOON_DAYS, LOW_BELOW, expiringSoonCell, todayUtcIso, availabilityTotals,
-  groupChartLines, largestTotal, lowestGroup, statusLabel, trendScale, unitsText,
+  groupChartLines, largestTotal, lineShades, lowestGroup, statusLabel, trendScale, unitsText,
 } from "../lib/bloodAvailability.js";
 import "../bloodAvailability.css";
 
@@ -281,6 +281,16 @@ function GroupStockChart({ rows }) {
                 <stop offset="0%" stopColor={total.colour} stopOpacity="0.16" />
                 <stop offset="100%" stopColor={total.colour} stopOpacity="0.01" />
               </linearGradient>
+              {/* Each line shaded from a lighter start to its own colour, as the Admin Dashboard's Donation Trend. */}
+              {lines.map((line) => {
+                const shade = lineShades(line.colour);
+                return (
+                  <linearGradient key={line.key} id={`ba-line-${line.key}`} x1="0" x2="1" y1="0" y2="0">
+                    <stop offset="0" style={{ stopColor: shade.light }} />
+                    <stop offset="1" style={{ stopColor: shade.colour }} />
+                  </linearGradient>
+                );
+              })}
             </defs>
 
             {ticks.map((t) => (
@@ -304,18 +314,34 @@ function GroupStockChart({ rows }) {
             )}
 
             <path d={`${path(total.values)}L${x(count - 1)},${y(0)}L${x(0)},${y(0)}Z`} fill="url(#ba-area)" />
-            {/* Banks first, so the citywide line and its points are drawn over them. */}
-            {[...lines].reverse().map((line) => (
-              <g key={line.key}>
-                <path d={path(line.values)} fill="none" stroke={line.colour}
-                      strokeWidth={line.total ? 2.6 : 1.8} strokeLinejoin="round" strokeLinecap="round"
-                      opacity={line.total ? 1 : 0.85} />
-                {line.values.map((v, i) => (
-                  <circle key={i} cx={x(i)} cy={y(v)} r={line.total ? (active === i ? 6 : 4.5) : (active === i ? 4.5 : 3)}
-                          fill={line.total ? STATUS_COLOURS[line.statuses[i]] : line.colour} stroke="#FFF" strokeWidth={line.total ? 2 : 1.5} />
-                ))}
-              </g>
-            ))}
+            {/* Banks first, so the citywide line and its points are drawn over them. Each line is raised as the Admin
+                Dashboard's Donation Trend is: a soft shadow just below it, the line shaded left to right, and a thin
+                highlight along its top; each point has its own shadow and a small glint. */}
+            {[...lines].reverse().map((line) => {
+              const shade = lineShades(line.colour);
+              const width = line.total ? 4 : 3;
+              return (
+                <g key={line.key}>
+                  <path d={path(line.values)} transform="translate(0 3)" fill="none" style={{ stroke: shade.shadow }}
+                        strokeWidth={width + 2} strokeOpacity=".16" strokeLinejoin="round" strokeLinecap="round" />
+                  <path d={path(line.values)} fill="none" stroke={`url(#ba-line-${line.key})`}
+                        strokeWidth={width} strokeLinejoin="round" strokeLinecap="round" />
+                  <path d={path(line.values)} fill="none" style={{ stroke: shade.highlight }}
+                        strokeWidth="1" strokeOpacity=".7" strokeLinejoin="round" strokeLinecap="round" />
+                  {line.values.map((v, i) => {
+                    const r = line.total ? (active === i ? 6 : 4.6) : (active === i ? 4.6 : 3.6);
+                    return (
+                      <g key={i}>
+                        <circle cx={x(i)} cy={y(v) + 2.5} r={r + 0.8} style={{ fill: shade.shadow }} fillOpacity=".22" />
+                        <circle cx={x(i)} cy={y(v)} r={r} fill={line.total ? STATUS_COLOURS[line.statuses[i]] : line.colour}
+                                stroke="#FFF" strokeWidth={line.total ? 1.8 : 1.4} />
+                        <circle cx={x(i) - r * 0.25} cy={y(v) - r * 0.25} r={r * 0.26} fill="#FFF" fillOpacity=".9" />
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            })}
             {total.values.map((v, i) => (
               <text key={i} x={x(i)} y={Math.max(PAD.top - 8, y(v) - 11)} textAnchor="middle" className="ba-point-value">
                 {v.toLocaleString("en-GB")}

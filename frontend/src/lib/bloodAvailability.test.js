@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   availabilityRows, availabilityTotals, bankColour, changeText, dateTickIndexes, latestStockUpdate, largestTotal,
-  stockStatus, changeAmount, expiringSoonCell, todayUtcIso, trendDate, groupChartLines, lowestGroup, trendScale, trendSummary, trendTitle, unitsText, TOTAL_COLOUR,
+  stockStatus, changeAmount, expiringSoonCell, todayUtcIso, trendDate, groupChartLines, lineShades, lowestGroup, trendScale, trendSummary, trendTitle, unitsText, TOTAL_COLOUR,
 } from "./bloodAvailability.js";
 
 const banks = [{ id: "b1", name: "Holy Spirit Blood Bank" }, { id: "b2", name: "Makeni Regional Blood Bank" }];
@@ -107,4 +107,12 @@ test("the expiring-soon cell says how much and when the first goes, split by ban
   assert.equal(expiringSoonCell({ ...row, earliestExpiry: "2026-12-30" }, "2026-12-10").urgent, false);
   assert.deepEqual(expiringSoonCell({ expiringSoon: 0, banks: [] }, "2026-12-10"), { units: 0, text: "None", when: null, breakdown: null });
   assert.equal(todayUtcIso(new Date("2026-12-10T23:30:00Z")), "2026-12-10");
+});
+
+test("each line gets the Donation Trend's raised look: a lighter start, a highlight and a shadow", () => {
+  assert.deepEqual(lineShades("#1c3a5e"), { colour: "#1c3a5e", light: "#385F8A", highlight: "#7190B2", shadow: "#142B46" });
+  assert.equal(lineShades(TOTAL_COLOUR).shadow, "#142B46");
+  const other = lineShades("#0E9384");
+  assert.match(other.light, /color-mix\(in srgb, #0E9384 \d+%, white\)/);
+  assert.match(other.shadow, /color-mix\(in srgb, #0E9384 \d+%, black\)/);
 });

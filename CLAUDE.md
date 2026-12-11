@@ -2294,7 +2294,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       Low (40) and Critical (15) lines labelled on the right, which apply to each bank and to the city; four figures above
       (usable across Makeni, the critical groups, the low groups, the lowest group); a plain legend. Drawn in SVG at the
       box's real pixel size; hover, or focus and the arrow keys / Home / End, tints a group and shows each line's units in a
-      tooltip; a hidden table gives screen readers the same figures (`groupChartLines`, `lowestGroup`). Table: **Stock by
+      tooltip; a hidden table gives screen readers the same figures (`groupChartLines`, `lowestGroup`). **Every line is drawn
+      raised, as the Admin Dashboard's Donation Trend is** (the project owner's choice, December 2026): a soft shadow just below
+      it, the line shaded from a lighter start to its colour, a thin highlight along its top, and each point with its own
+      shadow and a small glint (`lineShades`). Table: **Stock by
       blood group** in the Admin Console's table style: each bank's units and status badge, the citywide total with a bar
       in its level's colour, **Expiring soon** (the citywide units expiring within 28 days, Business Rule 24's figure summed
       from each bank's `expiringSoonUnits` — a per-group total, never a batch — with "First on 14 Dec", "First tomorrow" or

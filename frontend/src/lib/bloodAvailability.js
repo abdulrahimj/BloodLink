@@ -129,6 +129,27 @@ export function groupChartLines(rows) {
   ];
 }
 
+/**
+ * The shades that make a line look raised, as the Admin Dashboard's Donation Trend draws it: a lighter start for the
+ * line's left-to-right shading, a pale highlight run along its top, and a dark shadow laid just below it. The navy is
+ * the admin chart's own; the banks' colours have theirs; any other colour is mixed towards white or black.
+ */
+const LINE_SHADES = {
+  "#1C3A5E": { light: "#385F8A", highlight: "#7190B2", shadow: "#142B46" },
+  "#2F6DB5": { light: "#5B8FD0", highlight: "#A3C1E6", shadow: "#1F4F87" },
+  "#D98A1F": { light: "#EDA94A", highlight: "#F6CD8E", shadow: "#9C5F0F" },
+};
+export function lineShades(colour) {
+  const known = LINE_SHADES[String(colour ?? "").toUpperCase()];
+  if (known) return { colour, ...known };
+  return {
+    colour,
+    light: `color-mix(in srgb, ${colour} 75%, white)`,
+    highlight: `color-mix(in srgb, ${colour} 45%, white)`,
+    shadow: `color-mix(in srgb, ${colour} 70%, black)`,
+  };
+}
+
 /** The group Makeni holds least of, across every bank (the first in the table's order on a tie); null without rows. */
 export function lowestGroup(rows) {
   return (rows ?? []).reduce((lowest, row) => (!lowest || row.totalUnits < lowest.totalUnits ? row : lowest), null);
