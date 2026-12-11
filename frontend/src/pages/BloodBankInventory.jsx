@@ -2,11 +2,10 @@ import React, { useEffect, useRef, useState } from "react";
 import { getInventory, getInventorySummary, addInventoryBatch } from "../api/inventory.js";
 import { getAppealReach, sendDonationAppeal } from "../api/appeals.js";
 import { lookupDonorByPhone, recordDonation } from "../api/donations.js";
-import { formatFullDate, formatHeaderDate } from "../lib/dates.js";
+import { formatDateTime, formatFullDate, formatHeaderDate } from "../lib/dates.js";
 import { describeAppealReach, donorCount } from "../lib/appealReach.js";
-import { appealButtonLabel } from "../lib/appealStatus.js";
-import { todayUtcIso } from "../lib/bloodAvailability.js";
-import { StockHealthCard, StockTable, UnitsByGroupCard } from "../components/InventoryStock.jsx";
+import { appealButtonLabel as getAppealButtonLabel, appealButtonText as getAppealButtonText } from "../lib/appealStatus.js";
+import { StockHealthCard, UnitsByGroupCard } from "../components/InventoryStock.jsx";
 import "../inventory.css";
 import NotificationBell from "../components/NotificationBell.jsx";
 import AccountMenu from "../components/AccountMenu.jsx";
@@ -21,13 +20,42 @@ import BatchDialog from "./BloodBankBatches.jsx";
 
 /* BloodLink — Blood Bank: Blood Inventory: usable, expiring and expired stock per group, each group's batches
    (history, write-off), Add New Batch, Record Donation and Send Appeal on Low/Critical rows, with the live bell.
-   The summary cards are drawn here; the chart cards and the stock table are components/InventoryStock.jsx. */
+   The summary cards and the stock table are drawn here; the two chart cards are components/InventoryStock.jsx. */
 
 const ICON = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 const ICON_W = { fill: "none", stroke: "#FFF", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 
 // The blood groups the Add New Batch and Record Donation forms offer.
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
+
+function titleCase(status) {
+  return status.charAt(0) + status.slice(1).toLowerCase();
+}
+
+/** Statuses that show an appeal button at all (Low, Critical); whether it can be pressed
+ * is the server's answer (canSendAppeal). */
+function needsDonors(status) {
+  return status === "LOW" || status === "CRITICAL";
+}
+
+/**
+ * Whether the Send Appeal button is live, from the server, since it depends on the bank's last appeal for the group.
+ */
+function canSendAppeal(item) {
+  return item.appealAvailability === "AVAILABLE";
+}
+
+/**
+ * "Appeal Sent." on a cooling-down row tells the operator their earlier click worked; otherwise "Send Appeal".
+ */
+function appealButtonText(item) {
+  return getAppealButtonText(item);
+}
+
+/** The same distinction spelled out for screen readers, saying why the button is disabled. */
+function appealButtonLabel(item) {
+  return getAppealButtonLabel(item);
+}
 
 export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNavigate, onUserUpdated }) {
   const [stock, setStock] = useState([]);
@@ -310,6 +338,77 @@ export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNav
         .bi-i-red{background:var(--red);} .bi-i-amber{background:var(--amber);}
         .bi-i-green{background:var(--green);} .bi-i-navy{background:var(--navy);}
 
+        .bi-panel {
+          background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
+          padding: clamp(11px, 1.7vh, 18px) clamp(12px, 1.2vw, 20px);
+          display: flex; flex-direction: column; min-height: 0;
+        }
+        .bi-panel-head { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: clamp(6px, 1vh, 12px); }
+        .bi-panel-title { font-size: clamp(15px, 1.2vw, 17px); font-weight: 700; letter-spacing: -.01em; }
+        .bi-panel-link { font-size: 13px; font-weight: 600; color: var(--red); }
+        /* The table never scrolls: it takes the height its eight rows need and the chart cards above take what is
+           left (inventory.css). Rows grow with the window's height, so all eight show from 720px tall. Where the
+           card is narrower than 900px (a tablet) Last Updated steps aside, so every other column still fits. */
+        .bi-tablepanel { flex: 0 0 auto; overflow: hidden; container-type: inline-size; }
+        @container (max-width: 900px) { .bi-root .bi-col-updated { display: none; } }
+        /* A phone cannot fit the columns, so there (as before) the table slides sideways inside its card. */
+        @media (max-width: 640px) {
+          .bi-root.bi-root .bi-tablepanel { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+          .bi-root.bi-root .bi-table { min-width: 560px; }
+        }
+        .bi-expired { color: var(--red); font-weight: 800; }
+        .bi-ok { color: var(--green); }
+        /* Opens the group's batches: outlined navy, so it never competes with the red Send Appeal.
+           Slimmer than Send Appeal, so eight rows that all carry one still fit a 768px-tall screen. */
+        .bi-batchbtn {
+          background: transparent; color: var(--navy);
+          border: 1.5px solid rgba(28,58,94,.3); border-radius: 6px; cursor: pointer;
+          font-family: inherit; font-weight: 700; font-size: 12px; line-height: 1.3;
+          padding: clamp(1px, .3vh, 4px) clamp(7px, .7vw, 11px); white-space: nowrap;
+        }
+        .bi-batchbtn:hover { background: rgba(28,58,94,.06); border-color: var(--navy); }
+        .bi-batchbtn:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+        .bi-table { width: 100%; border-collapse: collapse; }
+        .bi-table th {
+          text-align: left; font-size: 12px; font-weight: 700; color: var(--ink-muted);
+          text-transform: uppercase; letter-spacing: .05em;
+          padding: 0 8px clamp(5px, .9vh, 9px); border-bottom: 1.5px solid var(--line);
+        }
+        .bi-table td { font-size: clamp(12px, 1.48vh, 13px); padding: clamp(3px, .62vh, 9px) 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+        .bi-table tr:last-child td { border-bottom: none; }
+        .bi-grp { font-weight: 800; letter-spacing: -.02em; font-size: clamp(12px, 1.6vh, 14px); }
+        .bi-badge { font-size: 12px; font-weight: 700; padding: 3px clamp(7px, .7vw, 11px); border-radius: 20px; color: #FFF; }
+        .bi-b-sufficient { background: var(--green); }
+        .bi-b-low { background: var(--amber); }
+        .bi-b-critical { background: var(--red); }
+        .bi-muted { color: var(--ink-muted); }
+
+        /* Send Appeal — a row-level action, so it is sized and weighted below the
+           header's "Add New Batch" and outlined rather than filled. Two solid red
+           buttons on one screen would read as two equally primary actions, when
+           adding stock is the page's main job and appealing is a response to a
+           particular row. */
+        .bi-appealbtn {
+          background: transparent; color: var(--red);
+          border: 1.5px solid rgba(200,16,46,.35); border-radius: 6px; cursor: pointer;
+          font-family: inherit; font-weight: 700; font-size: 12px;
+          padding: clamp(3px, .5vh, 7px) clamp(7px, .7vw, 11px);
+          white-space: nowrap;
+        }
+        .bi-appealbtn:hover { background: rgba(200,16,46,.07); border-color: var(--red); }
+        .bi-appealbtn:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+        /* Unavailable: either this bank appealed for the group recently, or it is
+           no longer short enough to appeal about (Business Rule 12). Greyed and
+           inert rather than hidden, so the row still shows that the action exists
+           and is simply not open right now — a cell that emptied itself after a
+           successful send would read as the button having failed. Hover and
+           active-red are both dropped, since neither is true of it any more. */
+        .bi-appealbtn:disabled {
+          color: var(--ink-muted); border-color: var(--line);
+          background: transparent; cursor: default;
+        }
+        .bi-appealbtn:disabled:hover { background: transparent; border-color: var(--line); }
+
         /* What the last appeal did. Green because it reports a completed action,
            matching how this design system already uses green for success. */
         .bi-notice {
@@ -493,8 +592,73 @@ export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNav
               <StockHealthCard stock={stock} composition={composition} total={total} />
             </div>
 
-            <StockTable stock={stock} total={total} expiredUnits={expiredUnits} todayIso={todayUtcIso()}
-                        onOpenBatches={setBatchGroup} onSendAppeal={openAppeal} appealLabel={appealButtonLabel} />
+            <div className="bi-panel bi-tablepanel">
+              <div className="bi-panel-head">
+                <div className="bi-panel-title">Blood Inventory Details</div>
+                {/* Replaces the mockup's inert "Export" with what staff must act on. */}
+                {expiredUnits > 0
+                  ? <div className="bi-panel-link">{expiredUnits} expired unit{expiredUnits === 1 ? "" : "s"} to write off</div>
+                  : <div className="bi-panel-link bi-ok">No expired units</div>}
+              </div>
+              <table className="bi-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: "9%" }}>Blood Group</th>
+                    <th style={{ width: "10%" }}>Usable Units</th>
+                    <th style={{ width: "11%" }}>Expiring Soon</th>
+                    <th style={{ width: "10%" }}>Expired</th>
+                    <th style={{ width: "13%" }}>Batches</th>
+                    <th style={{ width: "11%" }}>Status</th>
+                    <th className="bi-col-updated" style={{ width: "19%" }}>Last Updated</th>
+                    <th style={{ width: "17%" }}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stock.map((s) => {
+                    return (
+                      <tr key={s.bloodType}>
+                        <td className="bi-grp">{s.bloodType}</td>
+                        <td>{s.unitsAvailable}</td>
+                        <td className={s.expiringSoonUnits > 0 ? "" : "bi-muted"}>
+                          {s.expiringSoonUnits > 0 ? s.expiringSoonUnits : "—"}
+                        </td>
+                        {/* Expired units are on the shelf but not stock: red until written off. */}
+                        <td className={s.expiredUnits > 0 ? "bi-expired" : "bi-muted"}>
+                          {s.expiredUnits > 0 ? s.expiredUnits : "—"}
+                        </td>
+                        <td>
+                          {s.batchCount > 0 ? (
+                            <button type="button" className="bi-batchbtn" onClick={() => setBatchGroup(s.bloodType)}
+                                    aria-label={`View the ${s.batchCount} ${s.bloodType} batches`}>
+                              View {s.batchCount} batch{s.batchCount === 1 ? "" : "es"}
+                            </button>
+                          ) : <span className="bi-muted">No batches</span>}
+                        </td>
+                        <td><span className={`bi-badge bi-b-${s.status.toLowerCase()}`}>{titleCase(s.status)}</span></td>
+                        <td className="bi-muted bi-col-updated">{s.lastUpdated ? formatDateTime(s.lastUpdated) : "Never stocked"}</td>
+                        <td>
+                          {/* Sufficient rows get no button (the Status cell says why); Low and Critical rows always
+                              show it, disabled when the server says it can't be sent. */}
+                          {needsDonors(s.status) && (
+                            <button
+                              type="button"
+                              className="bi-appealbtn"
+                              // Never derived from this row's stock alone: it depends on the last appeal, which only
+                              // the server knows, and is refreshed on every reload.
+                              disabled={!canSendAppeal(s)}
+                              onClick={() => openAppeal(s.bloodType)}
+                              aria-label={appealButtonLabel(s)}
+                            >
+                              {appealButtonText(s)}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </main>

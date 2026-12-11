@@ -1,7 +1,7 @@
-/* BloodLink — the Blood Inventory page's chart cards and stock table (components/InventoryStock.jsx), under the page's
-   own root (.bi-root). The top summary cards keep the page's own styles. From 1025px wide the page fits the window:
-   the table takes the height its eight rows need (each row grows with the window, from 36px at 720px tall), and the
-   chart cards take what is left, so the table never scrolls. Below that the page stacks and scrolls as a whole. */
+/* BloodLink — the Blood Inventory page's two chart cards (components/InventoryStock.jsx), under the page's own root
+   (.bi-root). The summary cards and the stock table keep the page's own styles (BloodBankInventory.jsx). From 1025px
+   wide the page fits the window: the table takes the height its eight rows need, and the chart cards take what is
+   left, so the table never scrolls. Below that the page stacks and scrolls as a whole. */
 
 /* ---------- cards ---------- */
 .bi-root .iv-card {
@@ -107,130 +107,6 @@
 .bi-root .iv-level-units { font-size: 14px; font-weight: 800; color: #101828; text-align: right; font-variant-numeric: tabular-nums; }
 .bi-root .iv-level-share { font-size: 11.5px; color: #667085; text-align: right; font-variant-numeric: tabular-nums; }
 
-/* ---------- the stock table ---------- */
-.bi-root .iv-table-card { flex: 0 0 auto; padding-left: 0; padding-right: 0; padding-bottom: 2px; container-type: inline-size; }
-.bi-root .iv-table-card .iv-card-head { margin-left: clamp(12px, 1.2vw, 18px); margin-right: clamp(12px, 1.2vw, 18px); margin-bottom: 0; border-bottom: 0; }
-.bi-root .iv-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
-.bi-root .iv-c-group { width: 15%; } .bi-root .iv-c-units { width: 17%; } .bi-root .iv-c-status { width: 13%; }
-.bi-root .iv-c-expiring { width: 14%; } .bi-root .iv-c-expired { width: 11%; } .bi-root .iv-c-batches { width: 13%; }
-.bi-root .iv-c-action { width: 17%; }
-.bi-root .iv-table thead th {
-  padding: 7px 12px; text-align: left; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
-  color: #667085; background: #F8FAFC; border-top: 1px solid #EEF1F4; border-bottom: 1px solid #EEF1F4; white-space: nowrap;
-}
-.bi-root .iv-table thead th:first-child { padding-left: clamp(14px, 1.3vw, 20px); }
-.bi-root .iv-table tbody tr { height: clamp(32px, 4.5vh, 50px); }
-.bi-root .iv-table tbody th, .bi-root .iv-table tbody td {
-  padding: 1px 12px; font-size: 13px; font-weight: 400; text-align: left; color: #344054;
-  border-bottom: 1px solid #F0F2F5; vertical-align: middle; overflow: hidden;
-}
-.bi-root .iv-table tbody tr:last-child > * { border-bottom: 0; }
-.bi-root .iv-table tbody tr:hover > * { background: #FAFBFD; }
-/* Each row's level shows as a thin edge on its left. */
-.bi-root .iv-table tbody th { padding-left: clamp(14px, 1.3vw, 20px); box-shadow: inset 3px 0 0 var(--level); }
-
-.bi-root .iv-group-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
-.bi-root .iv-group-text b { font-size: 14.5px; font-weight: 800; letter-spacing: -.01em; color: var(--level); }
-.bi-root .iv-group-text small { font-size: 11.5px; color: #667085; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.bi-root .iv-units { display: block; font-size: 12px; color: #667085; white-space: nowrap; line-height: 1.15; }
-.bi-root .iv-units b { font-size: 15px; font-weight: 800; color: #101828; font-variant-numeric: tabular-nums; }
-.bi-root .iv-gauge { position: relative; display: block; height: 5px; max-width: 120px; margin-top: 3px; border-radius: 999px; background: #EEF1F4; }
-.bi-root .iv-gauge-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--level); }
-/* The Critical and Low lines, as white notches across the gauge. */
-.bi-root .iv-gauge-mark { position: absolute; top: -1px; bottom: -1px; width: 2px; margin-left: -1px; background: #FFFFFF; }
-
-.bi-root .iv-status {
-  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px;
-  font-size: 12px; font-weight: 700; white-space: nowrap;
-}
-.bi-root .iv-status i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.bi-root .iv-status--critical { background: #FDECEF; color: #A50E26; }
-.bi-root .iv-status--low { background: #FDF3E4; color: #8A5200; }
-.bi-root .iv-status--sufficient { background: #E8F5EE; color: #146034; }
-
-.bi-root .iv-two { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
-.bi-root .iv-two b { font-size: 13px; font-weight: 700; color: #1F2733; white-space: nowrap; }
-.bi-root .iv-two small { font-size: 11.5px; color: #667085; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bi-root .iv-two.is-urgent small { color: #8A5200; font-weight: 700; }
-.bi-root .iv-td-none .iv-two b { color: #98A2B3; font-weight: 500; }
-.bi-root .iv-td-expired .iv-two b { color: #C8102E; }
-.bi-root .iv-td-expired .iv-two small { color: #A50E26; font-weight: 700; }
-
-.bi-root .iv-batches {
-  display: inline-flex; align-items: center; gap: 3px; padding: 4px 6px 4px 11px; border-radius: 999px; cursor: pointer;
-  font: inherit; font-size: 12.5px; font-weight: 700; color: #1C3A5E; white-space: nowrap;
-  background: #F2F5F9; border: 1px solid #DCE3EC; transition: background .15s ease, border-color .15s ease;
-}
-.bi-root .iv-batches svg { width: 14px; height: 14px; }
-.bi-root .iv-batches:hover { background: #E7EDF4; border-color: #C3CFDD; }
-.bi-root .iv-batches:focus-visible, .bi-root .iv-appeal:focus-visible { outline: 2px solid #1C3A5E; outline-offset: 2px; }
-.bi-root .iv-muted { color: #98A2B3; font-size: 12.5px; }
-
-.bi-root .iv-appeal {
-  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; cursor: pointer;
-  font: inherit; font-size: 12.5px; font-weight: 700; color: #A50E26; white-space: nowrap;
-  background: #FFFFFF; border: 1px solid rgba(200, 16, 46, .4); transition: background .15s ease, border-color .15s ease;
-}
-.bi-root .iv-appeal svg { width: 14px; height: 14px; }
-.bi-root .iv-appeal:hover { background: #FDECEF; border-color: #C8102E; }
-.bi-root .iv-appeal-state { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
-.bi-root .iv-appeal-state svg { width: 14px; height: 14px; }
-.bi-root .iv-appeal-state--sent { color: #1C3A5E; }
-.bi-root .iv-appeal-state--responded { color: #146034; }
-.bi-root .iv-appeal-state--quiet { color: #98A2B3; font-weight: 500; }
-
-/* A narrower table (a laptop window) gives the group column less and drops "Blood group" from its name. */
-@container (max-width: 900px) {
-  .bi-root .iv-c-units { width: 15%; }
-  .bi-root .iv-c-expiring { width: 15%; }
-  .bi-root .iv-c-expired { width: 10%; }
-  .bi-root .iv-c-action { width: 19%; }
-  .bi-root .iv-table thead th { letter-spacing: .03em; }
-  .bi-root .iv-time { display: none; }
-  .bi-root .iv-table tbody th, .bi-root .iv-table tbody td, .bi-root .iv-table thead th { padding-left: 9px; padding-right: 9px; }
-  .bi-root .iv-appeal svg { display: none; }
-}
-
-/* Under 800px of card width (tablets and phones) each blood group becomes a small card: the group and its status on
-   top, its three figures side by side, then its batches and the appeal. Two cards a row from 600px, one below. */
-@container (max-width: 800px) {
-  .bi-root .iv-table { display: block; }
-  .bi-root .iv-table colgroup, .bi-root .iv-table thead { display: none; }
-  .bi-root .iv-table tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 0 12px 10px; }
-  .bi-root.bi-root .iv-table tbody tr {
-    height: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; align-items: start;
-    grid-template-areas: "group group status" "units expiring expired" "batches action action";
-    padding: 12px 14px; border: 1px solid #E6E9EE; border-radius: 12px; box-shadow: inset 3px 0 0 var(--level);
-  }
-  .bi-root .iv-table tbody tr > * { padding: 0; border: 0; background: none; overflow: visible; min-width: 0; }
-  .bi-root .iv-table tbody tr:hover > * { background: none; }
-  .bi-root .iv-table tbody th { box-shadow: none; grid-area: group; align-self: center; }
-  .bi-root .iv-group-text { flex-direction: row; align-items: baseline; gap: 10px; }
-  .bi-root .iv-table td[data-label="Usable"] { grid-area: units; }
-  .bi-root .iv-table td[data-label="Status"] { grid-area: status; justify-self: end; align-self: center; }
-  .bi-root .iv-table td[data-label="Expiring soon"] { grid-area: expiring; }
-  .bi-root .iv-table td[data-label="Expired"] { grid-area: expired; }
-  .bi-root .iv-table td[data-label="Batches"] { grid-area: batches; align-self: center; }
-  .bi-root .iv-table td[data-label="Action"] { grid-area: action; align-self: stretch; text-align: right; }
-  .bi-root .iv-table td[data-label="Action"] .iv-muted { display: none; }
-  /* The three figures carry a small label; the badge and the buttons say what they are. */
-  .bi-root .iv-table td[data-label="Usable"]::before,
-  .bi-root .iv-table td[data-label="Expiring soon"]::before,
-  .bi-root .iv-table td[data-label="Expired"]::before {
-    content: attr(data-label); display: block; margin-bottom: 3px;
-    font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #98A2B3;
-  }
-  .bi-root .iv-table tbody td[data-label="Batches"], .bi-root .iv-table tbody td[data-label="Action"] {
-    padding-top: 10px; border-top: 1px solid #F0F2F5;
-  }
-  .bi-root .iv-table tbody td[data-label="Batches"] { margin-right: -12px; }
-  .bi-root .iv-appeal svg { display: inline; }
-}
-@container (max-width: 600px) {
-  .bi-root .iv-table tbody { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* A short laptop window gives the chart cards a single-line head, so their charts keep the height. */
 @media (min-width: 1025px) and (max-height: 800px) {
   .bi-root .iv-charts .iv-card-sub { display: none; }
@@ -263,5 +139,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bi-root .iv-bar, .bi-root .iv-batches, .bi-root .iv-appeal { transition: none; }
+  .bi-root .iv-bar { transition: none; }
 }
