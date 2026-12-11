@@ -168,9 +168,10 @@ const DOUBLE_PAD = { top: 14, right: 14, bottom: 22, left: 34 };
  * Requested vs Received (units per blood group), built by requestTrendLines / supplyLines. A legend with each line's
  * total, a hairline grid with round numbers on the left, a dot on every point, the categories along the bottom (every
  * other one where they would crowd), and an optional line under the chart. Drawn at the box's measured size; pointing
- * at it, or focusing it and using Left / Right / Home / End, shows both figures for one category in a tooltip.
+ * at it, or focusing it and using Left / Right / Home / End, shows both figures for one category in a tooltip. With
+ * {@code area} (Request Trend) each line has a light area of its own colour under it, as Blood Across Makeni has.
  */
-export function DoubleLine({ view, unit, foot }) {
+export function DoubleLine({ id, view, unit, foot, area = false }) {
   const boxRef = useRef(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [active, setActive] = useState(null);
@@ -223,6 +224,16 @@ export function DoubleLine({ view, unit, foot }) {
            onPointerMove={pick} onPointerLeave={() => setActive(null)} onBlur={() => setActive(null)} onKeyDown={onKeyDown}>
         {size.width > 0 && (
           <svg width={size.width} height={size.height} aria-hidden="true" style={{ fontFamily: FONT }}>
+            {area && (
+              <defs>
+                {series.map((line) => (
+                  <linearGradient key={line.key} id={`${id}-${line.key}-area`} x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0" stopColor={line.colour} stopOpacity=".2" />
+                    <stop offset="1" stopColor={line.colour} stopOpacity=".02" />
+                  </linearGradient>
+                ))}
+              </defs>
+            )}
             {shownTicks.map((tick) => (
               <g key={tick}>
                 <line x1={DOUBLE_PAD.left} x2={size.width - DOUBLE_PAD.right} y1={yOf(tick)} y2={yOf(tick)} className="hd-dline-grid" />
@@ -230,6 +241,10 @@ export function DoubleLine({ view, unit, foot }) {
               </g>
             ))}
             {index !== null && <line x1={x(index)} x2={x(index)} y1={DOUBLE_PAD.top} y2={baseY} className="hd-dline-cursor" />}
+            {area && drawn.map((line) => line.points.length > 1 && (
+              <polygon key={`${line.key}-area`} fill={`url(#${id}-${line.key}-area)`}
+                       points={`${line.points[0].x},${baseY} ${line.points.map((p) => `${p.x},${p.y}`).join(" ")} ${line.points[line.points.length - 1].x},${baseY}`} />
+            ))}
             {drawn.map((line) => (
               <g key={line.key}>
                 {line.points.length > 1 && (

@@ -158,7 +158,7 @@ export default function HospitalOverview({ refreshRef, onNavigate }) {
                     subtitle={period}>
           {trend.raisedTotal + trend.filledTotal === 0
             ? <ChartEmpty title="No requests yet" text="Requests raised in the last 12 months appear here." />
-            : <DoubleLine view={requestTrendLines(trend)} unit="requests" />}
+            : <DoubleLine id="hd-trend-lines" view={requestTrendLines(trend)} unit="requests" area />}
         </ChartPanel>
 
         <ChartPanel id="hd-supply" tone="red" icon={<ScaleIcon />} title="Requested vs Received"

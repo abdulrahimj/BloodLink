@@ -2256,7 +2256,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       Low Groups, each green when there are none, and In Stock, `stockAlertCards`); then Request Trend, Requested vs
       Received, Request Outcomes and Who Supplied You. Request Trend and Requested vs
       Received are two-line charts (`DoubleLine`, December 2026, replacing paired columns and bars): raised and filled per
-      month, and units requested and received per blood group asked for (most requested first, "Most short" under it), navy
+      month (each line with a light area of its own colour under it, as Blood Across Makeni has), and units requested and received per blood group asked for (most requested first, "Most short" under it), navy
       for what was asked and green for what came, with each line's total in the legend and both figures on pointing or with
       the arrow keys (`requestTrendLines`, `supplyLines`). Re-read on
       request notices and the 30-second poll. Fits the window from 1100×720; stacks on tablets and phones (checked at 1920×1080,
