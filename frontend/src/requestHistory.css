@@ -78,12 +78,19 @@
 }
 .rh-table tbody tr:last-child td { border-bottom: 0; }
 .rh-table tbody.is-updating { opacity: .55; transition: opacity .15s ease; }
-/* Request and the hospital (or the banks) stay left: references and names read best from one edge. */
+/* Request and the supplying banks (hospital side) stay left: references and names read best from one edge. */
 .rh-table :is(th, td):is(.rh-col-ref, .rh-col-who) { text-align: left; }
 
 .rh-col-ref { width: 112px; }
 .rh-col-units { width: 128px; }
 .rh-col-who { width: auto; }
+/* A bank's table has no Hospital column, so Outcome takes the room that is left; the others are trimmed a little so
+   "Fulfilled 10 from us" still fits whole in a 1100px window. */
+.rh-table--bank .rh-col-outcome { width: auto; }
+.rh-table--bank .rh-col-units { width: 124px; }
+.rh-table--bank .rh-col-urgency { width: 118px; }
+.rh-table--bank :is(.rh-col-raised, .rh-col-closed) { width: 108px; }
+.rh-table--bank .rh-col-action { width: 84px; }
 .rh-col-urgency { width: 118px; }
 .rh-col-outcome { width: 188px; }
 .rh-col-raised { width: 116px; font-variant-numeric: tabular-nums; }
@@ -97,17 +104,17 @@
 .rh-table--hospital :is(.rh-col-raised, .rh-col-closed) { width: 108px; }
 .rh-table--hospital .rh-col-urgency { width: 108px; }
 /* Narrow tables drop the least-needed columns rather than squeezing names: Raised first (the details box has it), then
-   View becomes its arrow (the row opens the details too), then Urgency. */
-@container rh-history (max-width: 999px) { .rh-col-raised { display: none; } }
-/* The hospital side, with two bank names to show, lets Raised go sooner. */
+   View becomes its arrow (the row opens the details too), then Urgency. The hospital side, with two bank names to show,
+   does so sooner; a bank's table, with no Hospital column, keeps every column down to a 1100px window. */
 @container rh-history (max-width: 1099px) { .rh-table--hospital .rh-col-raised { display: none; } }
 @container rh-history (max-width: 919px) {
-  .rh-col-action { width: 60px; }
-  .rh-view { width: 30px; height: 24px; padding: 0 !important; justify-content: center; }
-  .rh-view svg { width: 16px; height: 16px; }
-  .rh-view .rh-view-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .rh-table--hospital .rh-col-action { width: 60px; }
+  .rh-table--hospital .rh-view { width: 30px; height: 24px; padding: 0 !important; justify-content: center; }
+  .rh-table--hospital .rh-view svg { width: 16px; height: 16px; }
+  .rh-table--hospital .rh-view .rh-view-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
-@container rh-history (max-width: 859px) { .rh-col-urgency { display: none; } }
+@container rh-history (max-width: 859px) { .rh-table--hospital .rh-col-urgency { display: none; } }
+@container rh-history (max-width: 799px) { .rh-table--bank .rh-col-raised { display: none; } }
 
 .rh-row { cursor: pointer; transition: background-color .12s ease; }
 .rh-row:hover { background: #F9FAFB; }
@@ -117,7 +124,6 @@
   display: inline-grid; place-items: center; min-width: 38px; height: 24px; padding: 0 7px; border-radius: 7px;
   background: #FDECEF; color: #C8102E; font-size: 12.5px; font-weight: 800; letter-spacing: -.01em;
 }
-.rh-who { font-weight: 600; color: #101828; }
 /* The banks that supplied it (hospital side), one line: each name and its units, cut short, every bank on hover. */
 .rh-suppliers { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; }
 .rh-suppliers li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: #101828; }
@@ -247,8 +253,10 @@
 @media (max-width: 1024px) {
   .rh-card { flex: 0 0 auto; }
   .rh-scroll { min-height: 220px; max-height: 70vh; -webkit-overflow-scrolling: touch; }
-  /* Wide enough that, with Raised and Urgency stepped aside, a hospital or bank name still shows. */
+  /* Wide enough that every column shows on a bank's table, and on a hospital's, with Raised and Urgency stepped aside,
+     a bank name still does. */
   .rh-table { min-width: 720px; }
+  .rh-table--bank { min-width: 820px; }
 }
 @media (max-width: 600px) {
   .rh-menu, .rh-menu--group, .rh-menu--wide { flex: 1 1 calc(50% - 10px); width: auto; }

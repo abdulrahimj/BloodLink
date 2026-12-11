@@ -89,7 +89,12 @@ export default function RequestHistoryPanel({ side }) {
   const filtered = hasActiveHistoryFilters(filters);
   const firstLoad = !pageData && !error;
 
-  const COLUMNS = 8;
+  // A bank's table has no Hospital column (the project owner's choice, December 2026): the details box names the
+  // hospital, and the Hospital filter still narrows by it. A hospital's table keeps "Supplied by".
+  const columns = isBank
+    ? ["ref", "units", "urgency", "outcome", "raised", "closed", "action"]
+    : ["ref", "units", "who", "urgency", "outcome", "raised", "closed", "action"];
+  const COLUMNS = columns.length;
 
   return (
     <section className="rh-card" aria-labelledby="rh-title">
@@ -152,7 +157,7 @@ export default function RequestHistoryPanel({ side }) {
             <tr>
               <th scope="col" className="rh-col-ref">Request</th>
               <th scope="col" className="rh-col-units">Blood</th>
-              <th scope="col" className="rh-col-who">{isBank ? "Hospital" : "Supplied by"}</th>
+              {!isBank && <th scope="col" className="rh-col-who">Supplied by</th>}
               <th scope="col" className="rh-col-urgency">Urgency</th>
               <th scope="col" className="rh-col-outcome">Outcome</th>
               <th scope="col" className="rh-col-raised">Raised</th>
@@ -163,7 +168,7 @@ export default function RequestHistoryPanel({ side }) {
           <tbody className={loading && pageData ? "is-updating" : ""} aria-busy={loading ? "true" : undefined}>
             {firstLoad && Array.from({ length: filters.size }, (_, i) => (
               <tr key={i} className="rh-skeleton" aria-hidden="true">
-                {["ref", "units", "who", "urgency", "outcome", "raised", "closed", "action"].map((c) => (
+                {columns.map((c) => (
                   <td key={c} className={`rh-col-${c}`}><span /></td>
                 ))}
               </tr>
@@ -199,9 +204,7 @@ export default function RequestHistoryPanel({ side }) {
                   <td className="rh-col-units">
                     <span className="rh-units"><span className="rh-group">{r.bloodType}</span>{r.unitsRequested} unit{r.unitsRequested === 1 ? "" : "s"}</span>
                   </td>
-                  <td className="rh-col-who">
-                    {isBank ? <span className="rh-who" title={r.hospitalName}>{r.hospitalName}</span> : <Suppliers request={r} />}
-                  </td>
+                  {!isBank && <td className="rh-col-who"><Suppliers request={r} /></td>}
                   <td className="rh-col-urgency">
                     <span className={`rh-dot-label rh-tone-${urgencyTone}`}><i aria-hidden="true" />{titleCase(r.urgencyLevel)}</span>
                   </td>
@@ -213,7 +216,7 @@ export default function RequestHistoryPanel({ side }) {
                   <td className="rh-col-closed" title={closed.time ? `${closed.date}, ${closed.time}` : closed.date}>{closed.date}</td>
                   <td className="rh-col-action">
                     <button type="button" className="rh-view"
-                            aria-label={`View request #${r.reference}, ${unitsAndGroup(r)}, ${outcome.label}`}
+                            aria-label={`View request #${r.reference}, ${unitsAndGroup(r)}${isBank ? ` from ${r.hospitalName}` : ""}, ${outcome.label}`}
                             onClick={(event) => { event.stopPropagation(); setSelected(entry); }}>
                       <span className="rh-view-text">View</span><ChevronIcon />
                     </button>
