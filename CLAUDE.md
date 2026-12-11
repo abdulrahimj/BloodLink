@@ -2344,8 +2344,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       and what this bank holds, "You hold 60 B+ · can cover all 3", "can give 1 of 3" or "No usable B- here"; on the right a
       − / + units box kept to 1 up to the most it can give, Contribute, and Decline, confirmed as before but **not offered
       once this bank has given to the request**, which the server refuses anyway, Business Rule 20) beside **Upcoming
-      donation visits** (today, the next 7 days and all booked; the visits grouped under Today, Tomorrow or the date, each
-      with the donor, the blood group, Morning or Afternoon, and "Blood group not recorded yet" when there is none). Skeleton
+      donation visits** (today, the next 7 days and all booked; the visits grouped under Today, Tomorrow or the date, each a small
+      card in the request cards' style, December 2026: the soft navy border, a navy edge for today and grey for later days,
+      the blood group tile, the donor with "Blood group O+" or "Blood group not recorded yet" under the name, and Morning
+      (amber) or Afternoon (navy) as a chip on the right). Skeleton
       rows while loading, an error with Try again, and designed empty states. From 1025px the cards share the window and only
       the lists scroll; a narrow request card puts each row's units box and buttons under it; phones and tablets stack the
       cards, requests first. Checked at the six sizes above. The old dashboard's stock table is gone (Blood Inventory has it).

@@ -180,18 +180,31 @@
 }
 .bb-root .rv-day-head.is-today { color: #1C3A5E; }
 .bb-root .rv-day-count { font-size: 11.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #98A2B3; }
-.bb-root .rv-visit-list { list-style: none; margin: 0; padding: 0; border: 1px solid #CBD5E1; border-radius: 12px; overflow: hidden; }
-.bb-root .rv-visit { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 11px; padding: 9px 12px; }
-.bb-root .rv-visit + .rv-visit { border-top: 1px solid #E2E8F0; }
-.bb-root .rv-visit-group { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: #FDECEF; color: #C8102E; font-size: 13px; font-weight: 800; letter-spacing: -.02em; }
+/* Each visit is a small card in the request cards' style (.rv-row): a soft navy border, a 3px edge (navy for today,
+   grey later), the blood group tile, the donor and their group, and the half-day as a chip. Nothing to press. */
+.bb-root .rv-visit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.bb-root .rv-visit {
+  position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  padding: 10px 12px 10px 14px; border: 1px solid #CBD5E1; border-radius: 12px; background: #FFF;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.bb-root .rv-visit::before { content: ""; position: absolute; left: -1px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: #94A3B8; }
+.bb-root .rv-visit.is-today::before { background: #1C3A5E; }
+.bb-root .rv-visit:hover { border-color: rgba(28,58,94,.5); box-shadow: 0 6px 16px -12px rgba(28,58,94,.45); }
+.bb-root .rv-visit-group { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: #FDECEF; color: #C8102E; font-size: 14px; font-weight: 800; letter-spacing: -.02em; }
 .bb-root .rv-visit-group.is-unknown { background: #F1F4F8; color: #98A2B3; }
-.bb-root .rv-visit-text { min-width: 0; display: flex; flex-direction: column; }
-.bb-root .rv-visit-name { font-size: 13.5px; font-weight: 700; color: #101828; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bb-root .rv-visit-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 1px; font-size: 12px; color: #667085; }
-.bb-root .rv-half { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.bb-root .rv-visit-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bb-root .rv-visit-name { font-size: 14px; font-weight: 800; color: #101828; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bb-root .rv-visit-sub { font-size: 12.5px; line-height: 1.35; color: #667085; }
+.bb-root .rv-visit-sub.rv-visit-note { color: #98A2B3; }
+/* The half-day as a chip, like a request's status chip: amber for morning, navy for afternoon. */
+.bb-root .rv-half {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 7px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; line-height: 1.4; white-space: nowrap;
+}
 .bb-root .rv-half svg { width: 13px; height: 13px; }
-.bb-root .rv-half--morning { color: #8A5200; }
-.bb-root .rv-half--afternoon { color: #1C3A5E; }
+.bb-root .rv-half--morning { background: #FDF3E4; color: #8A5200; }
+.bb-root .rv-half--afternoon { background: #EBF0F6; color: #1C3A5E; }
 .bb-root .rv-visit-note { color: #98A2B3; }
 
 .bb-root .rv-link:focus-visible, .bb-root .rv-filter:focus-visible, .bb-root .rv-step:focus-visible,

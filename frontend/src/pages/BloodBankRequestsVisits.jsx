@@ -241,16 +241,16 @@ function VisitsCard({ visits, onRetry }) {
                     {day.visits.map((visit) => {
                       const details = visitDetails(visit);
                       return (
-                        <li key={visit.id} className="rv-visit">
-                          <span className={`rv-visit-group${visit.bloodType ? "" : " is-unknown"}`} title={details.groupLabel}>{details.group}</span>
+                        // A card in the request cards' style: the group tile, the donor and their blood group, and the
+                        // half-day as a chip on the right; today's visits carry a navy edge, later ones a grey one.
+                        <li key={visit.id} className={`rv-visit${day.isToday ? " is-today" : ""}`}>
+                          <span className={`rv-visit-group${visit.bloodType ? "" : " is-unknown"}`} aria-hidden="true">{details.group}</span>
                           <span className="rv-visit-text">
                             <span className="rv-visit-name">{visit.donorName}</span>
-                            <span className="rv-visit-sub">
-                              <span className={`rv-half rv-half--${details.half.toLowerCase()}`}>
-                                {details.half === "Morning" ? <SunIcon /> : <SunsetIcon />}{details.half}
-                              </span>
-                              {!visit.bloodType && <span className="rv-visit-note">Blood group not recorded yet</span>}
-                            </span>
+                            <span className={`rv-visit-sub${visit.bloodType ? "" : " rv-visit-note"}`}>{details.groupLabel}</span>
+                          </span>
+                          <span className={`rv-half rv-half--${details.half.toLowerCase()}`}>
+                            {details.half === "Morning" ? <SunIcon /> : <SunsetIcon />}{details.half}
                           </span>
                         </li>
                       );
