@@ -1,16 +1,21 @@
 import React, { useEffect, useRef, useState } from "react";
-import { getHospitalDashboard } from "../api/hospitalReports.js";
+import { getHospitalDashboard, getHospitalStockTrend } from "../api/hospitalReports.js";
 import {
-  attentionCards, dashboardCards, groupSupplyRows, mostShortGroup, outcomeSlices, periodLabel, stockColumns,
-  supplierRows, trendColumns,
+  attentionCards, dashboardCards, groupSupplyRows, mostShortGroup, outcomeSlices, periodLabel, supplierRows,
+  trendColumns,
 } from "../lib/hospitalDashboard.js";
 import { createRefresher } from "../lib/requestRefresh.js";
 import {
-  ChartEmpty, ChartPanel, GroupSupply, OutcomeDonut, RequestTrend, StockColumns, SupplierBars,
+  ChartEmpty, ChartPanel, GroupSupply, OutcomeDonut, RequestTrend, SupplierBars,
 } from "../components/HospitalDashboardCharts.jsx";
+import FilterMenu from "../components/FilterMenu.jsx";
+import { TrendChart } from "../components/InventoryStock.jsx";
+import { stockTrendHeadline } from "../lib/inventoryStock.js";
+import { BLOOD_GROUPS } from "../lib/bloodAvailability.js";
+import "../inventory.css";
 
 /* BloodLink — the Hospital Dashboard (Business Rule 43): a summary of the hospital's requests and of the blood in
-   Makeni, laid out as the Admin Dashboard is. Five summary cards; citywide stock beside "Needs attention"; then four
+   Makeni, laid out as the Admin Dashboard is. Five summary cards; citywide stock over the last 30 days, a line chart, beside "Needs attention"; then four
    charts over the last twelve months. Read-only: requests are raised and followed on Blood Requests. One server call
    (GET /api/hospital/dashboard), re-read quietly through `refreshRef` on request notices and the 30-second poll. */
 
@@ -19,6 +24,7 @@ export default function HospitalOverview({ refreshRef, onNavigate }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [now, setNow] = useState(() => new Date());
+  const [reads, setReads] = useState(0);
   const refresherRef = useRef(null);
   const hasDataRef = useRef(false);
 
@@ -35,6 +41,7 @@ export default function HospitalOverview({ refreshRef, onNavigate }) {
         if (result.data) {
           hasDataRef.current = true;
           setDashboard(result.data);
+          setReads((n) => n + 1);
           setError(null);
         } else if (!hasDataRef.current) {
           setError(result.error ?? "Could not load the dashboard.");
@@ -74,7 +81,6 @@ export default function HospitalOverview({ refreshRef, onNavigate }) {
 
   const cards = dashboardCards(dashboard, now);
   const alerts = attentionCards(dashboard, now);
-  const stock = stockColumns(dashboard.stock);
   const trend = trendColumns(dashboard.byMonth);
   const supply = groupSupplyRows(dashboard.byBloodType);
   const short = mostShortGroup(supply);
@@ -100,16 +106,7 @@ export default function HospitalOverview({ refreshRef, onNavigate }) {
 
       {/* ---- citywide stock, beside what needs doing ---- */}
       <div className="hd-middle">
-        <ChartPanel
-          id="hd-stock" tone="navy" icon={<DropIcon />} className="hd-panel--stock"
-          title="Blood Across Makeni"
-          subtitle={`${stock.total.toLocaleString("en-GB")} usable units in every blood bank · ${stock.counts.critical} critical, ${stock.counts.low} low, ${stock.counts.healthy} healthy`}
-          aside={<span className="hd-chip hd-chip--live"><i className="hd-live-dot" aria-hidden="true" />Live</span>}
-        >
-          {stock.columns.length === 0
-            ? <ChartEmpty title="No stock figures" text="No blood bank has recorded stock yet." />
-            : <StockColumns view={stock} />}
-        </ChartPanel>
+        <CityStockTrend refreshKey={reads} />
 
         <aside className="hd-attention" aria-label="Needs attention">
           <div className="hd-attention-head">
@@ -177,6 +174,59 @@ function TrendIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M3 17l6-
 function ScaleIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>); }
 function PieIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M21 12a9 9 0 1 1-9-9v9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg>); }
 function BankIcon() { return (<svg viewBox="0 0 24 24" {...S}><path d="M3 10l9-6 9 6M5 10v9M19 10v9M9 10v9M15 10v9M3 21h18" /></svg>); }
+
+/**
+ * "Blood Across Makeni": the usable units held by every blood bank together at the end of each of the last 30 days, a
+ * navy line with a light area (the project owner's choice, December 2026, replacing a column per blood group; Blood
+ * Availability still lists every group). All groups, or one from the menu, which adds the Low (40) and Critical (15)
+ * lines. Read from GET /api/hospital/stock-trend (Business Rule 43, the Blood Availability chart's own figures) and
+ * drawn by the Blood Inventory page's TrendChart. Read again whenever the dashboard is ({@code refreshKey}).
+ */
+function CityStockTrend({ refreshKey }) {
+  const [group, setGroup] = useState("");
+  const [trend, setTrend] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    setFailed(false);
+    getHospitalStockTrend({ days: 30, bloodType: group })
+      .then((data) => { if (live) setTrend(data); })
+      .catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [group, refreshKey, retry]);
+
+  // Figures for another group than the one chosen stay on screen, dimmed, while the new ones load.
+  const current = trend && (trend.bloodType ?? "") === group ? trend : null;
+  const headline = current ? stockTrendHeadline(current) : "";
+  return (
+    <ChartPanel
+      id="hd-stock" tone="navy" icon={<DropIcon />} className="hd-panel--stock"
+      title={`${group || "Blood"} Across Makeni`}
+      subtitle={headline ? `All blood banks · ${headline}` : "Usable units in every blood bank, last 30 days"}
+      aside={(
+        <>
+          <FilterMenu className="iv-menu" ariaLabel="Blood group shown" allLabel="All blood groups"
+                      groups={[{ options: BLOOD_GROUPS.map((g) => ({ value: g, label: g })) }]}
+                      value={group} onChange={setGroup} />
+          <span className="hd-chip hd-chip--live"><i className="hd-live-dot" aria-hidden="true" />Live</span>
+        </>
+      )}
+    >
+      {failed && !trend ? (
+        <div className="iv-trend-state" role="alert">
+          <span>The stock trend could not be loaded.</span>
+          <button type="button" className="iv-retry" onClick={() => setRetry((n) => n + 1)}>Try again</button>
+        </div>
+      ) : !trend ? (
+        <div className="iv-trend-state" aria-busy="true"><span className="iv-skeleton" /></div>
+      ) : (
+        <TrendChart trend={trend} dimmed={!current} />
+      )}
+    </ChartPanel>
+  );
+}
 
 const STAT_ICONS = {
   month: <svg viewBox="0 0 24 24" {...W}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 14h6M9 18h4" /></svg>,

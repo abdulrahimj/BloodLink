@@ -82,8 +82,11 @@ export function StockTrendCard({ bloodBankId, refreshKey }) {
 
 const PAD = { top: 14, right: 12, bottom: 22, left: 34 };
 
-/** The line itself, at the box's real size. */
-function TrendChart({ trend, dimmed }) {
+/**
+ * The line itself, at the box's real size. Takes any stock trend with `dates`, `total` and `bloodType`: this bank's
+ * (Business Rule 44) or, on the Hospital Dashboard, Makeni's citywide figure (Business Rule 43).
+ */
+export function TrendChart({ trend, dimmed }) {
   const boxRef = useRef(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [active, setActive] = useState(null);

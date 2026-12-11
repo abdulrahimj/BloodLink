@@ -87,7 +87,7 @@ calculation so the count shown before confirming is the set actually notified.
 
 Navy `#1C3A5E`, red `#C8102E`, green `#1E7F45` (sufficient/success), amber `#D98A1F` (low/pending),
 typeface Inter. Consistent sidebar navigation with role label under the logo (on desktop, 1025px and wider, the active item is a tab in the page colour joined to the page by an inward curve above and below it, `responsive.css`; the phone menu keeps a white pill), card-based dashboard
-layout, status badges colour-coded by state. The summary cards at the top of every portal (Admin, Blood Bank dashboard and inventory, Hospital, Donor) are gradients in their own palette colour with white text, from `frontend/src/summaryCards.css` (`bl-summary bl-summary--<tone>`), and so are the Admin Dashboard's four stock alert cards (red, amber, wine, navy; green when there is nothing to report, `getAlertCardSummaryColour`) and the Donor Dashboard's five (Business Rule 42); the text sits on the darker left side so it stays readable (4.5:1, amber included). **Every dashboard column chart is a 3D column** (a lit top and a shaded side, both leaning up and to the right) in the Admin Dashboard's colours: the SVG charts (Admin, Donor) draw `components/ExtrudedBar.jsx`, and the HTML ones that stretch to fit (the Hospital and Blood Bank Dashboards' stock columns, Request Trend, Stock In and Out) draw the same faces in CSS (`hospitalDashboard.css`, colours per series from `lib/barFaces.js`, tested); an empty column draws nothing. The Blood Bank Dashboard's Donation Trend and Units Supplied are the exception, by the project owner's choice: a single series over twelve months is a trend, so they are navy line charts with a light area, the Admin Dashboard's Donation Trend style (Business Rule 44). **Existing components in `/frontend-mockups` already
+layout, status badges colour-coded by state. The summary cards at the top of every portal (Admin, Blood Bank dashboard and inventory, Hospital, Donor) are gradients in their own palette colour with white text, from `frontend/src/summaryCards.css` (`bl-summary bl-summary--<tone>`), and so are the Admin Dashboard's four stock alert cards (red, amber, wine, navy; green when there is nothing to report, `getAlertCardSummaryColour`) and the Donor Dashboard's five (Business Rule 42); the text sits on the darker left side so it stays readable (4.5:1, amber included). **Every dashboard column chart is a 3D column** (a lit top and a shaded side, both leaning up and to the right) in the Admin Dashboard's colours: the SVG charts (Admin, Donor) draw `components/ExtrudedBar.jsx`, and the HTML ones that stretch to fit (the Blood Bank Dashboard's stock columns, Request Trend, Stock In and Out) draw the same faces in CSS (`hospitalDashboard.css`, colours per series from `lib/barFaces.js`, tested); an empty column draws nothing. The Blood Bank Dashboard's Donation Trend and Units Supplied are the exception, by the project owner's choice: a single series over twelve months is a trend, so they are navy line charts with a light area, the Admin Dashboard's Donation Trend style (Business Rule 44). **Existing components in `/frontend-mockups` already
 implement this system — reuse and wire them, don't rebuild from scratch.**
 
 ---
@@ -2240,8 +2240,12 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       else a 403). Tested in `HospitalDashboardIT`.
     - **Frontend:** sidebar Dashboard, Blood Requests, Request History, Blood Availability, Reports, Settings. The Dashboard
       (`pages/HospitalOverview.jsx`, charts `components/HospitalDashboardCharts.jsx`, styles `hospitalDashboard.css`, logic
-      `lib/hospitalDashboard.js`, tested): five summary cards; "Blood Across Makeni" (usable units per group with the Low and
-      Critical lines) beside Needs attention (open emergencies, oldest open request, critical groups, each opening
+      `lib/hospitalDashboard.js`, tested): five summary cards; "Blood Across Makeni" (December 2026, the project owner's choice, replacing
+      a column per blood group: a line chart of the usable units held by every bank together at the end of each of the last
+      30 days, from the stock-trend endpoint below, drawn by the Blood Inventory page's `TrendChart` (`InventoryStock.jsx`,
+      its styles in `inventory.css` shared under `.hp-root`); all groups or one from a blood group menu, which adds the Low
+      and Critical lines; today's figure and the change since the first day under the title; re-read with the dashboard)
+      beside Needs attention (open emergencies, oldest open request, critical groups, each opening
       the page that deals with it); then Request Trend, Requested vs Received, Request Outcomes and Who Supplied You. Re-read on
       request notices and the 30-second poll. Fits the window from 1100×720; stacks on tablets and phones (checked at 1920×1080,
       1366×768, 1280×720, 1100×720, 820×1180, 390×844). **Blood Requests** (`pages/HospitalBloodRequests.jsx`, styles
@@ -2262,7 +2266,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       `StockTrendResponse` `{ from, to, days, bloodType, dates[], banks[{ bloodBankId, name, units[] }], total[] }`: usable units
       at the end of each UTC day, today included, per bank (every bank, A-Z, zero-filled) and citywide. **Nothing stores stock
       history, so each day is rebuilt from the batch records** (one native query, `com.bloodlink.stock.StockHistoryQuery`, shared
-      with the Blood Inventory page's trend, Business Rule 44): a batch counts on day d when it was received
+      with the Blood Inventory page's trend, Business Rule 44; the Hospital Dashboard's Blood Across Makeni reads this endpoint): a batch counts on day d when it was received
       before the end of d and its expiry date is d or later, holding its units received less the allocations of contributions
       made and the write-offs recorded before the end of d. By the stock identity (Business Rule 24) today's figure equals
       today's usable stock. Per-bank totals only, never a batch. Tested in `HospitalStockTrendIT` (a week of known answers
