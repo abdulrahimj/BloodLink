@@ -364,7 +364,7 @@ export default function BloodBankDonors({ bloodBankId, user, onSignOut, onNaviga
           </div>
 
           {/* Fixed column widths, so the columns stay put from one page to the next; where the table is narrow,
-              Donations here and then Phone step aside (container queries in donorRoster.css). */}
+              Donations and then Phone step aside (container queries in donorRoster.css). */}
           <div className="dr-scroll">
             <table className="dr-table">
               <thead>
@@ -374,7 +374,7 @@ export default function BloodBankDonors({ bloodBankId, user, onSignOut, onNaviga
                   <th className="dr-col-phone">Phone</th>
                   <SortHeader column="lastDonation" label="Last donation" className="dr-col-last" filters={filters} onSort={sortBy} />
                   <th className="dr-col-elig">Eligibility</th>
-                  <th className="dr-col-here" title="Donations recorded at this blood bank">Donations here</th>
+                  <th className="dr-col-here" title="Donations recorded at this blood bank">Donations</th>
                   <th className="dr-col-action"><span className="bd-sr-only">Actions</span></th>
                 </tr>
               </thead>

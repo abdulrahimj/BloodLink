@@ -91,7 +91,7 @@
 .dr-col-elig { width: 190px; }
 .dr-col-here { width: 138px; font-variant-numeric: tabular-nums; }
 .dr-col-action { width: 154px; }
-/* Narrow tables drop the least-needed columns rather than squeezing names: Donations here first, then Phone (the
+/* Narrow tables drop the least-needed columns rather than squeezing names: Donations first, then Phone (the
    history panel a row opens still shows the number). */
 @container dr-roster (max-width: 1019px) { .dr-col-here { display: none; } }
 @container dr-roster (max-width: 859px) { .dr-col-phone { display: none; } }
@@ -206,7 +206,7 @@
 @media (max-width: 1024px) {
   .dr-card { flex: 0 0 auto; }
   .dr-scroll { min-height: 220px; max-height: 70vh; -webkit-overflow-scrolling: touch; }
-  /* Wide enough that, with Phone and Donations here stepped aside, a name still shows beside its initials. */
+  /* Wide enough that, with Phone and Donations stepped aside, a name still shows beside its initials. */
   .dr-table { min-width: 760px; }
 }
 @media (max-width: 600px) {
