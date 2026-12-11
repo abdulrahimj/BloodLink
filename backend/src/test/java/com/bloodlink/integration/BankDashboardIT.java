@@ -152,6 +152,7 @@ class BankDashboardIT {
         assertThat(cards.unitsStillNeeded()).isEqualTo(7);       // (5 - 2) + 4
         assertThat(cards.donationsThisMonth()).isEqualTo(1);
         assertThat(cards.donationsLastMonth()).isEqualTo(1);
+        assertThat(cards.donationsTotal()).isEqualTo(3);         // today, last month, 200 days ago; not the other bank's
         assertThat(cards.upcomingVisits()).isEqualTo(3);
         assertThat(cards.visitsToday()).isEqualTo(1);
         assertThat(cards.nextVisitDate()).isEqualTo(today.plusDays(1));

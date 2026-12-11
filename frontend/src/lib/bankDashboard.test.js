@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  attentionItems, bankDashboardCards, bankOutcomeSlices, bankStockView, donationChangeNote, flowFoot,
+  attentionItems, bankDashboardCards, bankOutcomeSlices, bankStockView, donationsThisMonthNote, flowFoot,
   FLOW_SERIES, monthColumns, nextVisitText, shortDate, stockAlertCards, writtenOffCard,
 } from "./bankDashboard.js";
 
@@ -16,7 +16,7 @@ const overview = {
   lowBelow: 40,
   cards: {
     usableUnits: 1234, expiringSoonUnits: 20, openRequests: 3, openEmergencies: 2, unitsStillNeeded: 9,
-    donationsThisMonth: 12, donationsLastMonth: 9, upcomingVisits: 5, visitsToday: 3,
+    donationsThisMonth: 12, donationsLastMonth: 9, donationsTotal: 1480, upcomingVisits: 5, visitsToday: 3,
     nextVisitDate: "2026-12-11", nextVisitTimeOfDay: "AFTERNOON", registeredDonors: 40, eligibleDonors: 31,
   },
   stock: [
@@ -45,10 +45,11 @@ test("shortDate and nextVisitText read the server's dates in UTC", () => {
   assert.equal(nextVisitText(null, "MORNING", "2026-12-10"), null);
 });
 
-test("donationChangeNote puts last month beside this month", () => {
-  assert.equal(donationChangeNote(9), "This month (9 last)");
-  assert.equal(donationChangeNote(1200), "This month (1,200 last)");
-  assert.equal(donationChangeNote(undefined), "This month (0 last)");
+test("donationsThisMonthNote gives this month's donations, or says there are none yet", () => {
+  assert.equal(donationsThisMonthNote(12), "12 this month");
+  assert.equal(donationsThisMonthNote(1200), "1,200 this month");
+  assert.equal(donationsThisMonthNote(0), "None this month yet");
+  assert.equal(donationsThisMonthNote(undefined), "None this month yet");
 });
 
 test("the five cards carry the figures and their notes", () => {
@@ -58,8 +59,9 @@ test("the five cards carry the figures and their notes", () => {
   assert.equal(cards[0].figure, "1,234");
   assert.equal(cards[0].note, "20 expiring soon");
   assert.equal(cards[1].note, "2 emergencies · 9 units");
-  assert.equal(cards[2].label, "Donations");
-  assert.equal(cards[2].note, "This month (9 last)");
+  assert.equal(cards[2].figure, "1,480");
+  assert.equal(cards[2].label, "Total Donations");
+  assert.equal(cards[2].note, "12 this month");
   assert.equal(cards[3].note, "3 today · next tomorrow");
   assert.equal(cards[4].note, "31 can donate today");
 });

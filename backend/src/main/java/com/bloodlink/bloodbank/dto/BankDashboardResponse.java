@@ -48,7 +48,9 @@ public record BankDashboardResponse(
         LocalDate nextVisitDate,
         String nextVisitTimeOfDay,
         long registeredDonors,
-        long eligibleDonors
+        long eligibleDonors,
+        /** Every donation ever recorded at this bank, to today (the Donations card's figure); appended last. */
+        long donationsTotal
     ) {}
 
     /** One group's usable units and level (CRITICAL, LOW or SUFFICIENT, Business Rule 3). */

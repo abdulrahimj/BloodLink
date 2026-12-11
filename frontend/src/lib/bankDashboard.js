@@ -34,9 +34,9 @@ export function nextVisitText(date, timeOfDay, today) {
   return shortDate(date);
 }
 
-/** The donations card's note: this month, beside last month's figure ("This month (80 last)"). */
-export function donationChangeNote(lastMonth) {
-  return `This month (${count(lastMonth)} last)`;
+/** The Total Donations card's note: the donations recorded this month ("12 this month"), or "None this month yet". */
+export function donationsThisMonthNote(thisMonth) {
+  return Number(thisMonth ?? 0) > 0 ? `${count(thisMonth)} this month` : "None this month yet";
 }
 
 /** The five summary cards, left to right, in the portals' summary colours. */
@@ -62,8 +62,9 @@ export function bankDashboardCards(overview) {
       note: open === 0 ? "None waiting"
         : emergencies > 0 ? `${plural(emergencies, "emergency", "emergencies")} · ${plural(cards.unitsStillNeeded, "unit")}`
         : `${plural(cards.unitsStillNeeded, "unit")} still needed` },
-    { key: "donations", tone: "green", figure: count(cards.donationsThisMonth), label: "Donations",
-      note: donationChangeNote(cards.donationsLastMonth) },
+    // Every donation ever recorded at this bank, with this month's count under it.
+    { key: "donations", tone: "green", figure: count(cards.donationsTotal), label: "Total Donations",
+      note: donationsThisMonthNote(cards.donationsThisMonth) },
     { key: "visits", tone: "navy", figure: count(cards.upcomingVisits), label: "Upcoming Visits", note: visitsNote },
     { key: "donors", tone: "wine", figure: count(cards.registeredDonors), label: "Registered Donors",
       note: cards.registeredDonors > 0 ? `${count(cards.eligibleDonors)} can donate today` : "None have given here yet" },

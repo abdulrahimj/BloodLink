@@ -2277,7 +2277,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       - `cards`: usable units and those expiring within 28 days (summed from `InventoryService.listInventory`, the Inventory
         screen's own rows, so the two never disagree, Business Rule 24); open requests this bank can still act on (open and
         not declined by it, the Requests & Visits list's scope, Business Rule 20), their emergencies and the units still
-        needed (requested minus received from every bank); donations this month and last month (by `donation_date`);
+        needed (requested minus received from every bank); donations this month, last month and in all (`donationsTotal`,
+        every donation recorded here to today, appended last), by `donation_date`;
         BOOKED visits dated today or later, today's, and the first one after today with its half-day (Business Rule 29);
         its roster (Business Rule 21) and, of it, the donors Business Rule 2 lets give today (`Donor.eligibilityCutoff`).
       - `stock`: all eight groups' usable units with Business Rule 3's level.
@@ -2294,9 +2295,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Frontend.** Sidebar on every bank page: Dashboard, **Requests & Visits** (new), Blood Inventory, Reports, Donors,
       Request history, Settings. **Dashboard** (`pages/BloodBankOverview.jsx`, chart `components/BankDashboardCharts.jsx`
       `MonthBars`, styles `bankDashboard.css`, figures and wording `lib/bankDashboard.js`, tested): five summary cards (Usable
-      Units, red, "87 expiring soon"; Open Requests, amber, "5 emergencies · 51 units"; Donations, green, "This month (80
-      last)"; Upcoming Visits, navy, "3 today · next tomorrow" or "Next: Fri 12 Dec"; Registered Donors, wine, "268 can
-      donate today"); then **Current Blood Stock** (a column per group coloured by level, the Low and Critical lines) beside
+      Units, red, "87 expiring soon"; Open Requests, amber, "5 emergencies · 51 units"; Total Donations, green, every
+      donation recorded at this bank, "12 this month" or "None this month yet"; Upcoming Visits, navy, "3 today · next
+      tomorrow" or "Next: Fri 12 Dec"; Registered Donors, wine, "268 can donate today"); then **Current Blood Stock** (a column per group coloured by level, the Low and Critical lines) beside
       **Needs attention** (the oldest open emergency, today's visits, expired stock to write off; plain cards
       that only inform, not buttons) and, at the far right, **Stock alerts** (Critical Groups naming the groups under 15 units;
       Expiring Soon with the first expiry date; Expired Units to write off; **Written Off**, the units this bank wrote off

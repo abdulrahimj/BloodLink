@@ -126,11 +126,13 @@ public class BankDashboardService {
               from blood_requests r %s
              where %s
             """.formatted(RECEIVED, ACTIONABLE));
+        // Donations recorded at this bank: this month, last month, and every one to today (the card's figure).
         Object[] donations = single(params, """
             select count(*) filter (where d.donation_date >= :monthStart),
-                   count(*) filter (where d.donation_date >= :lastMonthStart and d.donation_date < :monthStart)
+                   count(*) filter (where d.donation_date >= :lastMonthStart and d.donation_date < :monthStart),
+                   count(*)
               from donations d
-             where d.blood_bank_id = :bank and d.donation_date >= :lastMonthStart and d.donation_date <= :today
+             where d.blood_bank_id = :bank and d.donation_date <= :today
             """);
         Object[] visits = single(params, """
             select count(*), count(*) filter (where b.booking_date = :today)
@@ -154,7 +156,7 @@ public class BankDashboardService {
         return new Cards(usable, expiringSoon, number(requests[0]), number(requests[1]), number(requests[2]),
             number(donations[0]), number(donations[1]), number(visits[0]), number(visits[1]),
             next.isEmpty() ? null : date(next.get(0)[0]), next.isEmpty() ? null : (String) next.get(0)[1],
-            number(donors[0]), number(donors[1]));
+            number(donors[0]), number(donors[1]), number(donations[2]));
     }
 
     /** Batches with units left: expiring within the 28-day window (usable), and expired (Business Rule 24's words). */
