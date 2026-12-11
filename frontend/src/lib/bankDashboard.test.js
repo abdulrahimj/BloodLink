@@ -58,6 +58,7 @@ test("the five cards carry the figures and their notes", () => {
   assert.deepEqual(cards.map((card) => card.tone), ["red", "amber", "green", "navy", "wine"]);
   assert.equal(cards[0].figure, "1,234");
   assert.equal(cards[0].note, "20 expiring soon");
+  assert.equal(cards[1].label, "Hospital Requests");
   assert.equal(cards[1].note, "2 emergencies · 9 units");
   assert.equal(cards[2].figure, "1,480");
   assert.equal(cards[2].label, "Total Donations");

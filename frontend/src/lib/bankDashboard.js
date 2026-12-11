@@ -58,7 +58,7 @@ export function bankDashboardCards(overview) {
   return [
     { key: "units", tone: "red", figure: count(cards.usableUnits), label: "Usable Units",
       note: cards.expiringSoonUnits > 0 ? `${count(cards.expiringSoonUnits)} expiring soon` : "None expiring soon" },
-    { key: "requests", tone: "amber", figure: count(open), label: "Open Requests",
+    { key: "requests", tone: "amber", figure: count(open), label: "Hospital Requests",
       note: open === 0 ? "None waiting"
         : emergencies > 0 ? `${plural(emergencies, "emergency", "emergencies")} · ${plural(cards.unitsStillNeeded, "unit")}`
         : `${plural(cards.unitsStillNeeded, "unit")} still needed` },

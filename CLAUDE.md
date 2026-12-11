@@ -994,8 +994,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Frontend:** each row of Requests & Visits' request list (the Blood Bank Dashboard's until Business Rule 44) carries a units box (capped at the smaller of
       outstanding and this bank's stock) plus Contribute and Decline; both portals show progress
       ("2 of 4 units received · 2 still needed · from …") instead of a binary badge. The dashboard's
-      stat card becomes "Open Requests" (PENDING + PARTIALLY_FULFILLED), and the Admin Console's
-      request-outcomes donut shows "Partly filled" where "Approved" used to be.
+      stat card becomes "Open Requests" (PENDING + PARTIALLY_FULFILLED; headed "Hospital Requests" since December 2026),
+      and the Admin Console's request-outcomes donut shows "Partly filled" where "Approved" used to be.
     - **Both dashboards keep their request lists current without a reload.** Any request notice (NEW_REQUEST,
       REQUEST_PROGRESS, REQUEST_STATUS_CHANGE, REQUEST_CANCELLED — one check, `lib/requestRefresh.js` `isRequestNotice`;
       the bank's list also on LOW_STOCK_ALERT) re-reads it, and so does `useNotifications`' 30-second check while the
@@ -1889,8 +1889,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       from **`GET /api/requests/summary`** (HOSPITAL_STAFF only; `{ requestsThisMonth, awaitingUnits, unitsReceived,
       openEmergencies }`, counted in the database over open and finished requests; "this month" is the UTC calendar month).
       The Blood Bank dashboard's four cards were already counted by the server (`BloodBankService.getDashboard`: usable
-      units, donations this month, registered donors, `countOpenForBank`) and are unchanged; its Open Requests card now
-      matches the open-only list row for row (`RequestHistoryIT` checks it), where the old list also held finished requests.
+      units, donations this month, registered donors, `countOpenForBank`) and are unchanged; its open requests card
+      (headed Hospital Requests) now matches the open-only list row for row (`RequestHistoryIT` checks it), where the old
+      list also held finished requests.
     - **`GET /api/requests/history`**: FULFILLED, REJECTED and CANCELLED only, **newest closed first** (`closed_at desc, id
       desc`), in the usual `{ content, page, size, totalElements, totalPages }` envelope. `page` (0-based) and `size` (default
       **20**, max 100) as the Audit Log; `status` FULFILLED|REJECTED|CANCELLED; `from` / `to` ISO dates on the **closed date**,
@@ -2295,8 +2296,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Frontend.** Sidebar on every bank page: Dashboard, **Requests & Visits** (new), Blood Inventory, Reports, Donors,
       Request history, Settings. **Dashboard** (`pages/BloodBankOverview.jsx`, chart `components/BankDashboardCharts.jsx`
       `MonthBars`, styles `bankDashboard.css`, figures and wording `lib/bankDashboard.js`, tested): five summary cards (Usable
-      Units, red, "87 expiring soon"; Open Requests, amber, "5 emergencies · 51 units"; Total Donations, green, every
-      donation recorded at this bank, "12 this month" or "None this month yet"; Upcoming Visits, navy, "3 today · next
+      Units, red, "87 expiring soon"; Hospital Requests, amber (the open hospital requests it can act on), "5 emergencies
+      · 51 units"; Total Donations, green, every donation recorded at this bank, "12 this month" or "None this month yet";
+      Upcoming Visits, navy, "3 today · next
       tomorrow" or "Next: Fri 12 Dec"; Registered Donors, wine, "268 can donate today"); then **Current Blood Stock** (a column per group coloured by level, the Low and Critical lines) beside
       **Needs attention** (the oldest open emergency, today's visits, expired stock to write off; plain cards
       that only inform, not buttons) and, at the far right, **Stock alerts** (Critical Groups naming the groups under 15 units;
