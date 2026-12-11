@@ -262,8 +262,6 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
   return (
     <div className={`ad-root${view === VIEW.DASHBOARD ? " is-dashboard" : ""}${mobileMenuOpen ? " is-menu-open" : ""}`}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-
         /* ===== THEME TOKENS — same palette as the other portals ===== */
         .ad-root {
           --navy:       #1C3A5E;

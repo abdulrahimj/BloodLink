@@ -373,8 +373,6 @@ export default function DonorPortal({ user, onSignOut, onUserUpdated }) {
   return (
     <div className={`dn-root${mobileMenuOpen ? " is-menu-open" : ""}${view === "dashboard" ? " is-dashboard" : ""}`}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-
         /* ===== THEME TOKENS — identical to the other portals ===== */
         .dn-root {
           --navy:       #1C3A5E;

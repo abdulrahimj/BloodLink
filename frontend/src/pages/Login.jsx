@@ -73,8 +73,6 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
   return (
     <div className="au-root">
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-
         .au-root {
           --navy:      #1C3A5E;
           --navy-deep: #16304E;

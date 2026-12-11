@@ -213,8 +213,6 @@ export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNav
   return (
     <div className={`bi-root${mobileMenuOpen ? " is-menu-open" : ""}`}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-
         .bi-root {
           --navy:#1C3A5E; --navy-soft:#2A4E77; --red:#C8102E; --red-dark:#A50E26;
           --green:#1E7F45; --amber:#D98A1F; --page-bg:#F1F2F4; --card-bg:#FFFFFF;

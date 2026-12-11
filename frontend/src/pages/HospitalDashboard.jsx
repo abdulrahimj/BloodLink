@@ -201,8 +201,6 @@ export default function HospitalDashboard({ hospital, user, onSignOut, onUserUpd
   return (
     <div className={`hp-root${mobileMenuOpen ? " is-menu-open" : ""}${view === "dashboard" ? " is-dashboard" : ""}`}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-
         /* ===== THEME TOKENS — same palette as the other portals ===== */
         .hp-root {
           --navy:       #1C3A5E;

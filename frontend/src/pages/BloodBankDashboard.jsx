@@ -167,8 +167,6 @@ export default function BloodBankDashboard({ bloodBankId, user, onSignOut, onNav
   return (
     <div className={`bb-root${onOverview ? " is-dashboard" : ""}${mobileMenuOpen ? " is-menu-open" : ""}`}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-
         .bb-root {
           --navy:       #1C3A5E;
           --navy-soft:  #2A4E77;

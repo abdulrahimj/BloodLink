@@ -17,7 +17,6 @@ export default function BloodBankReports({ bloodBankId, user, onSignOut, onNavig
   return (
     <div className={`bd-root${mobileMenuOpen ? " is-menu-open" : ""}`}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
         .bd-root { --navy:#1C3A5E; --navy-soft:#2A4E77; --red:#C8102E; --green:#1E7F45; --amber:#D98A1F; --page-bg:#F1F2F4; --card-bg:#FFF; --ink:#111; --ink-muted:#7A7A7A; --line:#E6E8EB; --radius:10px; --shadow:0 2px 10px rgba(0,0,0,.07); font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif; color:var(--ink); background:var(--page-bg); height:100vh; min-height:680px; overflow:hidden; display:flex; -webkit-font-smoothing:antialiased; }
         .bd-root *, .bd-root *::before, .bd-root *::after { box-sizing:border-box; }
         .bd-side { flex:0 0 auto; width:clamp(190px,17vw,250px); background:var(--navy); display:flex; flex-direction:column; padding:clamp(14px,2.4vh,26px) clamp(10px,1vw,16px); gap:clamp(10px,1.6vh,18px); }
