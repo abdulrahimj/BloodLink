@@ -2019,7 +2019,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       Chart / Table switch; each section has its loading, empty and error-with-Try-again states; Print prints the report
       alone with the hospital's name. No CSV. Call in `api/hospitalReports.js`; wording and arrangement in
       `lib/hospitalReports.js` (tested); range checks and comparisons from `lib/reports.js`. The inert "New Request" sidebar item was removed
-      (requests are raised from the dashboard's form). **Blood Availability** shows a stock trend chart above a table (redesigned
+      (requests are raised from the dashboard's form). **Blood Availability** shows a chart of stock by blood group or a table (redesigned
       December 2026, Business Rule 43); the table gives, for each blood group, every bank's usable units with its status badge and
       the citywide total, plus the most recent stock change; it is re-read by the 30-second poll while open, as the dashboard is. Sidebar since Business Rule 43: Dashboard, Blood Requests, Request History, Blood Availability, Reports, Settings.
     - Tested in `ReportsIT` (`hospitalReportSummarisesOnlyRequestsRaisedInRangeAndIncludesTheirLaterContributions`,
@@ -2271,7 +2271,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       — Pending or Partly filled — and Cancel request, Business Rule 35). From 1025px the cards share the window and only the
       list scrolls; a narrow list card puts each row's status and button underneath (a container query). Checked at the six
       sizes above.
-    - **Blood Availability** (redesigned December 2026, the project owner's request: a line chart above the table).
+    - **Blood Availability** (redesigned December 2026, the project owner's requests).
       **`GET /api/hospital/stock-trend?days=7|30|90&bloodType=`** (`HospitalStockTrendController` →
       `HospitalStockTrendService`, HOSPITAL_STAFF only by SecurityConfig and `HospitalStaffAccess`; days default 30, anything
       else a 400 on `days`; a group not one of the eight a 400 on `bloodType`; blank means all groups) →
@@ -2282,29 +2282,27 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       before the end of d and its expiry date is d or later, holding its units received less the allocations of contributions
       made and the write-offs recorded before the end of d. By the stock identity (Business Rule 24) today's figure equals
       today's usable stock. Per-bank totals only, never a batch. Tested in `HospitalStockTrendIT` (a week of known answers
-      with a write-off, an issue, an expired batch and another group; the refusals). **Frontend**
+      with a write-off, an issue, an expired batch and another group; the refusals). **No page reads it since December 2026**, when the chart changed to stock by blood group (below); it is
+      kept for a later trend view. **Frontend**
       (`pages/HospitalBloodAvailability.jsx`, styles `bloodAvailability.css`, logic and wording `lib/bloodAvailability.js`,
       tested; the table's rows still come from the portal's quiet re-read). **One card at a time**, chosen with the Admin
       Reports' **Chart / Table** switch (`ReportCharts.jsx` `ChartBlock`'s look) at the top right of the card shown: Chart
-      (the default) is the stock trend, Table the stock by blood group. Chart: a **stock trend** card — title naming the group,
-      a blood group menu (the console's `FilterMenu`); always the last 30 days (`TREND_DAYS`; the period switch was removed
-      in December 2026, the project owner's choice, though the endpoint still takes 7 and 90); three figures (today citywide, the
-      change over the period, with a percentage only from a start of 20 units or more, and the lowest day), plus the
-      citywide level when one group is shown; a plain legend as on Admin Reports (a short line in each colour and its name;
-      the lines can no longer be hidden); then the chart drawn in SVG at the box's real pixel size: the citywide line in navy with a light area, one line per
-      bank (its colour chosen by its name), one y-axis ending on a round number, about six dated ticks ending on "Today",
-      and, for one group, dashed Low (40) and Critical (15) lines, which apply to each bank. Hover, or focus and the arrow
-      keys / Home / End, moves a crosshair with a tooltip of that day; a hidden table gives screen readers the same figures.
-      The trend is re-read when the period or group changes and when the latest stock change moves. Below it, **Stock by
+      (the default) and Table read the same rows. Chart: **Current blood stock** (December 2026, the project owner's choice,
+      in the Admin Dashboard's Current Blood Stock style, replacing a 30-day trend): the eight blood groups along the bottom,
+      each with its citywide level under it when not Sufficient; a line for all blood banks in navy with a light area, each
+      point in its citywide level's colour with its units above it, and a thinner line per bank (its colour by name); dashed
+      Low (40) and Critical (15) lines labelled on the right, which apply to each bank and to the city; four figures above
+      (usable across Makeni, the critical groups, the low groups, the lowest group); a plain legend. Drawn in SVG at the
+      box's real pixel size; hover, or focus and the arrow keys / Home / End, tints a group and shows each line's units in a
+      tooltip; a hidden table gives screen readers the same figures (`groupChartLines`, `lowestGroup`). Table: **Stock by
       blood group** in the Admin Console's table style: each bank's units and status badge, the citywide total with a bar
       in its level's colour, **Expiring soon** (the citywide units expiring within 28 days, Business Rule 24's figure summed
       from each bank's `expiringSoonUnits` — a per-group total, never a batch — with "First on 14 Dec", "First tomorrow" or
       "First today" from the earliest usable expiry date, amber when that is within 7 days, grey "None" otherwise, and each
-      bank's share in the tooltip and for screen readers; `expiringSoonCell`), and a trend button per row that opens the Chart view on that group (the row is then marked); a
+      bank's share in the tooltip and for screen readers; `expiringSoonCell`); a
       status key underneath, with what "Expiring soon" means; the card's line under its title adds the citywide units
       expiring. The page scrolls inside the portal when the window is short; narrow cards stack the controls, and on a phone
-      the table scrolls sideways with the blood group column held in place (container queries). Checked at the six sizes above. **Known limit:** the chart joins days with
-      straight lines, so a change on one day is drawn as a slope from the day before.
+      the table scrolls sideways with the blood group column held in place (container queries). Checked at 1920×1080, 1366×768, 1100×720 and 390×844.
 
 44. **The Blood Bank Dashboard is a read-only summary of the staff member's own bank, laid out as the Admin Dashboard is;
     incoming requests and booked visits moved to a new Requests & Visits page.** Added December 2026, the project owner's

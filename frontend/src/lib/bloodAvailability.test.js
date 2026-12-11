@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   availabilityRows, availabilityTotals, bankColour, changeText, dateTickIndexes, latestStockUpdate, largestTotal,
-  stockStatus, changeAmount, expiringSoonCell, todayUtcIso, trendDate, trendLines, trendScale, trendSummary, trendTitle, unitsText, TOTAL_COLOUR,
+  stockStatus, changeAmount, expiringSoonCell, todayUtcIso, trendDate, groupChartLines, lowestGroup, trendScale, trendSummary, trendTitle, unitsText, TOTAL_COLOUR,
 } from "./bloodAvailability.js";
 
 const banks = [{ id: "b1", name: "Holy Spirit Blood Bank" }, { id: "b2", name: "Makeni Regional Blood Bank" }];
@@ -43,11 +43,20 @@ test("a bank keeps its colour by name whatever order the banks arrive in", () =>
   assert.notEqual(bankColour("Holy Spirit Blood Bank", names), bankColour("Makeni Regional Blood Bank", names));
 });
 
-test("the lines put the citywide total first in navy, then each bank", () => {
-  const lines = trendLines({ dates: ["2026-12-09", "2026-12-10"], total: [5, 7],
-    banks: [{ bloodBankId: "b1", name: "Holy Spirit Blood Bank", units: [2, 3] }] });
-  assert.deepEqual(lines.map((l) => [l.key, l.colour === TOTAL_COLOUR, l.values]), [["total", true, [5, 7]], ["b1", false, [2, 3]]]);
-  assert.deepEqual(trendLines(null), []);
+test("the chart has a line across the eight groups for all banks first, in navy, then one per bank", () => {
+  const rows = availabilityRows(banks, [
+    [{ bloodType: "O+", unitsAvailable: 30, status: "LOW" }],
+    [{ bloodType: "O+", unitsAvailable: 20, status: "LOW" }, { bloodType: "A+", unitsAvailable: 50, status: "SUFFICIENT" }],
+  ]);
+  const lines = groupChartLines(rows);
+  assert.deepEqual(lines.map((l) => [l.key, l.colour === TOTAL_COLOUR]), [["total", true], ["b1", false], ["b2", false]]);
+  assert.deepEqual(lines[0].values, [50, 0, 0, 0, 50, 0, 0, 0]);         // A+, A-, B+, B-, O+, O-, AB+, AB-
+  assert.deepEqual(lines[0].statuses.slice(0, 2), ["SUFFICIENT", "CRITICAL"]);
+  assert.deepEqual(lines[1].values.slice(0, 5), [0, 0, 0, 0, 30]);
+  assert.equal(lines[2].statuses[4], "LOW");
+  assert.deepEqual(groupChartLines([]), []);
+  assert.equal(lowestGroup(rows).group, "A-");
+  assert.equal(lowestGroup([]), null);
 });
 
 test("the scale ends on a round number and keeps the Low line in view for one group", () => {

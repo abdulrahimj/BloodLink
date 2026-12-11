@@ -26,16 +26,6 @@
 .ba-text-low { color: #93590C; font-weight: 700; }
 
 .ba-controls { flex: 0 0 auto; margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.ba-menu { width: 168px; }
-.ba-menu .fm-trigger {
-  height: 36px; padding: 0 10px 0 12px; font-size: 14px; color: #344054; line-height: normal; background: #FFF;
-  border: 1px solid #D0D5DD; border-radius: 8px; box-shadow: 0 1px 2px rgba(16,24,40,.05);
-  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
-}
-.ba-menu .fm-trigger:hover { border-color: #98A2B3; }
-.ba-menu .fm-trigger.is-set { background: #EEF2F7; border-color: rgba(28,58,94,.45); color: #1C3A5E; }
-.ba-menu .fm-trigger[aria-expanded="true"],
-.ba-menu .fm-trigger:focus-visible { outline: none; border-color: #1C3A5E; box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
 
 /* The Chart / Table switch, as on Admin Reports (ReportCharts.jsx .rc-view-switch). */
 .ba-view-switch { flex: 0 0 auto; display: inline-flex; padding: 2px; border-radius: 8px; background: #F2F4F7; }
@@ -54,6 +44,7 @@
 .ba-figure-value { font-size: 17px; font-weight: 750; color: #101828; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ba-figure-value--up { color: #17663A; }
 .ba-figure-value--down { color: #B42318; }
+.ba-figure-value--low { color: #93590C; }
 
 /* ---------- the chart ---------- */
 .ba-chart-area { padding: 12px 20px 16px; transition: opacity .15s ease; }
@@ -64,14 +55,21 @@
 .ba-legend-item { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .ba-legend-item i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; flex: 0 0 auto; }
 
-.ba-plot { position: relative; height: clamp(190px, 30vh, 300px); touch-action: pan-y; }
+.ba-plot { position: relative; height: clamp(240px, 44vh, 400px); touch-action: pan-y; }
 .ba-plot svg { display: block; overflow: visible; }
 .ba-plot svg:focus { outline: none; }
 .ba-plot svg:focus-visible { outline: 2px solid #1C3A5E; outline-offset: 4px; border-radius: 4px; }
 .ba-grid { stroke: #EEF0F3; stroke-width: 1; }
 .ba-axis { stroke: #D0D5DD; stroke-width: 1; }
 .ba-tick { font-size: 11.5px; fill: #667085; font-variant-numeric: tabular-nums; }
-.ba-crosshair { stroke: #98A2B3; stroke-width: 1; stroke-dasharray: 3 3; }
+/* The blood group chart: the city's units above each point, each group and (when not Sufficient) its level under the
+   axis, the group under the pointer tinted. */
+.ba-group-hover { fill: rgba(28,58,94,.05); }
+.ba-point-value { font-size: 12px; font-weight: 800; fill: #1F2733; paint-order: stroke; stroke: #FFF; stroke-width: 3px; font-variant-numeric: tabular-nums; }
+.ba-group-label { font-size: 12.5px; font-weight: 800; fill: #1F2733; }
+.ba-group-level { font-size: 11px; font-weight: 700; }
+.ba-group-level--low { fill: #93590C; }
+.ba-group-level--critical { fill: #B42318; }
 .ba-threshold line { stroke-width: 1.25; stroke-dasharray: 5 4; }
 .ba-threshold text { font-size: 11px; font-weight: 600; paint-order: stroke; stroke: #FFF; stroke-width: 3px; }
 .ba-threshold--low line { stroke: #D98A1F; }
@@ -124,11 +122,9 @@
 .ba-table tbody tr:last-child th, .ba-table tbody tr:last-child td { border-bottom: 0; }
 .ba-table tbody tr { transition: background-color .12s ease; }
 .ba-table tbody tr:hover { background: #F9FAFB; }
-.ba-table tbody tr.is-chosen { background: #F2F6FB; box-shadow: inset 3px 0 0 #1C3A5E; }
 .ba-col-group { width: 148px; }
 .ba-col-total { width: 24%; }
 .ba-col-expiring { width: 150px; }
-.ba-col-action { width: 64px; text-align: right !important; }
 .ba-chip {
   display: inline-flex; align-items: center; justify-content: center; min-width: 42px; height: 26px; padding: 0 8px;
   border-radius: 7px; background: #FDECEE; color: #C8102E; font-size: 13px; font-weight: 800;
@@ -162,15 +158,6 @@
 .ba-expiring.is-urgent .ba-expiring-when { color: #93590C; }
 .ba-expiring-none { color: #98A2B3; }
 
-.ba-trend-btn {
-  width: 32px; height: 32px; display: inline-grid; place-items: center; cursor: pointer;
-  border: 1px solid #D0D5DD; border-radius: 8px; background: #FFF; color: #475467; box-shadow: 0 1px 2px rgba(16,24,40,.05);
-}
-.ba-trend-btn svg { width: 16px; height: 16px; }
-.ba-trend-btn:hover { border-color: #98A2B3; color: #1C3A5E; }
-.ba-trend-btn.is-on { background: #1C3A5E; border-color: #1C3A5E; color: #FFF; }
-.ba-trend-btn:focus-visible { outline: 2px solid #1C3A5E; outline-offset: 2px; }
-
 .ba-foot { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 12px 20px; border-top: 1px solid #EAECF0; }
 .ba-legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #475467; }
 .ba-dot { width: 8px; height: 8px; border-radius: 50%; }
@@ -186,7 +173,6 @@
 @container (max-width: 700px) {
   .ba-card-head { padding: 14px 14px 10px; }
   .ba-controls { width: 100%; }
-  .ba-menu { flex: 1 1 140px; width: auto; }
   .ba-figures { margin: 0 14px; }
   .ba-figure { flex: 1 1 45%; padding: 8px 10px 8px 0; }
   .ba-figure + .ba-figure { padding-left: 10px; }
@@ -201,7 +187,6 @@
   .ba-table { min-width: 600px; }
   .ba-table .ba-col-group { position: sticky; left: 0; z-index: 1; background: #FFF; box-shadow: 1px 0 0 #EAECF0; }
   .ba-table thead .ba-col-group { background: #F8F9FB; }
-  .ba-table tbody tr.is-chosen .ba-col-group { background: #F2F6FB; }
   .ba-table thead th, .ba-table tbody th, .ba-table tbody td { padding: 0 8px; }
   .ba-col-group { width: 70px; }
   .ba-col-bank { width: 118px; }
@@ -210,7 +195,6 @@
   .ba-expiring-units svg { display: none; }
   .ba-expiring-when { padding-left: 0; white-space: normal; line-height: 1.25; }
   .ba-legend--note { margin-left: 0; }
-  .ba-col-action { width: 44px; }
   .ba-cell { flex-direction: column; align-items: flex-start; gap: 3px; }
   .ba-total { flex-direction: column; align-items: stretch; gap: 5px; }
   .ba-table tbody th, .ba-table tbody td { height: 58px; }

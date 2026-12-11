@@ -1,11 +1,8 @@
-/* BloodLink — the Hospital Portal's Blood Availability page (Business Rule 43): the stock table's rows, the stock
-   trend's lines, scale and wording. Every figure comes from the server (usable units only, Business Rule 24); this
+/* BloodLink — the Hospital Portal's Blood Availability page (Business Rule 43): the stock table's rows, the chart's
+   lines by blood group, and the scale and wording (shared with the Blood Inventory page's stock trend). Every figure comes from the server (usable units only, Business Rule 24); this
    file only arranges and words them. Tested in bloodAvailability.test.js. */
 
 export const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
-
-/** The trend's period: the last 30 days, today included (the server also accepts 7 and 90). */
-export const TREND_DAYS = 30;
 
 /** Business Rule 3's badge thresholds: Critical under 15 units, Low under 40. */
 export const CRITICAL_BELOW = 15;
@@ -110,16 +107,31 @@ export function bankColour(name, allNames) {
   return BANK_COLOURS[Math.max(0, index) % BANK_COLOURS.length];
 }
 
-/** The trend's lines: "All blood banks" first, then each bank in the server's order (A-Z). Empty without data. */
-export function trendLines(trend) {
-  if (!trend?.dates?.length) return [];
-  const names = trend.banks.map((bank) => bank.name);
+/**
+ * The Blood Availability chart (December 2026, the project owner's choice, in the Admin Dashboard's Current Blood
+ * Stock style): the eight blood groups along the bottom, with one line for "All blood banks" (navy, each point in its
+ * citywide level's colour) and one per bank (its colour by name), each point that bank's units and status. Read from
+ * the table's own rows, so the chart and the table never disagree. Empty without rows.
+ */
+export function groupChartLines(rows) {
+  const list = rows ?? [];
+  if (!list.length) return [];
+  const banks = list[0].banks;
+  const names = banks.map((bank) => bank.bankName);
   return [
-    { key: "total", label: "All blood banks", values: trend.total, colour: TOTAL_COLOUR, total: true },
-    ...trend.banks.map((bank) => ({
-      key: bank.bloodBankId, label: bank.name, values: bank.units, colour: bankColour(bank.name, names), total: false,
+    { key: "total", label: "All blood banks", colour: TOTAL_COLOUR, total: true,
+      values: list.map((row) => row.totalUnits), statuses: list.map((row) => row.totalStatus) },
+    ...banks.map((bank, index) => ({
+      key: bank.bankId, label: bank.bankName, colour: bankColour(bank.bankName, names), total: false,
+      values: list.map((row) => row.banks[index]?.units ?? 0),
+      statuses: list.map((row) => row.banks[index]?.status ?? "CRITICAL"),
     })),
   ];
+}
+
+/** The group Makeni holds least of, across every bank (the first in the table's order on a tie); null without rows. */
+export function lowestGroup(rows) {
+  return (rows ?? []).reduce((lowest, row) => (!lowest || row.totalUnits < lowest.totalUnits ? row : lowest), null);
 }
 
 /**

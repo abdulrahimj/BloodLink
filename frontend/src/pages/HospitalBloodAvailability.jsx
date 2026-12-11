@@ -1,67 +1,41 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { getHospitalStockTrend } from "../api/hospitalReports.js";
 import { formatDateTime } from "../lib/dates.js";
 import {
-  BLOOD_GROUPS, CRITICAL_BELOW, EXPIRING_SOON_DAYS, LOW_BELOW, TREND_DAYS, expiringSoonCell, todayUtcIso, availabilityTotals, changeAmount,
-  dateTickIndexes, largestTotal, statusLabel, trendDate, trendLines, trendScale, trendSummary, trendTitle, unitsText,
+  BLOOD_GROUPS, CRITICAL_BELOW, EXPIRING_SOON_DAYS, LOW_BELOW, expiringSoonCell, todayUtcIso, availabilityTotals,
+  groupChartLines, largestTotal, lowestGroup, statusLabel, trendScale, unitsText,
 } from "../lib/bloodAvailability.js";
-import FilterMenu from "../components/FilterMenu.jsx";
 import "../bloodAvailability.css";
 
-/* BloodLink — Hospital Portal › Blood Availability (Business Rule 43). Top: a line chart of usable stock day by day
-   over the last 30 days, citywide and per blood bank, for every group or one (GET /api/hospital/stock-trend).
-   Below: the current usable units of each group at each bank with Business Rule 3's status, the citywide total, and
-   the units expiring within 28 days (Business Rule 24); choosing a row shows that group's trend. One of the two is shown
-   at a time, chosen with the Admin Reports' Chart / Table switch at the top right of the card. Read-only. Figures from the server; arranging and wording in
-   lib/bloodAvailability.js (tested). Styles in bloodAvailability.css. */
+/* BloodLink — Hospital Portal › Blood Availability (Business Rule 43). Chart: the usable units of every blood group
+   at each blood bank and across Makeni, the eight groups along the bottom (the Admin Dashboard's Current Blood Stock
+   style). Table: the same units with Business Rule 3's status, the citywide total, and the units expiring within 28 days
+   (Business Rule 24). One of the two is shown at a time, chosen with the Admin Reports' Chart / Table switch at the top
+   right of the card. Read-only. Both read the portal's own rows, so they never disagree. Figures from the server;
+   arranging and wording in lib/bloodAvailability.js (tested). Styles in bloodAvailability.css. */
 
 const STATUS_TONES = { CRITICAL: "critical", LOW: "low", SUFFICIENT: "sufficient" };
+const STATUS_COLOURS = { CRITICAL: "#C8102E", LOW: "#D98A1F", SUFFICIENT: "#1E7F45" };
 
 /**
- * The page. rows / stockUpdatedAt come from the portal's own quiet re-read (the 30-second poll and request notices);
- * the chart re-reads its trend whenever the latest stock change moves, or the period or group changes.
+ * The page. rows / stockUpdatedAt come from the portal's own quiet re-read (the 30-second poll and request notices), so
+ * the chart and the table follow every stock change without a reload.
  */
 export default function HospitalBloodAvailability({ loading, error, rows, stockUpdatedAt }) {
-  // The chart always covers the last 30 days (the project owner's choice: no period switch).
-  const days = TREND_DAYS;
-  const [group, setGroup] = useState("");
-  const [trend, setTrend] = useState(null);
-  const [trendLoading, setTrendLoading] = useState(true);
-  const [trendError, setTrendError] = useState(null);
-  const [retryKey, setRetryKey] = useState(0);
-  // Chart (the stock trend) or Table (stock by blood group): one at a time, as on Admin Reports.
+  // Chart (stock by blood group) or Table (the same with expiry): one at a time, as on Admin Reports.
   const [view, setView] = useState("chart");
   const pageRef = useRef(null);
 
   // A new view starts at the top of the page, so its card's head and switch are in sight.
   useEffect(() => { if (pageRef.current) pageRef.current.scrollTop = 0; }, [view]);
 
-  useEffect(() => {
-    let cancelled = false;
-    setTrendLoading(true);
-    setTrendError(null);
-    getHospitalStockTrend({ days, bloodType: group })
-      .then((data) => { if (!cancelled) setTrend(data); })
-      .catch((err) => { if (!cancelled) setTrendError(err?.message ?? "The stock trend could not be loaded."); })
-      .finally(() => { if (!cancelled) setTrendLoading(false); });
-    return () => { cancelled = true; };
-  }, [days, group, stockUpdatedAt, retryKey]);
-
   const totals = useMemo(() => availabilityTotals(rows), [rows]);
   const widest = useMemo(() => largestTotal(rows), [rows]);
+  const lowest = useMemo(() => lowestGroup(rows), [rows]);
   const bankNames = rows[0]?.banks.map((bank) => bank.bankName) ?? [];
   // The expiry figures are judged on the server's UTC date; read once per render, which the 30-second re-read refreshes.
   const todayIso = todayUtcIso();
-  const summary = useMemo(() => trendSummary(trend), [trend]);
-  // The figures under the title describe the trend on screen, so they follow the chosen group; until the first
-  // trend arrives they show nothing rather than numbers for a different group.
-  const shownFor = trend && (trend.bloodType ?? "") === group && trend.days === days;
-
-  /** A row's trend button: show that group's trend in the Chart view. */
-  function showGroup(next) {
-    setGroup(next);
-    setView("chart");
-  }
+  const critical = rows.filter((row) => row.totalStatus === "CRITICAL").map((row) => row.group);
+  const low = rows.filter((row) => row.totalStatus === "LOW").map((row) => row.group);
 
   if (loading) {
     return (
@@ -74,59 +48,32 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
 
   return (
     <div className="ba-page" ref={pageRef}>
-      {/* ===== TREND (Chart) ===== */}
+      {/* ===== STOCK BY BLOOD GROUP (Chart) ===== */}
       {view === "chart" && (
-      <section className="ba-card ba-trend" aria-labelledby="ba-trend-title">
+      <section className="ba-card ba-trend" aria-labelledby="ba-chart-title">
         <header className="ba-card-head">
-          <div className="ba-head-icon" aria-hidden="true"><TrendIcon /></div>
+          <div className="ba-head-icon" aria-hidden="true"><ChartIcon /></div>
           <div className="ba-head-text">
-            <h2 id="ba-trend-title">{trendTitle(group)}</h2>
-            <p>Units in date at Makeni's blood banks at the end of each day. Expired units are never counted.</p>
+            <h2 id="ba-chart-title">Current blood stock</h2>
+            <p>Usable units of each blood group at Makeni's blood banks. Expired units are never counted.</p>
           </div>
           <div className="ba-controls">
-            <FilterMenu
-              className="ba-menu" ariaLabel="Blood group shown" allLabel="All blood groups"
-              groups={[{ options: BLOOD_GROUPS.map((g) => ({ value: g, label: g })) }]}
-              value={group} onChange={setGroup}
-            />
             <ViewSwitch view={view} onChange={setView} />
           </div>
         </header>
 
-        <div className="ba-figures" aria-live="polite">
-          <Figure label="Today, citywide" value={shownFor && summary ? unitsText(summary.today) : "—"} />
-          <Figure
-            label={`Change over ${days} days`}
-            value={shownFor && summary ? changeAmount(summary) : "—"}
-            tone={shownFor && summary ? summary.direction : null}
-          />
-          <Figure
-            label="Lowest in the period"
-            value={shownFor && summary ? `${unitsText(summary.lowest)} · ${trendDate(summary.lowestDate)}` : "—"}
-          />
-          {group && (
-            <Figure
-              label="Citywide level"
-              value={(() => {
-                const row = rows.find((r) => r.group === group);
-                return row ? <StatusBadge status={row.totalStatus} /> : "—";
-              })()}
-            />
-          )}
+        <div className="ba-figures">
+          <Figure label="Usable across Makeni" value={unitsText(totals.units)} />
+          <Figure label="Critical groups" value={critical.length ? critical.join(", ") : "None"} tone={critical.length ? "down" : null} />
+          <Figure label="Low groups" value={low.length ? low.join(", ") : "None"} tone={low.length ? "low" : null} />
+          <Figure label="Lowest group" value={lowest ? `${lowest.group} · ${unitsText(lowest.totalUnits)}` : "—"} />
         </div>
 
-        <div className={`ba-chart-area${trendLoading && trend ? " is-updating" : ""}`}>
-          {trendError ? (
-            <div className="ba-chart-state" role="alert">
-              <span>{trendError}</span>
-              <button type="button" className="ba-btn" onClick={() => setRetryKey((k) => k + 1)}>Try again</button>
-            </div>
-          ) : !trend ? (
-            <div className="ba-chart-skeleton" aria-label="Loading the stock trend" role="status" />
-          ) : trend.banks.length === 0 ? (
+        <div className="ba-chart-area">
+          {bankNames.length === 0 ? (
             <div className="ba-chart-state"><span>No blood banks are registered yet.</span></div>
           ) : (
-            <StockTrendChart trend={trend} showThresholds={Boolean(trend.bloodType)} />
+            <GroupStockChart rows={rows} />
           )}
         </div>
       </section>
@@ -167,14 +114,12 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
                   <th scope="col" className="ba-col-expiring" title={`Usable units that expire within ${EXPIRING_SOON_DAYS} days`}>
                     Expiring soon
                   </th>
-                  <th scope="col" className="ba-col-action"><span className="ba-sr">Trend</span></th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => {
-                  const chosen = row.group === group;
                   return (
-                    <tr key={row.group} className={chosen ? "is-chosen" : ""}>
+                    <tr key={row.group}>
                       <th scope="row" className="ba-col-group"><span className="ba-chip">{row.group}</span></th>
                       {row.banks.map((cell) => (
                         <td key={cell.bankId} className="ba-col-bank">
@@ -194,13 +139,6 @@ export default function HospitalBloodAvailability({ loading, error, rows, stockU
                         </div>
                       </td>
                       <ExpiringCell cell={expiringSoonCell(row, todayIso)} />
-                      <td className="ba-col-action">
-                        <button type="button" className={`ba-trend-btn${chosen ? " is-on" : ""}`}
-                                onClick={() => showGroup(row.group)}
-                                aria-label={`Show the ${row.group} trend`} title={`Show the ${row.group} trend`}>
-                          <TrendIcon />
-                        </button>
-                      </td>
                     </tr>
                   );
                 })}
@@ -262,17 +200,18 @@ function StatusBadge({ status }) {
   return <span className={`ba-badge ba-badge--${STATUS_TONES[status] ?? "critical"}`}>{statusLabel(status)}</span>;
 }
 
-/* ===== THE LINE CHART ===== */
+/* ===== THE CHART ===== */
 
-const PAD = { top: 14, right: 16, bottom: 28, left: 46 };
+const PAD = { top: 24, right: 78, bottom: 40, left: 46 };
 
 /**
- * Usable units per day: the citywide line (navy, with a light area under it) and one line per bank, on one y-axis.
- * A legend names every line, as on Admin Reports: a short line in its colour and its name. Hover or the arrow keys move a
- * crosshair with a tooltip of that day's figures; a hidden table gives the same numbers to screen readers. With one
- * blood group chosen, dashed lines mark Business Rule 3's Low and Critical levels, which apply to each bank.
+ * Usable units by blood group (groupChartLines): the eight groups along the bottom, a line for all blood banks (navy,
+ * with a light area under it, each point in its citywide level's colour with its units above it) and a thinner line per
+ * bank in its colour; under each group its name and, when Makeni is not Sufficient in it, its level; dashed Low and
+ * Critical lines labelled on the right, which apply to each bank and to the city. Hover, or focus and the arrow keys,
+ * show one group's figures in a tooltip; a hidden table gives the same numbers to screen readers.
  */
-function StockTrendChart({ trend, showThresholds }) {
+function GroupStockChart({ rows }) {
   const boxRef = useRef(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hover, setActive] = useState(null);
@@ -288,32 +227,30 @@ function StockTrendChart({ trend, showThresholds }) {
     return () => observer.disconnect();
   }, []);
 
-  const lines = useMemo(() => trendLines(trend), [trend]);
-  const shown = lines;
-  const count = trend.dates.length;
-  // The highlighted day; a day kept from a longer period that no longer exists is dropped.
+  const lines = useMemo(() => groupChartLines(rows), [rows]);
+  const total = lines[0];
+  const count = BLOOD_GROUPS.length;
   const active = Number.isInteger(hover) && hover >= 0 && hover < count ? hover : null;
-  const { max, ticks } = trendScale(Math.max(0, ...shown.flatMap((line) => line.values)), showThresholds);
+  const { max, ticks } = trendScale(Math.max(0, ...lines.flatMap((line) => line.values)), true);
   const plotW = Math.max(10, size.width - PAD.left - PAD.right);
   const plotH = Math.max(10, size.height - PAD.top - PAD.bottom);
-  const x = (i) => PAD.left + (count === 1 ? plotW / 2 : (i / (count - 1)) * plotW);
+  const slot = plotW / count;
+  const x = (i) => PAD.left + slot * (i + 0.5);
   const y = (v) => PAD.top + plotH - (v / max) * plotH;
   const path = (values) => values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
-  const labelled = dateTickIndexes(count, size.width < 520 ? 4 : 6);
-  const total = lines[0];
 
   function pointAt(event) {
     const rect = boxRef.current.getBoundingClientRect();
     const px = event.clientX - rect.left - PAD.left;
     if (!Number.isFinite(px)) return;
-    setActive(Math.min(count - 1, Math.max(0, Math.round((px / plotW) * (count - 1)))));
+    setActive(Math.min(count - 1, Math.max(0, Math.floor(px / slot))));
   }
 
   function onKey(event) {
     const moves = { ArrowLeft: -1, ArrowRight: 1 };
     if (event.key in moves) {
       event.preventDefault();
-      setActive((i) => Math.min(count - 1, Math.max(0, (i ?? count - 1) + moves[event.key])));
+      setActive((i) => Math.min(count - 1, Math.max(0, (i ?? 0) + moves[event.key])));
     } else if (event.key === "Home") { event.preventDefault(); setActive(0); }
     else if (event.key === "End") { event.preventDefault(); setActive(count - 1); }
     else if (event.key === "Escape") setActive(null);
@@ -333,17 +270,16 @@ function StockTrendChart({ trend, showThresholds }) {
         ))}
       </ul>
 
-      <div className="ba-plot" ref={boxRef}
-           onPointerMove={pointAt} onPointerLeave={() => setActive(null)}>
+      <div className="ba-plot" ref={boxRef} onPointerMove={pointAt} onPointerLeave={() => setActive(null)}>
         {size.width > 0 && (
           <svg width={size.width} height={size.height} role="img" tabIndex={0} onKeyDown={onKey}
-               onFocus={() => setActive((i) => i ?? count - 1)} onBlur={() => setActive(null)}
-               aria-label={`${trendTitle(trend.bloodType)} from ${trendDate(trend.from, true)} to ${trendDate(trend.to, true)}. `
-                 + `Today ${unitsText(total.values[count - 1])} citywide. Use the arrow keys to read each day.`}>
+               onFocus={() => setActive((i) => i ?? 0)} onBlur={() => setActive(null)}
+               aria-label={`Usable units by blood group across Makeni: ${BLOOD_GROUPS.map((g, i) => `${g} ${total.values[i]}`).join(", ")}. `
+                 + "Use the arrow keys to read each blood group at each blood bank."}>
             <defs>
               <linearGradient id="ba-area" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={total.colour} stopOpacity="0.14" />
-                <stop offset="100%" stopColor={total.colour} stopOpacity="0" />
+                <stop offset="0%" stopColor={total.colour} stopOpacity="0.16" />
+                <stop offset="100%" stopColor={total.colour} stopOpacity="0.01" />
               </linearGradient>
             </defs>
 
@@ -355,45 +291,55 @@ function StockTrendChart({ trend, showThresholds }) {
                 </text>
               </g>
             ))}
-            {labelled.map((i) => (
-              <text key={i} x={x(i)} y={PAD.top + plotH + 18} className="ba-tick"
-                    textAnchor={i === 0 ? "start" : i === count - 1 ? "end" : "middle"}>
-                {i === count - 1 ? "Today" : trendDate(trend.dates[i])}
-              </text>
-            ))}
 
-            {showThresholds && [[LOW_BELOW, "Low", "ba-threshold--low"], [CRITICAL_BELOW, "Critical", "ba-threshold--critical"]]
-              .filter(([level]) => level <= max)
-              .map(([level, label, cls]) => (
-                <g key={label} className={`ba-threshold ${cls}`}>
-                  <line x1={PAD.left} x2={PAD.left + plotW} y1={y(level)} y2={y(level)} />
-                  <text x={PAD.left + plotW - 4} y={y(level) - 5} textAnchor="end">{label} below {level} at a bank</text>
-                </g>
-              ))}
-
-            <path d={`${path(total.values)}L${x(count - 1)},${y(0)}L${x(0)},${y(0)}Z`} fill="url(#ba-area)" />
-            {/* Banks first, so the citywide line is drawn over them. */}
-            {[...shown].reverse().map((line) => (
-              <path key={line.key} d={path(line.values)} fill="none" stroke={line.colour}
-                    strokeWidth={line.total ? 2.5 : 2} strokeLinejoin="round" strokeLinecap="round" />
+            {[[LOW_BELOW, "Low", "ba-threshold--low"], [CRITICAL_BELOW, "Critical", "ba-threshold--critical"]].map(([level, label, cls]) => (
+              <g key={label} className={`ba-threshold ${cls}`}>
+                <line x1={PAD.left} x2={PAD.left + plotW} y1={y(level)} y2={y(level)} />
+                <text x={PAD.left + plotW + 8} y={y(level)} dominantBaseline="middle">{label} &lt; {level}</text>
+              </g>
             ))}
 
             {active != null && (
-              <g>
-                <line x1={x(active)} x2={x(active)} y1={PAD.top} y2={PAD.top + plotH} className="ba-crosshair" />
-                {shown.map((line) => (
-                  <circle key={line.key} cx={x(active)} cy={y(line.values[active])} r={4.5}
-                          fill={line.colour} stroke="#FFF" strokeWidth={2} />
+              <rect x={x(active) - slot / 2} y={PAD.top} width={slot} height={plotH} className="ba-group-hover" />
+            )}
+
+            <path d={`${path(total.values)}L${x(count - 1)},${y(0)}L${x(0)},${y(0)}Z`} fill="url(#ba-area)" />
+            {/* Banks first, so the citywide line and its points are drawn over them. */}
+            {[...lines].reverse().map((line) => (
+              <g key={line.key}>
+                <path d={path(line.values)} fill="none" stroke={line.colour}
+                      strokeWidth={line.total ? 2.6 : 1.8} strokeLinejoin="round" strokeLinecap="round"
+                      opacity={line.total ? 1 : 0.85} />
+                {line.values.map((v, i) => (
+                  <circle key={i} cx={x(i)} cy={y(v)} r={line.total ? (active === i ? 6 : 4.5) : (active === i ? 4.5 : 3)}
+                          fill={line.total ? STATUS_COLOURS[line.statuses[i]] : line.colour} stroke="#FFF" strokeWidth={line.total ? 2 : 1.5} />
                 ))}
               </g>
-            )}
+            ))}
+            {total.values.map((v, i) => (
+              <text key={i} x={x(i)} y={Math.max(PAD.top - 8, y(v) - 11)} textAnchor="middle" className="ba-point-value">
+                {v.toLocaleString("en-GB")}
+              </text>
+            ))}
+
+            {BLOOD_GROUPS.map((g, i) => (
+              <g key={g}>
+                <text x={x(i)} y={PAD.top + plotH + 17} textAnchor="middle" className="ba-group-label">{g}</text>
+                {total.statuses[i] !== "SUFFICIENT" && (
+                  <text x={x(i)} y={PAD.top + plotH + 31} textAnchor="middle"
+                        className={`ba-group-level ba-group-level--${STATUS_TONES[total.statuses[i]]}`}>
+                    {statusLabel(total.statuses[i])}
+                  </text>
+                )}
+              </g>
+            ))}
           </svg>
         )}
 
         {active != null && (
           <div className={`ba-tip${tipOnLeft ? " is-left" : ""}`} style={{ left: tipLeft }} aria-hidden="true">
-            <div className="ba-tip-date">{trendDate(trend.dates[active], true)}</div>
-            {shown.map((line) => (
+            <div className="ba-tip-date">{BLOOD_GROUPS[active]} · {statusLabel(total.statuses[active])} across Makeni</div>
+            {lines.map((line) => (
               <div key={line.key} className={`ba-tip-row${line.total ? " is-total" : ""}`}>
                 <i style={{ background: line.colour }} />
                 <span>{line.label}</span>
@@ -406,29 +352,29 @@ function StockTrendChart({ trend, showThresholds }) {
 
       {/* Wrapped: a table cannot be shrunk to 1px itself, so the hidden box around it is. */}
       <div className="ba-sr">
-      <table>
-        <caption>{trendTitle(trend.bloodType)}, usable units at the end of each day</caption>
-        <thead>
-          <tr><th scope="col">Date</th>{lines.map((line) => <th scope="col" key={line.key}>{line.label}</th>)}</tr>
-        </thead>
-        <tbody>
-          {trend.dates.map((date, i) => (
-            <tr key={date}>
-              <th scope="row">{trendDate(date, true)}</th>
-              {lines.map((line) => <td key={line.key}>{line.values[i]}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+        <table>
+          <caption>Usable units by blood group</caption>
+          <thead>
+            <tr><th scope="col">Blood group</th>{lines.map((line) => <th scope="col" key={line.key}>{line.label}</th>)}</tr>
+          </thead>
+          <tbody>
+            {BLOOD_GROUPS.map((g, i) => (
+              <tr key={g}>
+                <th scope="row">{g}</th>
+                {lines.map((line) => <td key={line.key}>{line.values[i]} ({statusLabel(line.statuses[i])})</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );
 }
 
-function TrendIcon() {
+function ChartIcon() {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"
-         strokeLinecap="round" strokeLinejoin="round"><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></svg>
+         strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18" /><path d="M7 15l4-5 3 3 5-6" /></svg>
   );
 }
 

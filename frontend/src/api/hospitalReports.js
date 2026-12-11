@@ -9,9 +9,3 @@ export function getHospitalRequestReport({ from, to }) {
 export function getHospitalDashboard() {
   return apiRequest('/api/hospital/dashboard');
 }
-/** GET /api/hospital/stock-trend: usable units day by day, per blood bank and citywide (Blood Availability's chart). */
-export function getHospitalStockTrend({ days, bloodType }) {
-  const query = new URLSearchParams({ days: String(days) });
-  if (bloodType) query.set('bloodType', bloodType);
-  return apiRequest(`/api/hospital/stock-trend?${query.toString()}`);
-}
