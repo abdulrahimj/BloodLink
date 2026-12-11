@@ -12,7 +12,7 @@ import "../bankDashboard.css";
 
 /* BloodLink — the Blood Bank Dashboard (Business Rule 44): a summary of this bank's stock, requests, donations and
    visits, laid out as the Admin Dashboard is. Five summary cards; this bank's stock beside "Needs attention" and its
-   stock alerts; then four charts over the last twelve months. Read-only, with no links or buttons: requests are
+   four stock alert cards (the last, units written off this month); then four charts over the last twelve months. Read-only, with no links or buttons: requests are
    answered and visits seen on Requests & Visits, stock changed on Blood Inventory, both opened from the sidebar. One
    server call (GET /api/blood-banks/{id}/overview), re-read quietly through `refreshRef` on request, stock and booking
    notices and the 30-second poll. */
@@ -135,9 +135,12 @@ export default function BloodBankOverview({ bloodBankId, refreshRef }) {
           {alerts.map((alert) => (
             <div key={alert.key} className={`hd-alert bk-alert bl-summary bl-summary--${alert.tone}`}>
               <span className="hd-alert-icon" aria-hidden="true">{ALERT_ICONS[alert.tone === "green" ? "clear" : alert.key]}</span>
-              <span className="hd-alert-copy">
-                <span className="hd-alert-title">{alert.title}</span>
-                <span className="hd-alert-value">{alert.value}</span>
+              {/* The heading and its number share the top line, so four cards fit the column. */}
+              <span className="hd-alert-copy bk-alert-copy">
+                <span className="bk-alert-top">
+                  <span className="hd-alert-title">{alert.title}</span>
+                  <span className="hd-alert-value">{alert.value}</span>
+                </span>
                 <span className="hd-alert-detail">{alert.detail}</span>
                 {alert.note && <span className="bk-alert-note">{alert.note}</span>}
               </span>
@@ -202,6 +205,7 @@ const ALERT_ICONS = {
   critical: <svg viewBox="0 0 24 24" {...W} strokeWidth="2.2"><path d="M12 3 2 20h20L12 3z" /><path d="M12 10v4M12 17.5v.01" /></svg>,
   expiring: <svg viewBox="0 0 24 24" {...W}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></svg>,
   expired: <svg viewBox="0 0 24 24" {...W}><path d="M8 2v4M16 2v4M3 9h18" /><rect x="3" y="4" width="18" height="17" rx="2" /><path d="m9 13 6 6m0-6-6 6" /></svg>,
+  writtenOff: <svg viewBox="0 0 24 24" {...W}><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6" /></svg>,
   clear: <svg viewBox="0 0 24 24" {...S} strokeWidth="2.6"><path d="M4 12.5 9.5 18 20 7" /></svg>,
 };
 
