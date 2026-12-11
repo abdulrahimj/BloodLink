@@ -9,11 +9,13 @@ import {
   hasActiveDonorRosterFilters,
   describeDonorRosterEmptyState,
   describeDonorEligibility,
+  DONOR_ROSTER_PAGE_SIZES,
 } from "./donorRoster.js";
 
-test("the initial state is page 0, size 20, sorted by last donation, no filters", () => {
+test("the initial state is page 0, size 13, sorted by last donation, no filters", () => {
+  assert.deepEqual(DONOR_ROSTER_PAGE_SIZES, [13, 20, 50]);
   const state = initialDonorRosterState();
-  assert.deepEqual(state, { page: 0, size: 20, q: "", bloodType: "", eligibility: "", sort: "lastDonation" });
+  assert.deepEqual(state, { page: 0, size: 13, q: "", bloodType: "", eligibility: "", sort: "lastDonation" });
 });
 
 test("changing a filter returns to page 0, whatever page was current", () => {
@@ -40,12 +42,12 @@ test("going to a page does not disturb any filter", () => {
 
 test("the default state builds a query with only page, size and sort", () => {
   const params = buildDonorRosterParams(initialDonorRosterState());
-  assert.deepEqual(params, { page: 0, size: 20, sort: "lastDonation" });
+  assert.deepEqual(params, { page: 0, size: 13, sort: "lastDonation" });
 });
 
 test("a blank search box is left out of the query entirely", () => {
   const params = buildDonorRosterParams({ ...initialDonorRosterState(), q: "   " });
-  assert.deepEqual(params, { page: 0, size: 20, sort: "lastDonation" });
+  assert.deepEqual(params, { page: 0, size: 13, sort: "lastDonation" });
 });
 
 test("every active filter and the trimmed search text appear in the query", () => {

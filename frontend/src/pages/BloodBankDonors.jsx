@@ -6,13 +6,13 @@ import {
 import { RecordDonationModal } from "./BloodBankInventory.jsx";
 import { formatFullDate, formatHeaderDate, formatShortDate, initials } from "../lib/dates.js";
 import {
-  canGoToPreviousPage, canGoToNextPage, clampPageToAvailable, describePage, describeShowingRange, DEFAULT_PAGE_SIZES,
+  canGoToPreviousPage, canGoToNextPage, clampPageToAvailable, describePage, describeShowingRange,
 } from "../lib/pagination.js";
 import {
   initialDonorRosterState, applyDonorRosterFilterChange, goToDonorRosterPage,
   buildDonorRosterParams, describeDonorRosterEmptyState, describeDonorEligibility, hasActiveDonorRosterFilters,
   ariaSortForDonorColumn, sortDonorRosterByColumn, clearDonorRosterFilters,
-  DONOR_ROSTER_BLOOD_GROUPS, DONOR_ROSTER_ELIGIBILITY_FILTERS,
+  DONOR_ROSTER_BLOOD_GROUPS, DONOR_ROSTER_ELIGIBILITY_FILTERS, DONOR_ROSTER_PAGE_SIZES,
 } from "../lib/donorRoster.js";
 import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
 import FilterMenu from "../components/FilterMenu.jsx";
@@ -459,7 +459,7 @@ export default function BloodBankDonors({ bloodBankId, user, onSignOut, onNaviga
               <span aria-hidden="true">Rows per page</span>
               <FilterMenu
                 ariaLabel="Rows per page" compact
-                groups={[{ options: DEFAULT_PAGE_SIZES.map((n) => ({ value: n, label: String(n) })) }]}
+                groups={[{ options: DONOR_ROSTER_PAGE_SIZES.map((n) => ({ value: n, label: String(n) })) }]}
                 value={filters.size} onChange={(size) => updateFilter({ size })}
               />
             </div>

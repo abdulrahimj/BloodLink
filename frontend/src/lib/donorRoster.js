@@ -1,10 +1,16 @@
 /* BloodLink — Donors page logic (Business Rule 21): query building, reset-to-page-0, badge text and empty states
    as plain functions tested by npm test. Paging arithmetic is in lib/pagination.js. */
 
+/**
+ * "Rows per page": 13 first, the most that fit the window without the table scrolling (checked down to 1100×720),
+ * then 20 and 50, which scroll inside the table.
+ */
+export const DONOR_ROSTER_PAGE_SIZES = [13, 20, 50];
+
 /** The filter/search/sort/paging state the Donors page keeps in one object,
  *  so a single "change one thing" function can reason about all of it. */
 export function initialDonorRosterState() {
-  return { page: 0, size: 20, q: "", bloodType: "", eligibility: "", sort: "lastDonation" };
+  return { page: 0, size: DONOR_ROSTER_PAGE_SIZES[0], q: "", bloodType: "", eligibility: "", sort: "lastDonation" };
 }
 
 /**

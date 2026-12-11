@@ -1043,7 +1043,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Frontend (redesigned December 2026 in User Accounts' look, the project owner's request):**
       `pages/BloodBankDonors.jsx`, styles `donorRoster.css`, logic `lib/donorRoster.js` (tested). One card: "Donor roster"
       with the count, a toolbar (search with an icon, Blood group and Eligibility as `FilterMenu`s, Clear filters while any
-      is active), a framed table with a tinted upper-case header, then the console's pager (rows per page 20 / 50 / 100,
+      is active), a framed table with a tinted upper-case header, then the console's pager (rows per page 13, the default, / 20 / 50, `DONOR_ROSTER_PAGE_SIZES`: 13 rows fit without the table scrolling from 1100×720 up, checked at 1920×1080, 1366×768, 1280×720 and 1100×720;
       "Showing 1-20 of N", Previous / Page 1 of N / Next). Columns: Donor (initials in the donors' soft red — never a photo,
       Business Rule 41 — and the name, which opens the donation history as the row does), Blood group (a red chip, "—" when
       not recorded), Phone (`formatPhoneForDisplay`), Last donation ("1 Dec 2026", `formatShortDate`, any bank), Eligibility
