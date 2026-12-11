@@ -2337,6 +2337,16 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       rows while loading, an error with Try again, and designed empty states. From 1025px the cards share the window and only
       the lists scroll; a narrow request card puts each row's units box and buttons under it; phones and tablets stack the
       cards, requests first. Checked at the six sizes above. The old dashboard's stock table is gone (Blood Inventory has it).
+    - **Sample stock history (`V38`, the project owner's request, December 2026).** In the main migration folder but acting
+      only on a database named `bloodlink_dev`, like V34/V35, and insert only: each V34/V35 sample donation dated 1 January
+      to 10 December 2026 with no batch gets the batch Record Donation would have made (expiry + 42 days), plus a few Add
+      New Batch deliveries; most are issued in weekly rounds through FULFILLED hospital requests (shared by both banks when
+      both issue a group that week, so "Gave some" appears), with contributions and allocations; some are damaged, fail
+      testing or expire and are written off with their STOCK_WRITTEN_OFF audit entries; about one week in three a request is
+      declined by every bank (REJECTED). Batches received in the last weeks keep their units, so current usable stock rose
+      (Makeni Regional 143 to 225, Holy Spirit 116 to 172 on the owner's database). No notification is written. It checks
+      the stock identity of every new batch before it finishes. Backup taken first:
+      `C:UsersabdulDesktopMyFileRealProjectsloodlink-backupsloodlink_dev-before-V38-2026-12-11.dump`.
     - **Known limit:** the endpoint was not added to the Postman collection (nor were the other dashboards').
 
 ## Pending documentation updates (dissertation chapters — not acted on here)
@@ -2445,9 +2455,9 @@ listed so nothing is forgotten when the chapters are next revised.
     (`createdb bloodlink_smoke`, point `spring.datasource.url` at it, `dropdb` afterwards). Flyway builds
     the schema from scratch, so this costs seconds and cannot damage anything.
   - **Take a `pg_dump` before any manual write to `bloodlink_dev`**, and say in the summary where it was saved.
-  - **Migrations V34 and V35 are the one deliberate exception: they write sample rows into `bloodlink_dev` itself**
-    (Business Rule 39). They only insert, touch only the donors they created themselves, and refuse rather than change
-    anything else. Never write another migration like them without the owner asking.
+  - **Migrations V34, V35 and V38 are the one deliberate exception: they write sample rows into `bloodlink_dev` itself**
+    (Business Rules 39 and 44). They only insert, touch only the donors they created themselves (V38: their donations),
+    and refuse rather than change anything else. Never write another migration like them without the owner asking.
   - **Never report "test data cleaned up" without evidence.** State the exact statements run and the row
     counts they affected, and confirm the deleted count equals the count inserted. If those two numbers
     disagree, something that was not yours was destroyed — say so immediately rather than reporting success.
