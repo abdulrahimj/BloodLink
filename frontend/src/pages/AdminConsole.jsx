@@ -295,7 +295,8 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         /* ===== SIDEBAR ===== */
         .ad-side {
           flex: 0 0 auto;
-          width: clamp(190px, 17vw, 250px);
+          /* 210px at the narrowest (other portals: 190px), so "Password requests" and its count fit on one line. */
+          width: clamp(210px, 17vw, 250px);
           background: var(--navy);
           display: flex; flex-direction: column;
           padding: clamp(14px, 2.4vh, 26px) clamp(10px, 1vw, 16px);
@@ -355,17 +356,16 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-date { flex: 0 0 auto; white-space: nowrap; display: flex; align-items: center; gap: 8px; font-size: clamp(13px, 1vw, 14px); font-weight: 600; color: #3A3A3A; }
         .ad-date svg { flex: 0 0 auto; width: clamp(14px, 2vh, 17px); height: clamp(14px, 2vh, 17px); }
         /* Password requests (Business Rule 33): the sidebar's red count, the User Accounts banner and the page. */
-        /* The label stays on one line whether a request is waiting or not: the count is a small bubble on the key
-           icon's top-right corner (taking no room in the row), ringed in the colour behind it so it stands clear. */
+        /* The label stays on one line whether a request is waiting or not: the count follows it at the row's right end,
+           5px from the words, and may use most of the button's right padding (the sidebar is 210px at its narrowest for
+           this). Only an unusually long count ("99+") in the narrowest sidebar would cut the label, with an ellipsis. */
+        .ad-nav-text { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px; margin-right: calc(2px - clamp(8px, .7vw, 12px)); }
         .ad-nav-label { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .ad-nav-icon { position: relative; flex: 0 0 auto; display: inline-flex; }
         .ad-nav-badge {
-          position: absolute; top: -6px; right: -8px; box-sizing: border-box;
-          min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px;
-          background: var(--red); color: #FFF; font-size: 9.5px; font-weight: 800; line-height: 15px; text-align: center;
-          font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--navy); pointer-events: none;
+          flex: 0 0 auto; margin-left: auto; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px;
+          background: var(--red); color: #FFF; font-size: 10.5px; font-weight: 800; line-height: 18px; letter-spacing: -.02em; text-align: center;
+          font-variant-numeric: tabular-nums;
         }
-        .ad-nav button.is-active .ad-nav-badge { box-shadow: 0 0 0 2px var(--page-bg); }
         /* "N password reset requests waiting." on User Accounts: a red-tinted link in the header row. */
         .ad-req-notice-slot { display: contents; }
         .ad-req-notice {
@@ -1403,14 +1403,13 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           <NavButton view={VIEW.DASHBOARD} current={view} onSelect={navigateToView}><GridIcon /> Dashboard</NavButton>
           <NavButton view={VIEW.USERS} current={view} onSelect={navigateToView}><UsersIcon /> Manage Users</NavButton>
           <NavButton view={VIEW.REQUESTS} current={view} onSelect={navigateToView}>
-            {/* The count sits on the key icon's corner, so it takes no room from the label. */}
-            <span className="ad-nav-icon">
-              <KeyIcon />
+            <KeyIcon />
+            <span className="ad-nav-text">
+              <span className="ad-nav-label">Password requests</span>
               {badgeLabel(waitingRequests) && (
                 <span className="ad-nav-badge" aria-label={waitingBannerText(waitingRequests)}>{badgeLabel(waitingRequests)}</span>
               )}
             </span>
-            <span className="ad-nav-label">Password requests</span>
           </NavButton>
           <NavButton view={VIEW.FACILITIES} current={view} onSelect={navigateToView}><HospitalIcon /> Facilities</NavButton>
           <NavButton view={VIEW.REPORTS} current={view} onSelect={navigateToView}><ChartIcon /> Reports</NavButton>
