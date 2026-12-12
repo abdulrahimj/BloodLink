@@ -83,10 +83,10 @@ class AdminFacilityCreationIT {
         MvcResult result = create(token, "/api/admin/blood-banks",
                 facility("  " + name + "  ", "Kabala Road, Makeni", "076 111 222"))
             .andExpect(status().isCreated())
-            // Stored trimmed; the contact phone exactly as typed (not Business Rule 13).
+            // Stored trimmed; the contact phone in Business Rule 13's one format (Business Rule 45).
             .andExpect(jsonPath("$.name").value(name))
             .andExpect(jsonPath("$.location").value("Kabala Road, Makeni"))
-            .andExpect(jsonPath("$.contactPhone").value("076 111 222"))
+            .andExpect(jsonPath("$.contactPhone").value("+23276111222"))
             .andReturn();
         UUID bankId = idOf(result);
 
@@ -101,7 +101,7 @@ class AdminFacilityCreationIT {
         assertThat(entries.get(0).getAction()).isEqualTo(AuditAction.BLOOD_BANK_CREATED);
         assertThat(entries.get(0).getActor().getId()).isEqualTo(admin.getId());
         assertThat(entries.get(0).getTarget()).isNull();
-        assertThat(entries.get(0).getDetails()).contains(name, "Kabala Road, Makeni", "076 111 222");
+        assertThat(entries.get(0).getDetails()).contains(name, "Kabala Road, Makeni", "+23276111222");
 
         // And the Audit Log page shows it, labelled as a blood bank rather than an
         // account, inside the paged envelope (Business Rule 17's pagination).
@@ -253,27 +253,32 @@ class AdminFacilityCreationIT {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.fieldErrors.name").value(FacilityName.HAS_SYMBOL))
             .andExpect(jsonPath("$.fieldErrors.location").value("Enter the location in words, e.g. Kabala Road, Makeni."))
-            .andExpect(jsonPath("$.fieldErrors.contactPhone").value(FacilityPhone.DIGIT_COUNT));
+            .andExpect(jsonPath("$.fieldErrors.contactPhone").value(FacilityPhone.INVALID));
         create(token, "/api/admin/hospitals", facility("Makeni (Hospital", "Makeni", "076a900005"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.fieldErrors.name").value(FacilityName.BAD_PUNCTUATION))
             .andExpect(jsonPath("$.fieldErrors.location").doesNotExist())
-            .andExpect(jsonPath("$.fieldErrors.contactPhone").value(FacilityPhone.HAS_SYMBOL));
+            .andExpect(jsonPath("$.fieldErrors.contactPhone").value(FacilityPhone.INVALID));
 
         assertThat(bloodBankRepository.count()).isEqualTo(banksBefore);
     }
 
-    /** A landline with an extension is kept exactly as typed, only its spacing tidied, never turned into +232. */
+    /** The contact phone is a Sierra Leone number typed either way, stored as +232 and 8 digits; anything else is refused. */
     @Test
-    void theContactPhoneIsKeptAsTypedWithOnlyItsSpacingTidied() throws Exception {
+    void theContactPhoneIsStoredInTheOneFormatAndOtherNumbersAreRefused() throws Exception {
         String token = signIn(seed("System Administrator", Role.ADMIN));
 
         create(token, "/api/admin/hospitals",
                 facility(uniqueName("Princess Christian Maternity Hospital (PCMH)").replace(")", "") + ")",
-                    "  Kabala   Road,  Makeni ", " (022)  223 344  ext. 12 "))
+                    "  Kabala   Road,  Makeni ", " 076  900 005 "))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.location").value("Kabala Road, Makeni"))
-            .andExpect(jsonPath("$.contactPhone").value("(022) 223 344 ext. 12"));
+            .andExpect(jsonPath("$.contactPhone").value("+23276900005"));
+        for (String refused : new String[] {"(022) 223 344 ext. 12", "+44 20 7946 0958", "07690000"}) {
+            create(token, "/api/admin/hospitals", facility(uniqueName("Teko Barracks Hospital"), "Makeni", refused))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.contactPhone").value(FacilityPhone.INVALID));
+        }
     }
 
     // ---------- who may call it ----------

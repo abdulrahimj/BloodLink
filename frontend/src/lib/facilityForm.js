@@ -1,10 +1,12 @@
 /* BloodLink — the checks on the Admin Console's "Create New" blood bank or hospital form (Business Rules 19 and 45):
    the twins, word for word, of the server's FacilityName and FacilityPhone, plus AreaName's location wording
-   (lib/areaName.js). The contact phone is display only, so it is checked for shape and kept as typed, never converted
-   to +232 as a person's phone is. The server still decides. */
+   (lib/areaName.js). The contact phone is a Sierra Leone number, 8 digits after the country code, judged by
+   lib/phoneNumber.js exactly as a sign-in phone (Business Rule 13), and the server stores it as +232 and 8 digits.
+   The server still decides. */
 
 import { tidyTypedText } from "./typedText.js";
 import { locationProblem } from "./areaName.js";
+import { PHONE_MESSAGE, normalizePhone } from "./phoneNumber.js";
 
 export const FACILITY_NAME_MAX_LENGTH = 100;
 
@@ -18,15 +20,9 @@ export const FACILITY_NAME_MESSAGES = {
   tooFewLetters: "Enter the name in words, e.g. Holy Spirit Hospital.",
 };
 
-export const FACILITY_PHONE_MAX_LENGTH = 32;
-
 export const FACILITY_PHONE_MESSAGES = {
   blank: "Enter a contact phone number.",
-  tooLong: "A contact phone can be at most 32 characters.",
-  symbol: "A contact phone can only contain numbers, spaces, a + at the start, - ( ) and an extension such as ext. 12.",
-  punctuation:
-    "Check the punctuation: a + goes only at the start, a dash sits between digits, and brackets go in pairs around digits, e.g. (022).",
-  digitCount: "A contact phone needs 8 to 15 digits, e.g. 076 900 005 or +232 22 223 344.",
+  invalid: PHONE_MESSAGE,
 };
 
 /** Marks that may not touch each other in a name; brackets are judged on their own. */
@@ -82,44 +78,10 @@ export function facilityNameProblem(raw) {
   return letters >= 3 ? null : m.tooFewLetters;
 }
 
-/** An extension at the end, after a space: "ext. 12", "Ext 12", "x12", "x. 12", up to six digits. */
-const EXTENSION = /^(.*?) +(?:ext|x)\.? *([0-9]{1,6})$/i;
-const MAIN_CHARACTERS = /^[0-9 +()-]+$/;
-
-/** The server's sentence for why a contact phone is refused, or null when it is acceptable. Judged after tidying. */
+/** The server's sentence for why a contact phone is refused, or null: the sign-in phone rule (Business Rule 13). */
 export function facilityPhoneProblem(raw) {
-  const m = FACILITY_PHONE_MESSAGES;
-  const phone = tidyTypedText(raw);
-  if (!phone) return m.blank;
-  if (phone.length > FACILITY_PHONE_MAX_LENGTH) return m.tooLong;
-
-  const extension = EXTENSION.exec(phone);
-  const main = extension ? extension[1] : phone;
-  if (!main || !MAIN_CHARACTERS.test(main)) return m.symbol;
-
-  if (main.indexOf("+", 1) >= 0) return m.punctuation;
-  const first = main[0];
-  if (!(first === "+" || first === "(" || isDigit(first)) || !isDigit(main[main.length - 1])) return m.punctuation;
-  let open = false;
-  let digits = 0;
-  for (let i = 0; i < main.length; i += 1) {
-    const c = main[i];
-    if (isDigit(c)) {
-      digits += 1;
-    } else if (c === "-") {
-      if (i === 0 || i === main.length - 1 || !isDigit(main[i - 1]) || !isDigit(main[i + 1])) return m.punctuation;
-    } else if (c === "(") {
-      if (open || i + 1 >= main.length || !isDigit(main[i + 1])) return m.punctuation;
-      open = true;
-    } else if (c === ")") {
-      if (!open || !isDigit(main[i - 1])) return m.punctuation;
-      open = false;
-    } else if (c === "+" && (i + 1 >= main.length || !isDigit(main[i + 1]))) {
-      return m.punctuation;
-    }
-  }
-  if (open) return m.punctuation;
-  return digits >= 8 && digits <= 15 ? null : m.digitCount;
+  if (!String(raw ?? "").trim()) return FACILITY_PHONE_MESSAGES.blank;
+  return normalizePhone(raw) ? null : FACILITY_PHONE_MESSAGES.invalid;
 }
 
 /** Every field's problem on the form, keyed as the server's fieldErrors are; an empty object means it can be sent. */

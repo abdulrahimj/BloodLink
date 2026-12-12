@@ -24,8 +24,8 @@ public final class PhoneNumber {
     /** The finished format, which every stored and every compared value must match. */
     private static final Pattern NORMALIZED = Pattern.compile("\\+232[0-9]{" + NATIONAL_DIGITS + "}");
 
-    /** Shown to the user on rejection, so the message names both accepted formats. */
-    private static final String MESSAGE =
+    /** Shown to the user on rejection, so the message names both accepted formats; FacilityPhone shows it too. */
+    public static final String MESSAGE =
         "Enter a valid Sierra Leone phone number — 8 digits after the country code, "
             + "e.g. 076900005 or +232 76 900 005.";
 

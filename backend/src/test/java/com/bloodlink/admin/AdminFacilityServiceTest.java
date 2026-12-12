@@ -75,7 +75,7 @@ class AdminFacilityServiceTest {
 
         assertThat(created.name()).isEqualTo("Kabala Road Blood Bank");
         assertThat(created.location()).isEqualTo("Kabala Road");
-        assertThat(created.contactPhone()).isEqualTo("076 111 222");
+        assertThat(created.contactPhone()).isEqualTo("+23276111222");
         verify(auditLogService).recordBloodBankCreated(eq(ADMIN_ID), any(BloodBank.class),
             contains("Created blood bank Kabala Road Blood Bank"));
     }
@@ -117,6 +117,6 @@ class AdminFacilityServiceTest {
 
         assertThat(created.name()).isEqualTo("Teko Hospital");
         verify(auditLogService).recordHospitalCreated(eq(ADMIN_ID), any(Hospital.class),
-            eq("Created hospital Teko Hospital, location Teko Barracks, contact phone 076 333 444."));
+            eq("Created hospital Teko Hospital, location Teko Barracks, contact phone +23276333444."));
     }
 }

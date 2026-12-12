@@ -6,6 +6,7 @@ import {
   FACILITY_NAME_MESSAGES as N, FACILITY_PHONE_MESSAGES as P,
   facilityFormProblems, facilityNameProblem, facilityPayload, facilityPhoneProblem,
 } from './facilityForm.js';
+import { PHONE_MESSAGE } from './phoneNumber.js';
 
 // The same cases as the server's FacilityNameTest, FacilityPhoneTest and AreaNameTest's location cases.
 
@@ -50,44 +51,24 @@ test('a facility name needs at least three letters', () => {
   assert.equal(facilityNameProblem('ABC 12'), null);
 });
 
-test('real contact phones are accepted, landlines and extensions included', () => {
-  for (const phone of [
-    '076 900 005', '076900005', '+232 76 900 005', '+23276900005', '+232-76-900-005', '(022) 223 344',
-    '022 223344 ext. 12', '076 900 005 x12', '076 900 005 Ext 4', '076 900 005 x. 7', '+44 20 7946 0958',
-  ]) {
+test('a contact phone is a Sierra Leone number typed either way', () => {
+  for (const phone of ['076900005', '076 900 005', '+23276900005', '+232 76 900 005', ' 030 123 456 ', '088123456']) {
     assert.equal(facilityPhoneProblem(phone), null, phone);
   }
 });
 
-test('a contact phone that is empty or over 32 characters is refused', () => {
+test('a contact phone that is empty is refused', () => {
   for (const phone of [null, undefined, '', '   ']) assert.equal(facilityPhoneProblem(phone), P.blank);
-  assert.equal(facilityPhoneProblem('0'.repeat(33)), P.tooLong);
 });
 
-test('a contact phone with a letter or symbol is refused', () => {
+test('a contact phone without exactly 8 digits after the country code is refused, with the sign-in phone message', () => {
   for (const phone of [
-    '076a900005', '076 900 005.', '076/900/005', '076 900 005 ext', 'ext. 12', '0769x00005', '076 900 005 #12',
-    '076_900_005', '٠٧٦٩٠٠٠٠٥',
+    '076', '07690000', '0769000051', '+2327690000', '+232769000051', '23276900005', '+44 20 7946 0958',
+    '076a900005', '076-900-005', '(076) 900 005', '076 900 005 ext. 12', '++23276900005', '٠٧٦٩٠٠٠٠٥',
   ]) {
-    assert.equal(facilityPhoneProblem(phone), P.symbol, phone);
+    assert.equal(facilityPhoneProblem(phone), P.invalid, phone);
   }
-});
-
-test('a contact phone with marks out of place is refused', () => {
-  for (const phone of [
-    '++232 76 900 005', '076 +900 005', '+ 232 76 900 005', '-076 900 005', '076 900 005-', '076--900005',
-    '076 - 900 005', '(022 223 344', '022) 223 344', '(022)) 223', '( 022) 223 344', '((022)) 223 344',
-  ]) {
-    assert.equal(facilityPhoneProblem(phone), P.punctuation, phone);
-  }
-});
-
-test('a contact phone needs 8 to 15 digits', () => {
-  for (const phone of ['076', '076 900', '1234567', '1234567890123456', '+232 76 900 005 12345']) {
-    assert.equal(facilityPhoneProblem(phone), P.digitCount, phone);
-  }
-  assert.equal(facilityPhoneProblem('12345678'), null);
-  assert.equal(facilityPhoneProblem('123456789012345'), null);
+  assert.equal(P.invalid, PHONE_MESSAGE);
 });
 
 test('a facility location follows the area rule, worded for a location', () => {
@@ -105,7 +86,7 @@ test('a facility location follows the area rule, worded for a location', () => {
 test('the form lists every refused field under the server\'s keys, and sends tidied values', () => {
   assert.deepEqual(facilityFormProblems({ name: 'Holy Spirit Hospital', location: 'Makeni', contactPhone: '076 900 005' }), {});
   assert.deepEqual(facilityFormProblems({ name: 'H0spital!', location: '', contactPhone: '076' }), {
-    name: N.symbol, location: L.blank, contactPhone: P.digitCount,
+    name: N.symbol, location: L.blank, contactPhone: P.invalid,
   });
   assert.deepEqual(facilityPayload({ name: '  Holy   Spirit ', location: ' Kabala\tRoad ', contactPhone: ' 076  900 005 ' }), {
     name: 'Holy Spirit', location: 'Kabala Road', contactPhone: '076 900 005',

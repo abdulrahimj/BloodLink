@@ -17,9 +17,7 @@ import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
 import { requiredEmailProblem } from "../lib/emailAddress.js";
 import { nameProblem } from "../lib/personName.js";
 import { livePhoneState, phoneProblem } from "../lib/phoneNumber.js";
-import {
-  FACILITY_NAME_MAX_LENGTH, FACILITY_PHONE_MAX_LENGTH, facilityFormProblems, facilityPayload,
-} from "../lib/facilityForm.js";
+import { FACILITY_NAME_MAX_LENGTH, facilityFormProblems, facilityPayload } from "../lib/facilityForm.js";
 import { AREA_MAX_LENGTH } from "../lib/areaName.js";
 import { tidyTypedText } from "../lib/typedText.js";
 import {
@@ -2790,7 +2788,7 @@ function FacilitiesView({ kind, facilities, setFacilities, onViewStaff }) {
                   </td>
                   <td className="ad-fc-col-location" title={f.location}>{f.location}</td>
                   {/* Shown as entered: a facility's number is display-only and never normalised (Business Rule 13). */}
-                  <td className="ad-fc-col-phone">{f.contactPhone}</td>
+                  <td className="ad-fc-col-phone">{formatPhoneForDisplay(f.contactPhone)}</td>
                   <td className="ad-fc-col-staff">
                     <button
                       type="button" className="ad-dt-btn" onClick={() => onViewStaff(f)}
@@ -2839,10 +2837,15 @@ function CreateFacilityForm({ kind, onCancel, onCreated }) {
     setTouched((current) => (current[field] ? current : { ...current, [field]: true }));
   }
 
-  /** The server's answer first (until the box changes), then the browser's once the box has been left. */
+  /** The server's answer first (until the box changes), then the browser's once the box has been left; the phone's
+   *  wrong characters and extra digits as they are typed, as on the sign-up form. */
   function shown(field) {
     if (fieldErrors[field]) return fieldErrors[field];
-    return touched[field] || submitted ? localProblems[field] ?? null : null;
+    const finished = Boolean(touched[field] || submitted);
+    if (field === "contactPhone" && livePhoneState(form.contactPhone, { finished }).message) {
+      return localProblems.contactPhone;
+    }
+    return finished ? localProblems[field] ?? null : null;
   }
 
   function inputClass(field) {
@@ -2900,7 +2903,7 @@ function CreateFacilityForm({ kind, onCancel, onCreated }) {
           <label className="ad-label" htmlFor="ad-fac-phone">Contact phone</label>
           <input
             id="ad-fac-phone" className={inputClass("contactPhone")} type="tel" autoComplete="off"
-            placeholder="e.g. 076 900 005" maxLength={FACILITY_PHONE_MAX_LENGTH + 8}
+            placeholder="076 900 005 or +232 76 900 005" maxLength={20}
             aria-invalid={Boolean(shown("contactPhone"))}
             aria-describedby={shown("contactPhone") ? "ad-fac-phone-err" : undefined}
             value={form.contactPhone} onChange={(e) => update("contactPhone", e.target.value)}

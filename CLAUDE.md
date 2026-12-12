@@ -593,8 +593,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       untouched with a warning naming it rather than guessing at someone's number.
     - **Applies to `User.phone` only.** `BloodBank.contact_phone` and `Hospital.contact_phone` are
       display-only facility numbers — nothing compares them and nothing logs in with them — and
-      are deliberately left as entered (since Business Rule 45 checked for shape by `FacilityPhone` and their
-      spacing tidied, but never converted to `+232`).
+      are not unique and not compared. **Since Business Rule 45 a new facility's number is judged by this same function
+      and stored in this same format** (`FacilityPhone`, the project owner's decision); numbers entered before it stay as
+      they were.
     - **Accounts written straight into the database must store the normalised form.** There is no
       self-registration path for HOSPITAL_STAFF, BLOOD_BANK_STAFF or ADMIN (Business Rules 8, 9),
       so a row inserted by hand in any other spelling cannot be signed into. `POST /api/admin/users`
@@ -878,11 +879,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       and also translated from the index's violation if two administrators race. A hospital *may* share a
       name with a blood bank — Holy Spirit is both. V14 refuses to run, naming the rows, if duplicates already
       exist, rather than guessing which one is real.
-    - **`contactPhone` is checked but never converted.** It is a display-only facility number (Business
-      Rule 13 already excludes `contact_phone`), and a front-desk line may be a landline or carry an extension, so it
-      is kept as typed with only its spacing tidied. Each of the three fields meets its Business Rule 45 rule
-      (`@ValidFacilityField`, which also refuses a blank one): name at most 100 characters, location at most 100,
-      contact phone at most 32 (the column's width).
+    - **`contactPhone` is a Sierra Leone number, stored as `+232` and 8 digits** (Business Rule 45): typed local or
+      international and judged by Business Rule 13's `PhoneNumber.normalize`, but not unique (two facilities may share a
+      switchboard) and nothing signs in with it. Each of the three fields meets its Business Rule 45 rule
+      (`@ValidFacilityField`, which also refuses a blank one): name and location at most 100 characters each.
     - **A new blood bank needs no inventory seeding.** No stock batches are written:
       `InventoryService.listInventory` already reports all eight groups for every bank, filling a group
       with no batch as 0 units — Critical under Business Rule 3 — and the first "Add New Batch" or recorded
@@ -2486,13 +2486,16 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
         Uniqueness is unchanged (Business Rule 19).
       - **Location (`AreaName.normalizeLocation`):** the donor's area rule above, worded for a location ("Enter the
         location in words, e.g. Kabala Road, Makeni.") and reported on `location`.
-      - **Contact phone (`FacilityPhone`):** digits, spaces, a `+` only at the start and straight before a digit,
-        dashes between digits, brackets in pairs around digits ("(022)"), and optionally an extension after a space
-        ("ext. 12", "x12"); 8 to 15 digits before the extension; at most 32 characters. **Kept as typed, only its spacing
-        tidied** — never converted to `+232` (Business Rule 13 applies to sign-in numbers only).
+      - **Contact phone (`FacilityPhone`, the project owner's decision):** a Sierra Leone number, 8 digits after the
+        country code, typed local (`076900005`) or international (`+232 76 900 005`), judged by Business Rule 13's
+        `PhoneNumber.normalize` with its own message ("Enter a valid Sierra Leone phone number — 8 digits after the country
+        code, …"; blank is "Enter a contact phone number.") and **stored as `+232` and 8 digits**. Landlines with other
+        lengths, extensions, dashes and brackets are refused. Not unique. The Facilities list shows it grouped
+        (`formatPhoneForDisplay`, "+232 76 900 005"); a number stored before this rule is shown as it was entered.
       - **Frontend:** the Admin Console's Create New form (`CreateFacilityForm`, logic `lib/facilityForm.js`, the
-        location's wording in `lib/areaName.js` `locationProblem`) shows a field's problem once it is left or Create is
-        pressed, the server's own answer first until that field changes, and keeps Create disabled until all three would
+        location's wording in `lib/areaName.js` `locationProblem`, the phone's `lib/phoneNumber.js`) shows a field's problem
+        once it is left or Create is pressed (the phone's wrong characters and extra digits as they are typed, as on
+        Register), the server's own answer first until that field changes, and keeps Create disabled until all three would
         be accepted; it sends the tidied values (`facilityPayload`).
     - Tested in `PersonNameTest`, `AreaNameTest`, `DonorAgeTest`, `FacilityNameTest`, `FacilityPhoneTest`,
       `AuthServiceTest`, `AdminFacilityServiceTest`, `RegistrationValidationIT` and `AdminFacilityCreationIT`; the browser

@@ -11,24 +11,22 @@ import org.junit.jupiter.params.provider.ValueSource;
 import com.bloodlink.web.error.InvalidFieldException;
 
 /**
- * Business Rule 45's facility contact phone rule. frontend/src/lib/facilityForm.test.js runs the same cases.
+ * Business Rule 45's facility contact phone rule: Business Rule 13's phone rule, on its own field.
+ * frontend/src/lib/facilityForm.test.js runs the same cases against the twin.
  */
 class FacilityPhoneTest {
 
     @ParameterizedTest
-    @ValueSource(strings = {
-        "076 900 005", "076900005", "+232 76 900 005", "+23276900005", "+232-76-900-005", "(022) 223 344",
-        "022 223344 ext. 12", "076 900 005 x12", "076 900 005 Ext 4", "076 900 005 x. 7", "+44 20 7946 0958",
-    })
-    void acceptsRealNumbersLandlinesAndExtensionsKeptAsTyped(String phone) {
+    @ValueSource(strings = {"076900005", "076 900 005", "+23276900005", "+232 76 900 005", " 030 123 456 ", "088123456"})
+    void acceptsSierraLeoneNumbersTypedEitherWayAndStoresTheOneFormat(String phone) {
         assertThat(FacilityPhone.problemWith(phone)).isNull();
-        assertThat(FacilityPhone.normalize(phone)).isEqualTo(phone);
+        assertThat(FacilityPhone.normalize(phone)).matches("\\+232[0-9]{8}");
     }
 
     @Test
-    void onlyTheSpacingIsTidiedNeverTheFormat() {
-        assertThat(FacilityPhone.normalize(" 076  900 005 ")).isEqualTo("076 900 005");
-        assertThat(FacilityPhone.normalize("076900005")).isEqualTo("076900005");
+    void storesPlus232AndEightDigits() {
+        assertThat(FacilityPhone.normalize("076 900 005")).isEqualTo("+23276900005");
+        assertThat(FacilityPhone.normalize("+232 76 900 005")).isEqualTo("+23276900005");
     }
 
     @ParameterizedTest
@@ -38,35 +36,19 @@ class FacilityPhoneTest {
         assertThat(FacilityPhone.problemWith(phone)).isEqualTo(FacilityPhone.BLANK);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "076", "07690000", "0769000051", "+2327690000", "+232769000051", "23276900005", "+44 20 7946 0958",
+        "076a900005", "076-900-005", "(076) 900 005", "076 900 005 ext. 12", "++23276900005", "٠٧٦٩٠٠٠٠٥",
+    })
+    void refusesAnythingButEightDigitsAfterTheCountryCode(String phone) {
+        assertThat(FacilityPhone.problemWith(phone)).isEqualTo(FacilityPhone.INVALID);
+    }
+
     @Test
-    void refusesAPhoneOverThirtyTwoCharacters() {
-        assertThat(FacilityPhone.problemWith("0".repeat(33))).isEqualTo(FacilityPhone.TOO_LONG);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {
-        "076a900005", "076 900 005.", "076/900/005", "076 900 005 ext", "ext. 12", "0769x00005", "076 900 005 #12",
-        "076_900_005", "٠٧٦٩٠٠٠٠٥",
-    })
-    void refusesLettersAndSymbols(String phone) {
-        assertThat(FacilityPhone.problemWith(phone)).isEqualTo(FacilityPhone.HAS_SYMBOL);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {
-        "++232 76 900 005", "076 +900 005", "+ 232 76 900 005", "-076 900 005", "076 900 005-", "076--900005",
-        "076 - 900 005", "(022 223 344", "022) 223 344", "(022)) 223", "( 022) 223 344", "((022)) 223 344",
-    })
-    void refusesMarksOutOfPlace(String phone) {
-        assertThat(FacilityPhone.problemWith(phone)).isEqualTo(FacilityPhone.BAD_PUNCTUATION);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"076", "076 900", "1234567", "1234567890123456", "+232 76 900 005 12345"})
-    void needsEightToFifteenDigits(String phone) {
-        assertThat(FacilityPhone.problemWith(phone)).isEqualTo(FacilityPhone.DIGIT_COUNT);
-        assertThat(FacilityPhone.problemWith("12345678")).isNull();
-        assertThat(FacilityPhone.problemWith("123456789012345")).isNull();
+    void theMessageIsBusinessRuleThirteensOwn() {
+        assertThat(FacilityPhone.INVALID).isEqualTo(
+            "Enter a valid Sierra Leone phone number — 8 digits after the country code, e.g. 076900005 or +232 76 900 005.");
     }
 
     @Test
@@ -74,7 +56,7 @@ class FacilityPhoneTest {
         assertThatThrownBy(() -> FacilityPhone.normalize("076"))
             .isInstanceOfSatisfying(InvalidFieldException.class, e -> {
                 assertThat(e.getField()).isEqualTo("contactPhone");
-                assertThat(e.getMessage()).isEqualTo(FacilityPhone.DIGIT_COUNT);
+                assertThat(e.getMessage()).isEqualTo(FacilityPhone.INVALID);
             });
     }
 }
