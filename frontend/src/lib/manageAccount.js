@@ -2,6 +2,7 @@
    use on an account, and the box's wording. The server enforces every one of these rules anyway. */
 
 import { PHONE_MESSAGE, normalizePhone } from "./phoneNumber.js";
+import { mobilePrefixProblem } from "./mobilePrefixes.js";
 import { formatPhoneForDisplay } from "./phoneDisplay.js";
 
 /** Shown on the signed-in administrator's own row instead of the password and status sections. */
@@ -81,6 +82,10 @@ export function accountDetailsProblems(account, { phone, hospitalId, bloodBankId
   const problems = {};
   if (!String(phone ?? "").trim()) problems.phone = DETAILS_MESSAGES.phoneBlank;
   else if (!normalizePhone(phone)) problems.phone = PHONE_MESSAGE;
+  // A new number must start with a Sierra Leone mobile prefix (Business Rule 13); keeping their own never fails it.
+  else if (normalizePhone(phone) !== account.phone && mobilePrefixProblem(normalizePhone(phone))) {
+    problems.phone = mobilePrefixProblem(normalizePhone(phone));
+  }
   if (account.role === "HOSPITAL_STAFF" && !hospitalId) problems.hospitalId = DETAILS_MESSAGES.hospitalId;
   if (account.role === "BLOOD_BANK_STAFF" && !bloodBankId) problems.bloodBankId = DETAILS_MESSAGES.bloodBankId;
   return problems;
@@ -101,6 +106,6 @@ export function accountDetailsChanged(account, { phone, hospitalId, bloodBankId 
 /** The green line under a whole new number: what they will sign in with from now on, grouped for reading. */
 export function newPhoneNote(account, phone) {
   const normalized = normalizePhone(phone);
-  if (!normalized || normalized === account.phone) return null;
+  if (!normalized || normalized === account.phone || mobilePrefixProblem(normalized)) return null;
   return `They will sign in with ${formatPhoneForDisplay(normalized)} from their next sign-in.`;
 }

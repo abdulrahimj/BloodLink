@@ -74,8 +74,9 @@ public class AuthService {
     @Transactional
     public AuthResponse register(RegisterRequest request) {
         // Also the format gate: an unusable number is a 400 naming the phone field,
-        // raised before any row is written, rather than an account nobody can sign into.
-        String phone = PhoneNumber.normalize(request.phone());
+        // raised before any row is written, rather than an account nobody can sign into. A new number must also start
+        // with a Sierra Leone mobile prefix (Business Rule 13).
+        String phone = PhoneNumber.normalizeNewNumber(request.phone());
         // Optional (Business Rule 18): null when blank, else trimmed, lower-cased and format-checked (400 on email).
         String email = EmailAddress.normalizeOptional(request.email());
         String fullName = PersonName.normalize(request.fullName());

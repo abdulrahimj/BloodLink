@@ -51,3 +51,38 @@ test('the form-level check names an empty box separately', () => {
   assert.equal(phoneProblem('0769'), PHONE_MESSAGE);
   assert.equal(phoneProblem('076900005'), null);
 });
+
+// ---------- Sierra Leone mobile prefixes for a new number (Business Rule 13) ----------
+
+const NO_071 = 'Check the number: no Sierra Leone mobile network (Orange, Africell or Qcell) uses numbers starting 071.';
+
+test('a new number with an unlisted prefix is refused as soon as the three digits are typed, either way', () => {
+  for (const typed of ['071', '0711', '+23271', '+232 71 1']) {
+    assert.deepEqual(livePhoneState(typed, { newNumber: true }), { status: 'invalid', message: NO_071, normalized: null }, typed);
+  }
+  // Two digits are not yet a prefix.
+  assert.equal(livePhoneState('07', { newNumber: true }).status, 'typing');
+  assert.equal(livePhoneState('071 123 456', { newNumber: true }).message, NO_071);
+  assert.equal(phoneProblem('071 123 456', { newNumber: true }), NO_071);
+});
+
+test('listed prefixes, Africell\'s 030 among them, are accepted as new numbers', () => {
+  for (const typed of ['030 123 456', '+232 31 123 456', '077123456', '099 000 111']) {
+    assert.equal(livePhoneState(typed, { newNumber: true }).status, 'valid', typed);
+    assert.equal(phoneProblem(typed, { newNumber: true }), null, typed);
+  }
+});
+
+test('sign-in and the other format-only boxes never judge the prefix', () => {
+  assert.equal(livePhoneState('071 123 456').status, 'valid');
+  assert.equal(phoneProblem('071 123 456'), null);
+});
+
+test('the account\'s own stored number, even with an unlisted prefix, is never a new number', () => {
+  const currentPhone = '+23222123456';
+  assert.equal(livePhoneState('022 123 456', { newNumber: true, currentPhone }).status, 'valid');
+  assert.equal(livePhoneState('022 1', { newNumber: true, currentPhone }).status, 'typing');
+  assert.equal(phoneProblem('+232 22 123 456', { newNumber: true, currentPhone }), null);
+  // Another number on that prefix is new, and refused once whole.
+  assert.match(phoneProblem('022 999 999', { newNumber: true, currentPhone }), /starting 022\.$/);
+});

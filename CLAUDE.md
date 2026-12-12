@@ -573,6 +573,21 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       an account that registered successfully and can never be signed into.
     - **Since Business Rule 45 the browser has a tested twin, `lib/phoneNumber.js`, for checking as the donor types; the
       server's function still decides.**
+    - **A NEW number must also start with a Sierra Leone mobile prefix** (December 2026, the project owner's list):
+      Orange 072 073 074 075 076 078 079, Africell 030 033 077 088 099, Qcell 031 032 034. The list is one file,
+      `backend/src/main/resources/sierra-leone-mobile-prefixes.txt` (read once at startup by `MobilePrefixes`; a missing
+      or malformed file, a prefix not of the form 0xx or one listed twice stops the start), with its browser twin
+      `lib/mobilePrefixes.js`, which `mobilePrefixes.test.js` holds to the file: **a new prefix is added in both**.
+      `PhoneNumber.normalizeNewNumber` (normalize, then the prefix) serves registration, an administrator creating an
+      account and the first-administrator setting; `PhoneNumber.requireMobilePrefix` serves an administrator's edit and
+      the holder's own change (Business Rules 16 and 17), **only when the number really changes**. A refusal is the same
+      400 on `phone`: "Check the number: no Sierra Leone mobile network (Orange, Africell or Qcell) uses numbers
+      starting 071." **Numbers already stored are never re-judged:** sign-in, "Forgot password?" and the donor lookup
+      call `normalize` only, so an account on an unlisted prefix still signs in and can keep its number. Facility contact
+      phones (Business Rule 19) are not judged by the list, since a hospital may have a landline. The browser says it
+      as soon as the three digits are typed (`livePhoneState` / `phoneProblem` with `newNumber`, and `currentPhone` so
+      the account's own number is never new) on Register, Create staff account, the Manage box and Profile Settings'
+      phone change. Tested in `MobilePrefixesTest`, `RegistrationValidationIT` and the browser twins' tests.
     - **One function, `PhoneNumber.normalize` (`com.bloodlink.common`), is the only implementation,
       and all three phone entry points call it: `AuthService.register` (before the duplicate check
       and before storing), `AuthService.login` (before the value is compared), and
@@ -734,7 +749,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       required**: without the right one nothing changes. Then, nothing written on any refusal: the number through
       `PhoneNumber.normalize` (400 on `phone`, Business Rule 13); the current password, because the phone is
       a credential (401 on `currentPassword`, keeping the session); the number they already have (400,
-      "This is already your phone number."); one another account holds (409). The row is locked first
+      "This is already your phone number."); a prefix no Sierra Leone mobile network uses (400, Business Rule 13); one another account holds (409). The row is locked first
       (`UserRepository.lockById`). Audited as **ACCOUNT_EDITED with the account holder as both actor and
       subject** ("Phone changed from … to … by the account holder in Profile Settings."). Tokens name the
       account by id, so every session keeps working and only the next sign-in uses the new number; an

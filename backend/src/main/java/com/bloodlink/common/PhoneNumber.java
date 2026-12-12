@@ -67,6 +67,30 @@ public final class PhoneNumber {
     }
 
     /**
+     * {@link #normalize}, then the network check for a number entering the system (Business Rule 13's mobile prefixes,
+     * December 2026): registration, an administrator creating an account, and the first administrator's setting. Its
+     * prefix must be one a Sierra Leone mobile network uses ({@link MobilePrefixes}), else the same 400 on "phone" with
+     * a sentence naming the prefix. Sign-in, "Forgot password?" and the donor lookup keep calling {@link #normalize}, so
+     * an account stored before the list existed still works.
+     */
+    public static String normalizeNewNumber(String raw) {
+        String normalized = normalize(raw);
+        requireMobilePrefix(normalized);
+        return normalized;
+    }
+
+    /**
+     * The network check alone, for a stored-format number about to replace another: an administrator's edit and the
+     * account holder's own change call it only when the number really changes, so keeping an unlisted number is no error.
+     */
+    public static void requireMobilePrefix(String normalized) {
+        String problem = MobilePrefixes.problemWith(normalized);
+        if (problem != null) {
+            throw new InvalidPhoneNumberException(problem);
+        }
+    }
+
+    /**
      * Turns search text into a fragment of a stored phone: spaces and hyphens removed, a leading 0 becomes +232.
      * Not normalize, which would refuse partial searches; never throws. Used by the Donors and User Accounts searches.
      */

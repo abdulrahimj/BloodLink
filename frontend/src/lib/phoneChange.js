@@ -6,6 +6,7 @@
 
 import { formatPhoneForDisplay } from "./phoneDisplay.js";
 import { PHONE_MESSAGE, normalizePhone } from "./phoneNumber.js";
+import { mobilePrefixProblem } from "./mobilePrefixes.js";
 
 /** The sentences, word for word the server's own (AccountService.changeMyPhone) where it has one. */
 export const PHONE_CHANGE_MESSAGES = {
@@ -44,6 +45,8 @@ export function phoneChangeProblems({ phone, currentPassword }, account) {
   if (!phone?.trim()) problems.phone = PHONE_CHANGE_MESSAGES.phoneBlank;
   else if (!normalized) problems.phone = PHONE_MESSAGE;
   else if (account?.phone && normalized === account.phone) problems.phone = PHONE_CHANGE_MESSAGES.sameNumber;
+  // A new number must start with a Sierra Leone mobile prefix (Business Rule 13), as the server checks next.
+  else if (mobilePrefixProblem(normalized)) problems.phone = mobilePrefixProblem(normalized);
   if (!currentPassword) problems.currentPassword = PHONE_CHANGE_MESSAGES.passwordBlank;
   return problems;
 }
@@ -51,7 +54,7 @@ export function phoneChangeProblems({ phone, currentPassword }, account) {
 /** The green line under a whole new number: what they will sign in with, grouped for reading; null otherwise. */
 export function newSignInPhoneNote(phone, account) {
   const normalized = normalizePhone(phone);
-  if (!normalized || normalized === account?.phone) return null;
+  if (!normalized || normalized === account?.phone || mobilePrefixProblem(normalized)) return null;
   return `You'll sign in with ${formatPhoneForDisplay(normalized)}`;
 }
 

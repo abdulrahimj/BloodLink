@@ -29,6 +29,13 @@ test('an empty form names every required field, blood group and email not among 
   assert.equal(stillNeededLine(rest), 'Fill in every field above to continue.');
 });
 
+test('the phone must start with a Sierra Leone mobile prefix, said as soon as it is typed', () => {
+  const form = { ...GOOD, phone: '071' };
+  assert.equal(visibleProblem('phone', { form, problems: registrationProblems(form, true, TODAY), touched: {}, submitted: false }), 'Check the number: no Sierra Leone mobile network (Orange, Africell or Qcell) uses numbers starting 071.');
+  assert.equal(registrationProblems({ ...GOOD, phone: '071 123 456' }, true, TODAY).phone, 'Check the number: no Sierra Leone mobile network (Orange, Africell or Qcell) uses numbers starting 071.');
+  assert.deepEqual(registrationProblems({ ...GOOD, phone: '030 123 456' }, true, TODAY), {});
+});
+
 test('up to three missing parts are named', () => {
   assert.equal(stillNeededLine({ gender: 'x', acceptedTerms: 'y' }), 'To continue, complete: gender and the terms box.');
   assert.equal(stillNeededLine({ fullName: 'x', gender: 'y', acceptedTerms: 'z' }),

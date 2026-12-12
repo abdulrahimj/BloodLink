@@ -89,6 +89,14 @@ test('their own number typed another way is not a change; a new number or facili
   assert.equal(accountDetailsChanged(account(), { phone: '076900005', hospitalId: 'h9' }), false);
 });
 
+test('a new number must start with a mobile prefix, but keeping their own unlisted number is fine', () => {
+  const older = account({ phone: '+23222123456' });
+  assert.deepEqual(accountDetailsProblems(account(), { phone: '071 123 456' }), { phone: 'Check the number: no Sierra Leone mobile network (Orange, Africell or Qcell) uses numbers starting 071.' });
+  assert.equal(newPhoneNote(account(), '071 123 456'), null);
+  assert.deepEqual(accountDetailsProblems(older, { phone: '022 123 456' }), {});
+  assert.deepEqual(accountDetailsProblems(account(), { phone: '030 123 456' }), {});
+});
+
 test('a whole new number shows what they will sign in with', () => {
   assert.equal(newPhoneNote(account(), '077 123 456'), 'They will sign in with +232 77 123 456 from their next sign-in.');
   assert.equal(newPhoneNote(account(), '076 900 005'), null);

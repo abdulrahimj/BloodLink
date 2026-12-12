@@ -31,7 +31,7 @@ const FIELD_WORDS = [
 export function registrationProblems(form, agreed, today) {
   const problems = {
     fullName: nameProblem(form.fullName),
-    phone: phoneProblem(form.phone),
+    phone: phoneProblem(form.phone, { newNumber: true }),
     email: optionalEmailProblem(form.email),
     dateOfBirth: dateOfBirthProblem(form.dateOfBirth, today),
     gender: form.gender ? null : "Choose your gender.",
@@ -53,7 +53,9 @@ export function registrationProblems(form, agreed, today) {
 export function visibleProblem(field, { form, problems, touched, submitted, serverErrors }) {
   if (serverErrors?.[field]) return serverErrors[field];
   const finished = Boolean(touched[field] || submitted);
-  if (field === "phone") return livePhoneState(form.phone, { finished }).message ?? (finished ? problems.phone ?? null : null);
+  if (field === "phone") {
+    return livePhoneState(form.phone, { finished, newNumber: true }).message ?? (finished ? problems.phone ?? null : null);
+  }
   return finished ? problems[field] ?? null : null;
 }
 

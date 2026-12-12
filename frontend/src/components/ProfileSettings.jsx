@@ -272,7 +272,8 @@ function PhoneSection({ account, onSaved }) {
   function shownPhoneError() {
     if (fieldErrors.phone) return fieldErrors.phone;
     const finished = phoneTouched || submitted;
-    return livePhoneState(phone, { finished }).message ?? (finished ? problems.phone ?? null : null);
+    return livePhoneState(phone, { finished, newNumber: true, currentPhone: account?.phone ?? null }).message
+      ?? (finished ? problems.phone ?? null : null);
   }
   function clearServerError(field) {
     setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));

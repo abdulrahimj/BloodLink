@@ -83,7 +83,7 @@ export default function Register({ onSignedIn }) {
   const problems = registrationProblems(form, agreed, today);
   const formReady = Object.keys(problems).length === 0;
   const shown = (field) => visibleProblem(field, { form, problems, touched, submitted, serverErrors: fieldErrors });
-  const phoneState = livePhoneState(form.phone, { finished: Boolean(touched.phone || submitted) });
+  const phoneState = livePhoneState(form.phone, { finished: Boolean(touched.phone || submitted), newNumber: true });
   const stillNeeded = stillNeededLine(problems, { started: hasStarted(form, agreed, touched) });
 
   /** False for both the unchosen placeholder and the explicit "I don't know yet". */

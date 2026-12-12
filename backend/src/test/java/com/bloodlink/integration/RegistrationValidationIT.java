@@ -192,6 +192,55 @@ class RegistrationValidationIT {
             .andExpect(jsonPath("$.fullName").value("Mohamed S. Kamara"));
     }
 
+    // ---------- Sierra Leone mobile prefixes (Business Rule 13) ----------
+
+    @Test
+    void aNewNumberMustStartWithAMobilePrefixButAnOlderUnlistedNumberKeepsWorking() throws Exception {
+        String refused = "Check the number: no Sierra Leone mobile network (Orange, Africell or Qcell) uses numbers starting 071.";
+        long accountsBefore = userRepository.count();
+
+        // Registration: refused with the sentence, nothing written.
+        register(registration("071 123 456"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.phone").value(refused));
+        assertThat(userRepository.count()).isEqualTo(accountsBefore);
+
+        // An administrator creating an account: the same.
+        String adminToken = signIn(seedAdmin());
+        var hospitalRows = hospitalRepository.findAll();
+        UUID[] hospitals = {hospitalRows.get(0).getId(), hospitalRows.get(1).getId()};
+        createStaff(adminToken, "Fatmata Conteh", "fatmata." + UUID.randomUUID() + "@example.com", hospitals[0], "+232 71 123 456")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.phone").value(refused));
+
+        // An account stored before the list, on a prefix it does not have (022): it still signs in, typed either way...
+        User older = new User();
+        older.setFullName("Older Clerk");
+        older.setEmail("older." + UUID.randomUUID() + "@example.com");
+        older.setPhone("+23222" + uniqueLocalPhone().substring(3));
+        older.setPasswordHash(passwordEncoder.encode(PASSWORD));
+        older.setRole(Role.HOSPITAL_STAFF);
+        older.setHospital(hospitalRows.get(0));
+        older = userRepository.save(older);
+        signIn("0" + older.getPhone().substring(4));
+        String olderToken = signIn(older.getPhone());
+
+        // ...an administrator can move it to another hospital keeping that number, but not give it another unlisted one...
+        editDetails(adminToken, older.getId(), older.getPhone(), hospitals[1]).andExpect(status().isOk());
+        editDetails(adminToken, older.getId(), "071 123 456", hospitals[1])
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.phone").value(refused));
+
+        // ...and its holder cannot change to one either, while a listed number (Africell's 030) is accepted.
+        changeOwnPhone(olderToken, "071 123 456")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.phone").value(refused));
+        String africell = "030" + uniqueLocalPhone().substring(3);
+        changeOwnPhone(olderToken, africell)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.phone").value("+23230" + africell.substring(3)));
+    }
+
     // ---------- helpers ----------
 
     /** A registration every rule accepts, as a mutable map so each test changes just the part it is about. */
@@ -216,9 +265,14 @@ class RegistrationValidationIT {
     }
 
     private ResultActions createStaff(String adminToken, String fullName, String email, UUID hospitalId) throws Exception {
+        return createStaff(adminToken, fullName, email, hospitalId, uniqueLocalPhone());
+    }
+
+    private ResultActions createStaff(String adminToken, String fullName, String email, UUID hospitalId, String phone)
+        throws Exception {
         Map<String, Object> body = new HashMap<>();
         body.put("fullName", fullName);
-        body.put("phone", uniqueLocalPhone());
+        body.put("phone", phone);
         body.put("email", email);
         body.put("role", "HOSPITAL_STAFF");
         body.put("hospitalId", hospitalId);
@@ -226,6 +280,25 @@ class RegistrationValidationIT {
             .header("Authorization", "Bearer " + adminToken)
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(body)));
+    }
+
+    /** An administrator's edit of another account (Business Rule 17): the full desired state, phone and hospital. */
+    private ResultActions editDetails(String adminToken, UUID userId, String phone, UUID hospitalId) throws Exception {
+        Map<String, Object> body = new HashMap<>();
+        body.put("phone", phone);
+        body.put("hospitalId", hospitalId);
+        return mockMvc.perform(patch("/api/admin/users/" + userId + "/details")
+            .header("Authorization", "Bearer " + adminToken)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(body)));
+    }
+
+    /** The account holder's own phone change in Profile Settings (Business Rule 16), with their current password. */
+    private ResultActions changeOwnPhone(String token, String phone) throws Exception {
+        return mockMvc.perform(patch("/api/users/me/phone")
+            .header("Authorization", "Bearer " + token)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(Map.of("phone", phone, "currentPassword", PASSWORD))));
     }
 
     private ResultActions updateDetails(String token, String json) throws Exception {

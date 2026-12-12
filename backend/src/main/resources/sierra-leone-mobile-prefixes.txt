@@ -1,0 +1,13 @@
+# Sierra Leone mobile network prefixes (Business Rule 13), the project owner's list, December 2026.
+#
+# A NEW phone number (registration, an administrator creating a staff account or changing an account's phone, an
+# account holder changing their own, the first administrator's setting) must start with one of these. Numbers already
+# stored are never re-judged, and sign-in, "Forgot password?" and the donor lookup check the format only, so an
+# account whose number is not listed still works.
+#
+# One line per network: its name, a colon, then its prefixes in local form (0 and two digits), separated by spaces.
+# When a network adds a prefix, add it here AND in frontend/src/lib/mobilePrefixes.js: a browser test fails while the
+# two lists differ. Lines starting with # are notes.
+Orange: 072 073 074 075 076 078 079
+Africell: 030 033 077 088 099
+Qcell: 031 032 034

@@ -2268,7 +2268,8 @@ function AccountDetailsForm({ account, banks, hospitals, onSaved }) {
     if (fieldErrors[field]) return fieldErrors[field];
     if (field === "phone") {
       const finished = phoneTouched || submitted;
-      return livePhoneState(phone, { finished }).message ?? (finished ? problems.phone ?? null : null);
+      return livePhoneState(phone, { finished, newNumber: true, currentPhone: account.phone }).message
+        ?? (finished ? problems.phone ?? null : null);
     }
     // A missing facility shows once anything has changed, since Save stays disabled until it is chosen.
     return submitted || changed ? problems[field] ?? null : null;
@@ -3136,7 +3137,7 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
   // Business Rule 45: the name, phone and email judged by the twins of the server's rules as they are filled in.
   const localProblems = {
     fullName: nameProblem(form.fullName),
-    phone: phoneProblem(form.phone),
+    phone: phoneProblem(form.phone, { newNumber: true }),
     email: requiredEmailProblem(form.email),
   };
   const formReady = !localProblems.fullName && !localProblems.phone && !localProblems.email;
@@ -3146,7 +3147,9 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
   function shown(field) {
     if (fieldErrors[field]) return fieldErrors[field];
     const finished = Boolean(touched[field] || submitted);
-    if (field === "phone") return livePhoneState(form.phone, { finished }).message ?? (finished ? localProblems.phone : null);
+    if (field === "phone") {
+      return livePhoneState(form.phone, { finished, newNumber: true }).message ?? (finished ? localProblems.phone : null);
+    }
     return finished ? localProblems[field] : null;
   }
 

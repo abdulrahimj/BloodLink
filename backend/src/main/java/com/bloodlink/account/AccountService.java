@@ -117,7 +117,7 @@ public class AccountService {
      * A staff member's facility is not touched: it stays an administrator's edit. The current password is always
      * required. In this order, nothing written on any
      * refusal: the number through Business Rule 13's PhoneNumber.normalize (400 on phone); the current password, since
-     * the phone is a credential (401 on currentPassword); the same number as now (400); one another account holds (409).
+     * the phone is a credential (401 on currentPassword); the same number as now (400); a prefix no Sierra Leone mobile network uses (400); one another account holds (409).
      * The row is locked first, so an administrator's edit of this account (Business Rule 17) cannot interleave with it.
      * Audited as ACCOUNT_EDITED with the account holder as both actor and subject. Tokens name the account by id, so
      * every session keeps working; only the next sign-in uses the new number.
@@ -136,6 +136,8 @@ public class AccountService {
         if (phone.equals(oldPhone)) {
             throw new InvalidFieldException("phone", "This is already your phone number.");
         }
+        // A new number must start with a Sierra Leone mobile prefix (Business Rule 13); 400 on phone.
+        PhoneNumber.requireMobilePrefix(phone);
         if (userRepository.existsByPhone(phone)) {
             throw new ConflictException("An account already exists for this phone number.");
         }

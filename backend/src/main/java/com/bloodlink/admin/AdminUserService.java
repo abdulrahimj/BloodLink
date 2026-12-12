@@ -166,8 +166,9 @@ public class AdminUserService {
             );
         }
 
-        // Normalised before the duplicate check so a number typed either way is recognised (Business Rule 13).
-        String phone = PhoneNumber.normalize(payload.phone());
+        // Normalised before the duplicate check so a number typed either way is recognised, and judged against the
+        // mobile prefixes as a new number (Business Rule 13).
+        String phone = PhoneNumber.normalizeNewNumber(payload.phone());
         // Business Rule 45: the strict shared format (it used to be Bean Validation's looser @Email) and the name rule.
         String email = EmailAddress.normalizeRequired(payload.email());
         String fullName = PersonName.normalize(payload.fullName());
@@ -227,8 +228,12 @@ public class AdminUserService {
         String oldFacility = facilityName(user);
 
         String phone = PhoneNumber.normalize(payload.phone());
-        if (!phone.equals(oldPhone) && userRepository.existsByPhone(phone)) {
-            throw new ConflictException("An account already exists for this phone number.");
+        if (!phone.equals(oldPhone)) {
+            // Only a real change is a new number: keeping a number stored before the prefix list is no error.
+            PhoneNumber.requireMobilePrefix(phone);
+            if (userRepository.existsByPhone(phone)) {
+                throw new ConflictException("An account already exists for this phone number.");
+            }
         }
 
         user.setPhone(phone);

@@ -53,6 +53,12 @@ test('their own number, typed either way, is refused as the server refuses it', 
   }
 });
 
+test('a new number must start with a mobile prefix (Business Rule 13), with the server\'s sentence', () => {
+  assert.deepEqual(phoneChangeProblems({ phone: '+232 71 123 456', currentPassword: 'x' }, ME), { phone: 'Check the number: no Sierra Leone mobile network (Orange, Africell or Qcell) uses numbers starting 071.' });
+  assert.equal(newSignInPhoneNote('071 123 456', ME), null);
+  assert.deepEqual(phoneChangeProblems({ phone: '030 123 456', currentPassword: 'x' }, ME), {});
+});
+
 test('a whole new number shows what they will sign in with', () => {
   assert.equal(newSignInPhoneNote('077 123 456', ME), "You'll sign in with +232 77 123 456");
   assert.equal(newSignInPhoneNote('076 900 005', ME), null);

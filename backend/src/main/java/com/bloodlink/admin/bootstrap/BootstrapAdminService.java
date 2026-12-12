@@ -78,7 +78,7 @@ public class BootstrapAdminService {
         String email;
         try {
             // The same shared rules every other account goes through (Business Rules 13 and 18).
-            phone = PhoneNumber.normalize(settings.phone());
+            phone = PhoneNumber.normalizeNewNumber(settings.phone());
             email = EmailAddress.normalizeOptional(settings.email());
         } catch (InvalidPhoneNumberException ex) {
             return refuse(BootstrapAdminSettings.PHONE_VARIABLE, ex.getMessage());
