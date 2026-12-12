@@ -76,4 +76,22 @@ class AreaNameTest {
             .isInstanceOf(InvalidFieldException.class)
             .extracting("field").isEqualTo("address");
     }
+
+    @Test
+    void aFacilityLocationFollowsTheSameRuleWordedForALocation() {
+        assertThat(AreaName.locationProblem("Kabala Road, Makeni")).isNull();
+        assertThat(AreaName.locationProblem("Off Azzolini Hwy.")).isNull();
+        assertThat(AreaName.locationProblem("")).isEqualTo("Enter the location.");
+        assertThat(AreaName.locationProblem("L".repeat(101))).isEqualTo("A location can be at most 100 characters.");
+        assertThat(AreaName.locationProblem("Макени"))
+            .isEqualTo("Use English letters for the location. Accents such as é are fine.");
+        assertThat(AreaName.locationProblem("Makeni!"))
+            .isEqualTo("A location can only contain letters, numbers, spaces and the marks , . - ' /");
+        assertThat(AreaName.locationProblem("Makeni,,Road")).isEqualTo(AreaName.BAD_PUNCTUATION);
+        assertThat(AreaName.locationProblem("12345")).isEqualTo("Enter the location in words, e.g. Kabala Road, Makeni.");
+        assertThat(AreaName.normalizeLocation("  Kabala   Road ")).isEqualTo("Kabala Road");
+        assertThatThrownBy(() -> AreaName.normalizeLocation("12345"))
+            .isInstanceOf(InvalidFieldException.class)
+            .extracting("field").isEqualTo("location");
+    }
 }

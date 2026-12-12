@@ -33,6 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bloodlink.auth.dto.AuthResponse;
 import com.bloodlink.auth.dto.LoginRequest;
 import com.bloodlink.bloodbank.dto.BloodBankResponse;
+import com.bloodlink.common.FacilityName;
+import com.bloodlink.common.FacilityPhone;
 import com.bloodlink.common.PhoneNumber;
 import com.bloodlink.domain.AuditLog;
 import com.bloodlink.domain.BloodBank;
@@ -239,6 +241,39 @@ class AdminFacilityCreationIT {
             .andExpect(jsonPath("$.fieldErrors.name").exists())
             .andExpect(jsonPath("$.fieldErrors.location").exists())
             .andExpect(jsonPath("$.fieldErrors.contactPhone").exists());
+    }
+
+    /** Business Rule 45: each field meets its shared rule, every problem is reported at once, and nothing is created. */
+    @Test
+    void badValuesAreRefusedFieldByFieldAndNothingIsCreated() throws Exception {
+        String token = signIn(seed("System Administrator", Role.ADMIN));
+        long banksBefore = bloodBankRepository.count();
+
+        create(token, "/api/admin/blood-banks", facility("Blood Bank #1!", "12345", "076 900"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.name").value(FacilityName.HAS_SYMBOL))
+            .andExpect(jsonPath("$.fieldErrors.location").value("Enter the location in words, e.g. Kabala Road, Makeni."))
+            .andExpect(jsonPath("$.fieldErrors.contactPhone").value(FacilityPhone.DIGIT_COUNT));
+        create(token, "/api/admin/hospitals", facility("Makeni (Hospital", "Makeni", "076a900005"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.name").value(FacilityName.BAD_PUNCTUATION))
+            .andExpect(jsonPath("$.fieldErrors.location").doesNotExist())
+            .andExpect(jsonPath("$.fieldErrors.contactPhone").value(FacilityPhone.HAS_SYMBOL));
+
+        assertThat(bloodBankRepository.count()).isEqualTo(banksBefore);
+    }
+
+    /** A landline with an extension is kept exactly as typed, only its spacing tidied, never turned into +232. */
+    @Test
+    void theContactPhoneIsKeptAsTypedWithOnlyItsSpacingTidied() throws Exception {
+        String token = signIn(seed("System Administrator", Role.ADMIN));
+
+        create(token, "/api/admin/hospitals",
+                facility(uniqueName("Princess Christian Maternity Hospital (PCMH)").replace(")", "") + ")",
+                    "  Kabala   Road,  Makeni ", " (022)  223 344  ext. 12 "))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.location").value("Kabala Road, Makeni"))
+            .andExpect(jsonPath("$.contactPhone").value("(022) 223 344 ext. 12"));
     }
 
     // ---------- who may call it ----------

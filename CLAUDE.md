@@ -593,7 +593,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       untouched with a warning naming it rather than guessing at someone's number.
     - **Applies to `User.phone` only.** `BloodBank.contact_phone` and `Hospital.contact_phone` are
       display-only facility numbers — nothing compares them and nothing logs in with them — and
-      are deliberately left as entered.
+      are deliberately left as entered (since Business Rule 45 checked for shape by `FacilityPhone` and their
+      spacing tidied, but never converted to `+232`).
     - **Accounts written straight into the database must store the normalised form.** There is no
       self-registration path for HOSPITAL_STAFF, BLOOD_BANK_STAFF or ADMIN (Business Rules 8, 9),
       so a row inserted by hand in any other spelling cannot be signed into. `POST /api/admin/users`
@@ -870,15 +871,18 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Admin-only**, by SecurityConfig's existing `/api/admin/**` rule: any other role's token is a 403 in
       the filter chain, no token a 401.
     - **Name is unique within its type, case-insensitively.** V14 adds unique indexes on `lower(name)`
-      (`uq_blood_banks_name`, `uq_hospitals_name`); before storing, the service trims the name and collapses
-      runs of spaces (`AdminFacilityService.normaliseName`), so "holy  spirit BLOOD bank" is the same bank.
+      (`uq_blood_banks_name`, `uq_hospitals_name`); before storing, the service checks the name and tidies it,
+      trimming and collapsing runs of spaces (`AdminFacilityService.normaliseName` → Business Rule 45's `FacilityName`),
+      so "holy  spirit BLOOD bank" is the same bank.
       A clash is a **409 "A blood bank named "X" already exists."** (or "A hospital named …"), checked up front
       and also translated from the index's violation if two administrators race. A hospital *may* share a
       name with a blood bank — Holy Spirit is both. V14 refuses to run, naming the rows, if duplicates already
       exist, rather than guessing which one is real.
-    - **`contactPhone` is only required, never normalised.** It is a display-only facility number (Business
-      Rule 13 already excludes `contact_phone`), and a front-desk line may be a landline or carry an extension.
-      All three fields are `@NotBlank`, sized to their V1 columns (255 / 255 / 32).
+    - **`contactPhone` is checked but never converted.** It is a display-only facility number (Business
+      Rule 13 already excludes `contact_phone`), and a front-desk line may be a landline or carry an extension, so it
+      is kept as typed with only its spacing tidied. Each of the three fields meets its Business Rule 45 rule
+      (`@ValidFacilityField`, which also refuses a blank one): name at most 100 characters, location at most 100,
+      contact phone at most 32 (the column's width).
     - **A new blood bank needs no inventory seeding.** No stock batches are written:
       `InventoryService.listInventory` already reports all eight groups for every bank, filling a group
       with no batch as 0 units — Critical under Business Rule 3 — and the first "Add New Batch" or recorded
@@ -2472,12 +2476,31 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       account form check the name and email the same way (and the phone, in Create), and disable their button while either
       would be refused; Profile Settings points out a stored name from before this rule as soon as anything else is
       changed, since the server would refuse it. Continue with Google is unchanged and still inert (to be built later).
-    - Tested in `PersonNameTest`, `AreaNameTest`, `DonorAgeTest`, `AuthServiceTest` and `RegistrationValidationIT`;
-      the browser twins in `personName.test.js`, `areaName.test.js`, `donorAge.test.js`, `phoneNumber.test.js`,
-      `emailAddress.test.js` and `registration.test.js`, with the same cases as the server's tests.
+    - **New blood banks and hospitals (Business Rule 19), added the same month at the owner's request.** Each field of
+      `POST /api/admin/blood-banks` and `/api/admin/hospitals` meets a shared rule, through `@ValidFacilityField` on
+      `CreateFacilityPayload` (so every problem is reported together) and again in `AdminFacilityService`:
+      - **Name (`FacilityName`):** tidied as above; at most 100 characters; Latin letters (accents included), the digits
+        0-9 (real names carry them: "34 Military Hospital"), spaces and `. , - ' & ( )`; starts with a letter or number,
+        ends with a letter, number, full stop or closing bracket; never two of `. , - ' &` side by side; brackets in single
+        pairs around words ("Princess Christian Maternity Hospital (PCMH)"); at least three letters. Capitals as typed.
+        Uniqueness is unchanged (Business Rule 19).
+      - **Location (`AreaName.normalizeLocation`):** the donor's area rule above, worded for a location ("Enter the
+        location in words, e.g. Kabala Road, Makeni.") and reported on `location`.
+      - **Contact phone (`FacilityPhone`):** digits, spaces, a `+` only at the start and straight before a digit,
+        dashes between digits, brackets in pairs around digits ("(022)"), and optionally an extension after a space
+        ("ext. 12", "x12"); 8 to 15 digits before the extension; at most 32 characters. **Kept as typed, only its spacing
+        tidied** — never converted to `+232` (Business Rule 13 applies to sign-in numbers only).
+      - **Frontend:** the Admin Console's Create New form (`CreateFacilityForm`, logic `lib/facilityForm.js`, the
+        location's wording in `lib/areaName.js` `locationProblem`) shows a field's problem once it is left or Create is
+        pressed, the server's own answer first until that field changes, and keeps Create disabled until all three would
+        be accepted; it sends the tidied values (`facilityPayload`).
+    - Tested in `PersonNameTest`, `AreaNameTest`, `DonorAgeTest`, `FacilityNameTest`, `FacilityPhoneTest`,
+      `AuthServiceTest`, `AdminFacilityServiceTest`, `RegistrationValidationIT` and `AdminFacilityCreationIT`; the browser
+      twins in `personName.test.js`, `areaName.test.js`, `donorAge.test.js`, `phoneNumber.test.js`,
+      `emailAddress.test.js`, `registration.test.js` and `facilityForm.test.js`, with the same cases as the server's tests.
     - **Known limits:** names in other alphabets (Arabic, for example) are refused; a single-name person cannot register;
-      existing names, areas and emails that break these rules stay as they are until edited; the hospital and blood bank
-      forms (Business Rule 19) are not covered.
+      existing names, areas, emails, facility names, locations and phones that break these rules stay as they are (a
+      facility cannot be edited at all, Business Rule 19).
 
 ## Pending documentation updates (dissertation chapters — not acted on here)
 

@@ -7,6 +7,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bloodlink.admin.dto.CreateFacilityPayload;
 import com.bloodlink.audit.AuditLogService;
 import com.bloodlink.bloodbank.dto.BloodBankResponse;
+import com.bloodlink.common.AreaName;
+import com.bloodlink.common.FacilityName;
+import com.bloodlink.common.FacilityPhone;
 import com.bloodlink.domain.BloodBank;
 import com.bloodlink.domain.Hospital;
 import com.bloodlink.hospital.dto.HospitalResponse;
@@ -49,8 +52,8 @@ public class AdminFacilityService {
 
         BloodBank bank = new BloodBank();
         bank.setName(name);
-        bank.setLocation(payload.location().trim());
-        bank.setContactPhone(payload.contactPhone().trim());
+        bank.setLocation(AreaName.normalizeLocation(payload.location()));
+        bank.setContactPhone(FacilityPhone.normalize(payload.contactPhone()));
 
         BloodBank saved;
         try {
@@ -78,8 +81,8 @@ public class AdminFacilityService {
 
         Hospital hospital = new Hospital();
         hospital.setName(name);
-        hospital.setLocation(payload.location().trim());
-        hospital.setContactPhone(payload.contactPhone().trim());
+        hospital.setLocation(AreaName.normalizeLocation(payload.location()));
+        hospital.setContactPhone(FacilityPhone.normalize(payload.contactPhone()));
 
         Hospital saved;
         try {
@@ -95,10 +98,11 @@ public class AdminFacilityService {
     }
 
     /**
-     * Trims and collapses runs of whitespace, so an extra space cannot slip a duplicate name past the checks.
+     * The name as stored: checked by FacilityName (Business Rule 45, a 400 on "name") and tidied, which trims and
+     * collapses runs of whitespace, so an extra space cannot slip a duplicate name past the checks.
      */
     static String normaliseName(String raw) {
-        return raw.trim().replaceAll("\\s+", " ");
+        return FacilityName.normalize(raw);
     }
 
     private static ConflictException duplicate(String kind, String name) {

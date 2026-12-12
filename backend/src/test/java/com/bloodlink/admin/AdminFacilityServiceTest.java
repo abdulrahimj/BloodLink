@@ -85,7 +85,7 @@ class AdminFacilityServiceTest {
         when(bloodBankRepository.existsByNameIgnoreCase("Holy Spirit Blood Bank")).thenReturn(true);
 
         assertThatThrownBy(() -> service.createBloodBank(
-                new CreateFacilityPayload("Holy Spirit Blood Bank", "Makeni", "076"), admin()))
+                new CreateFacilityPayload("Holy Spirit Blood Bank", "Makeni", "076 900 111"), admin()))
             .isInstanceOf(ConflictException.class)
             .hasMessage("A blood bank named \"Holy Spirit Blood Bank\" already exists.");
 
@@ -100,7 +100,7 @@ class AdminFacilityServiceTest {
             .thenThrow(new DataIntegrityViolationException("uq_hospitals_name"));
 
         assertThatThrownBy(() -> service.createHospital(
-                new CreateFacilityPayload("Teko Hospital", "Makeni", "076"), admin()))
+                new CreateFacilityPayload("Teko Hospital", "Makeni", "076 900 111"), admin()))
             .isInstanceOf(ConflictException.class)
             .hasMessage("A hospital named \"Teko Hospital\" already exists.");
 

@@ -17,6 +17,10 @@ import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
 import { requiredEmailProblem } from "../lib/emailAddress.js";
 import { nameProblem } from "../lib/personName.js";
 import { livePhoneState, phoneProblem } from "../lib/phoneNumber.js";
+import {
+  FACILITY_NAME_MAX_LENGTH, FACILITY_PHONE_MAX_LENGTH, facilityFormProblems, facilityPayload,
+} from "../lib/facilityForm.js";
+import { AREA_MAX_LENGTH } from "../lib/areaName.js";
 import { tidyTypedText } from "../lib/typedText.js";
 import {
   OWN_ACCOUNT_NOTE, RESET_PASSWORD_HINT, TEMPORARY_PASSWORD_NOTE, manageAccountOptions,
@@ -2806,39 +2810,56 @@ function FacilitiesView({ kind, facilities, setFacilities, onViewStaff }) {
 }
 
 /**
- * The inline "Create New" form: three required fields, server messages shown by each field;
- * a duplicate name is a 409, and the phone is sent as typed.
+ * The inline "Create New" form: three required fields, each checked as it is filled in by the twins of the server's
+ * rules (Business Rule 45, lib/facilityForm.js): a field's problem shows once the box is left (or Create pressed), the
+ * server's own answer first until that box changes, and Create stays disabled until all three would be accepted.
+ * A duplicate name is still the server's 409; the phone is sent as typed, only its spacing tidied.
  */
 function CreateFacilityForm({ kind, onCancel, onCreated }) {
   const [form, setForm] = useState({ name: "", location: "", contactPhone: "" });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
+  // Boxes left at least once, and whether Create was pressed: a box's problem shows only after either.
+  const [touched, setTouched] = useState({});
+  const [submitted, setSubmitted] = useState(false);
   const nameRef = useRef(null);
 
   useEffect(() => { nameRef.current?.focus(); }, []);
 
+  const localProblems = facilityFormProblems(form);
+  const formReady = Object.keys(localProblems).length === 0;
+
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
+    setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
+  }
+
+  function touch(field) {
+    setTouched((current) => (current[field] ? current : { ...current, [field]: true }));
+  }
+
+  /** The server's answer first (until the box changes), then the browser's once the box has been left. */
+  function shown(field) {
+    if (fieldErrors[field]) return fieldErrors[field];
+    return touched[field] || submitted ? localProblems[field] ?? null : null;
   }
 
   function inputClass(field) {
-    return `ad-input${fieldErrors[field] ? " ad-input--bad" : ""}`;
+    return `ad-input${shown(field) ? " ad-input--bad" : ""}`;
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
     if (submitting) return;
+    setSubmitted(true);
+    if (!formReady) return;
 
     setSubmitting(true);
     setError(null);
     setFieldErrors({});
     try {
-      const created = await kind.create({
-        name: form.name.trim(),
-        location: form.location.trim(),
-        contactPhone: form.contactPhone.trim(),
-      });
+      const created = await kind.create(facilityPayload(form));
       onCreated(created);
     } catch (err) {
       setError(err.message);
@@ -2856,30 +2877,36 @@ function CreateFacilityForm({ kind, onCancel, onCreated }) {
           <label className="ad-label" htmlFor="ad-fac-name">Name</label>
           <input
             id="ad-fac-name" ref={nameRef} className={inputClass("name")} type="text" autoComplete="off"
-            placeholder={kind.namePlaceholder}
-            value={form.name} onChange={(e) => update("name", e.target.value)}
+            placeholder={kind.namePlaceholder} maxLength={FACILITY_NAME_MAX_LENGTH + 20}
+            aria-invalid={Boolean(shown("name"))} aria-describedby={shown("name") ? "ad-fac-name-err" : undefined}
+            value={form.name} onChange={(e) => update("name", e.target.value)} onBlur={() => touch("name")}
           />
-          {fieldErrors.name && <span className="ad-err">{fieldErrors.name}</span>}
+          {shown("name") && <span id="ad-fac-name-err" className="ad-err">{shown("name")}</span>}
         </div>
 
         <div className="ad-field">
           <label className="ad-label" htmlFor="ad-fac-location">Location</label>
           <input
             id="ad-fac-location" className={inputClass("location")} type="text" autoComplete="off"
-            placeholder="e.g. Kabala Road, Makeni"
-            value={form.location} onChange={(e) => update("location", e.target.value)}
+            placeholder="e.g. Kabala Road, Makeni" maxLength={AREA_MAX_LENGTH + 20}
+            aria-invalid={Boolean(shown("location"))}
+            aria-describedby={shown("location") ? "ad-fac-location-err" : undefined}
+            value={form.location} onChange={(e) => update("location", e.target.value)} onBlur={() => touch("location")}
           />
-          {fieldErrors.location && <span className="ad-err">{fieldErrors.location}</span>}
+          {shown("location") && <span id="ad-fac-location-err" className="ad-err">{shown("location")}</span>}
         </div>
 
         <div className="ad-field">
           <label className="ad-label" htmlFor="ad-fac-phone">Contact phone</label>
           <input
             id="ad-fac-phone" className={inputClass("contactPhone")} type="tel" autoComplete="off"
-            placeholder="e.g. 076 900 005"
+            placeholder="e.g. 076 900 005" maxLength={FACILITY_PHONE_MAX_LENGTH + 8}
+            aria-invalid={Boolean(shown("contactPhone"))}
+            aria-describedby={shown("contactPhone") ? "ad-fac-phone-err" : undefined}
             value={form.contactPhone} onChange={(e) => update("contactPhone", e.target.value)}
+            onBlur={() => touch("contactPhone")}
           />
-          {fieldErrors.contactPhone && <span className="ad-err">{fieldErrors.contactPhone}</span>}
+          {shown("contactPhone") && <span id="ad-fac-phone-err" className="ad-err">{shown("contactPhone")}</span>}
         </div>
       </div>
 
@@ -2887,7 +2914,10 @@ function CreateFacilityForm({ kind, onCancel, onCreated }) {
         <button type="button" className="ad-dialog-cancel" onClick={onCancel} disabled={submitting}>
           Cancel
         </button>
-        <button type="submit" className="ad-dialog-confirm ad-dialog-confirm--go" disabled={submitting}>
+        <button
+          type="submit" className="ad-dialog-confirm ad-dialog-confirm--go" disabled={submitting || !formReady}
+          title={formReady ? undefined : "Fill in all three fields correctly to continue."}
+        >
           {submitting ? "Saving…" : `Create ${kind.noun}`}
         </button>
       </div>

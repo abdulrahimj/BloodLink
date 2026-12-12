@@ -1,23 +1,21 @@
 package com.bloodlink.admin.dto;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import com.bloodlink.common.ValidFacilityField;
+import com.bloodlink.common.ValidFacilityField.Field;
 
 /**
- * Payload for creating a blood bank or hospital (Business Rule 19); sizes match V1's columns.
- * contactPhone is only required, never normalised: it is display-only and may be a landline or carry an extension.
+ * Payload for creating a blood bank or hospital (Business Rule 19). Each field meets its shared rule (Business Rule
+ * 45): the name FacilityName, the location AreaName's location wording, the contact phone FacilityPhone. The phone is
+ * kept as entered (display only, a landline or an extension allowed), never converted as a person's phone is.
  */
 public record CreateFacilityPayload(
 
-    @NotBlank(message = "Name is required")
-    @Size(max = 255, message = "Name must be 255 characters or fewer")
+    @ValidFacilityField(Field.NAME)
     String name,
 
-    @NotBlank(message = "Location is required")
-    @Size(max = 255, message = "Location must be 255 characters or fewer")
+    @ValidFacilityField(Field.LOCATION)
     String location,
 
-    @NotBlank(message = "Contact phone is required")
-    @Size(max = 32, message = "Contact phone must be 32 characters or fewer")
+    @ValidFacilityField(Field.CONTACT_PHONE)
     String contactPhone
 ) {}
