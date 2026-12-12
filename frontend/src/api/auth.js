@@ -5,15 +5,26 @@ import { apiRequest } from './client.js';
 import { saveSession } from '../auth/session.js';
 
 /**
- * Registers a donor (User + Donor) without a token (public endpoint),
- * storing the returned session so the caller can go straight to the dashboard.
+ * Registers a donor (User + Donor) without a token (public endpoint), storing the returned session so the caller can
+ * go on to the dashboard. Answers { auth, recoveryKey }: the donor's first recovery key (Business Rule 46) is taken out
+ * of the answer before the session is stored, so it is never kept in the browser; the page shows it once.
  */
 export async function registerDonor(payload) {
-  const auth = await apiRequest('/api/auth/register', { method: 'POST', body: payload, auth: false });
+  const { recoveryKey, ...auth } = await apiRequest('/api/auth/register', { method: 'POST', body: payload, auth: false });
   // A brand-new account persists: there is no "remember me" on the sign-up screen,
   // and bouncing someone to the login form straight after registering is pointless.
   saveSession(auth, true);
-  return auth;
+  return { auth, recoveryKey };
+}
+
+/**
+ * POST /api/auth/recovery-key-reset (Business Rule 46), no token: sets a new password with the donor's recovery key.
+ * Answers { recoveryKey, createdAt }, the NEW key (the used one stops working). Signs nobody in: they sign in next.
+ */
+export function resetWithRecoveryKey({ phone, recoveryKey, newPassword }) {
+  return apiRequest('/api/auth/recovery-key-reset', {
+    method: 'POST', body: { phone, recoveryKey, newPassword }, auth: false,
+  });
 }
 
 /**

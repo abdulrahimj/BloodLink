@@ -1,5 +1,6 @@
 package com.bloodlink.auth;
 
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.bloodlink.auth.dto.AuthResponse;
 import com.bloodlink.auth.dto.LoginRequest;
 import com.bloodlink.auth.dto.RegisterRequest;
+import com.bloodlink.auth.dto.RegistrationResponse;
 import com.bloodlink.common.PhoneNumber;
 import com.bloodlink.ratelimit.AuthRateLimits;
 import com.bloodlink.ratelimit.ClientAddressResolver;
@@ -37,18 +39,18 @@ public class AuthController {
     }
 
     /**
-     * Creates a donor account (User + linked Donor) and returns a token;
-     * 201, with the same body shape as login. Only an account actually created counts towards the address's limit.
+     * Creates a donor account (User + linked Donor) and returns a token; 201, with login's body shape plus the donor's
+     * first recovery key (Business Rule 46), so no-store. Only an account actually created counts towards the limit.
      */
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(
+    public ResponseEntity<RegistrationResponse> register(
         @Valid @RequestBody RegisterRequest request,
         HttpServletRequest httpRequest
     ) {
         try (var attempt = rateLimits.beginRegistration(clientAddress.of(httpRequest))) {
-            AuthResponse response = authService.register(request);
+            RegistrationResponse response = authService.register(request);
             attempt.succeeded();
-            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+            return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(response);
         }
     }
 

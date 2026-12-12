@@ -28,7 +28,9 @@ public record AccountResponse(
     /** The profile photo's version (Business Rule 41), null when there is none. */
     Long avatarVersion,
     /** Whether this server accepts new photos: false on the public demo, where Profile Settings says so. */
-    boolean photoUploadsEnabled
+    boolean photoUploadsEnabled,
+    /** When the donor's recovery key was made (Business Rule 46); null when they have none (and for every other role). */
+    java.time.Instant recoveryKeyCreatedAt
 ) {
 
     /**
@@ -51,7 +53,8 @@ public record AccountResponse(
             hospital == null ? null : hospital.getName(),
             user.isMustChangePassword(),
             user.avatarVersion(),
-            photoUploadsEnabled
+            photoUploadsEnabled,
+            user.getRecoveryKeyCreatedAt()
         );
     }
 }

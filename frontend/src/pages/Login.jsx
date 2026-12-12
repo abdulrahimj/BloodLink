@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { getSupportContact, login, requestPasswordReset } from "../api/auth.js";
+import { getSupportContact, login, requestPasswordReset, resetWithRecoveryKey } from "../api/auth.js";
+import PasswordChecklist from "../components/PasswordChecklist.jsx";
 import PasswordVisibilityToggle from "../components/PasswordVisibilityToggle.jsx";
 import RateLimitNotice from "../components/RateLimitNotice.jsx";
+import RecoveryKeyCard from "../components/RecoveryKeyCard.jsx";
+import { liveRecoveryKeyProblem, recoveryResetProblems } from "../lib/recoveryKey.js";
 import { REQUEST_SENT_MESSAGE, phoneFieldProblem, telHref } from "../lib/passwordRequests.js";
 import { livePhoneState } from "../lib/phoneNumber.js";
 import { signInProblems } from "../lib/signIn.js";
@@ -150,11 +153,14 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
         .au-fact-lbl { font-size: clamp(9px, 1.3vh, 11.5px); color: rgba(255,255,255,.66); margin-top: 2px; font-weight: 500; }
 
         /* ===== FORM PANEL ===== */
+        /* The card is centred by its auto margins rather than by align-items, so a form taller than the window (the
+           recovery key form, Business Rule 46, on a short screen) scrolls from its top instead of being cut off. */
         .au-formside {
-          display: flex; align-items: center; justify-content: center;
+          display: flex; overflow-y: auto;
           padding: clamp(20px, 3.4vh, 40px) clamp(22px, 3vw, 56px);
           background: #F5F2FF;
         }
+        .au-formside > .au-form { margin: auto; }
         .au-form {
           width: 100%; max-width: 480px; margin: 0;
           padding: clamp(28px, 4vw, 48px);
@@ -244,6 +250,15 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
         .au-foot a { color: var(--red); font-weight: 700; text-decoration: none; }
         .au-foot a:hover { text-decoration: underline; }
         .au-support { font-size: clamp(11px, 1.55vh, 13.5px); color: #3D3D3D; margin: 0; }
+        /* Business Rule 46: the way to the recovery key form, and its new-password checklist. */
+        .au-recover-link {
+          display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 12px 0 14px; padding: 10px 12px;
+          border-radius: 10px; background: rgba(28,58,94,.06); color: var(--navy); font-size: 13.5px;
+        }
+        .au-recover-link svg { width: 16px; height: 16px; flex: 0 0 auto; }
+        .au-recover-link a { color: var(--red); font-weight: 700; text-decoration: none; }
+        .au-recover-link a:hover { text-decoration: underline; }
+        .au-checklist { margin-top: 8px; }
         .au-support a { color: var(--red); font-weight: 700; text-decoration: none; white-space: nowrap; }
 
         @media (max-width: 900px) {
@@ -339,7 +354,7 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
 
       {/* ================= FORM PANEL ================= */}
       <div className="au-formside">
-        {mode === "forgot" ? <ForgotPasswordForm /> : (
+        {mode === "forgot" ? <ForgotPasswordForm /> : mode === "recover" ? <RecoverWithKeyForm /> : (
         <form className="au-form" onSubmit={handleSubmit} noValidate>
           <h2 className="au-h">Welcome back</h2>
           <p className="au-p">Sign in to continue to your BloodLink account.</p>
@@ -492,6 +507,10 @@ function ForgotPasswordForm() {
       <p className="au-p">
         Enter the phone number you sign in with. An administrator will call that number to help you set a new password.
       </p>
+      {/* Business Rule 46: a donor with their recovery key needs nobody. */}
+      <p className="au-recover-link">
+        <KeyIcon /> Have a recovery key? <a href="#recover">Set a new password yourself</a>
+      </p>
 
       {sent ? (
         <>
@@ -538,6 +557,179 @@ function ForgotPasswordForm() {
   );
 }
 
+/**
+ * "Use my recovery key" (Business Rule 46): a donor sets a new password with the key they saved, without staff or an
+ * administrator. Phone (the sign-in format only, so an older number still recovers), key (look-alikes and wrong
+ * characters said at once, a short key once the box is left) and the new password twice, meeting Business Rule 30.
+ * A wrong key counts as a failed sign-in for that number, so the sign-in countdown is shared. On success the used key
+ * is gone: the NEW one is shown once, then Sign in.
+ */
+function RecoverWithKeyForm() {
+  const [form, setForm] = useState({ phone: "", recoveryKey: "", newPassword: "", confirmPassword: "" });
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [touched, setTouched] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+  // The server's answer about a box, shown until that box changes; the banner for anything not about one box.
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [error, setError] = useState(null);
+  const [sending, setSending] = useState(false);
+  // The new key after a successful reset, only in this state.
+  const [done, setDone] = useState(null);
+
+  // The lock a wrong key counts towards is sign-in's, per number (Business Rule 34), so the two forms share its wait.
+  const countdown = useRateLimitCountdown(countdownKey(SIGN_IN_FORM, form.phone));
+
+  const problems = recoveryResetProblems(form);
+  const ready = Object.keys(problems).length === 0;
+  const finished = (field) => Boolean(touched[field] || submitted);
+
+  /** The server's answer first, then the live check, then (once the box is left or Send pressed) the form's check. */
+  function shown(field) {
+    if (fieldErrors[field]) return fieldErrors[field];
+    if (field === "phone" && form.phone.trim()) {
+      return livePhoneState(form.phone, { finished: finished("phone") }).message ?? (finished("phone") ? problems.phone ?? null : null);
+    }
+    if (field === "recoveryKey") return liveRecoveryKeyProblem(form.recoveryKey, { finished: finished("recoveryKey") });
+    return finished(field) ? problems[field] ?? null : null;
+  }
+
+  function update(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+    setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
+  }
+  const leave = (field) => () => setTouched((current) => ({ ...current, [field]: true }));
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (sending || countdown.waiting) return;
+    setSubmitted(true);
+    if (!ready) return;
+
+    setError(null);
+    setFieldErrors({});
+    countdown.dismiss();
+    setSending(true);
+    try {
+      const answer = await resetWithRecoveryKey({
+        phone: form.phone.trim(), recoveryKey: form.recoveryKey, newPassword: form.newPassword,
+      });
+      // The server cleared this number's lock; the passwords leave the page's state at once.
+      clearSignInCountdowns();
+      setForm((current) => ({ ...current, newPassword: "", confirmPassword: "", recoveryKey: "" }));
+      setDone(answer);
+    } catch (err) {
+      // Too many tries (429) becomes the countdown; a mismatch, a bad box or a suspended account is shown as written.
+      if (countdown.startFrom(err)) return;
+      const boxes = err.fieldErrors ?? {};
+      setFieldErrors(boxes);
+      setError(Object.keys(boxes).length > 0 ? null : err.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (done) {
+    return (
+      <div className="au-form">
+        <RecoveryKeyCard
+          recoveryKey={done.recoveryKey}
+          createdAt={done.createdAt}
+          title="Your new password is set"
+          intro={"Your old recovery key has been used and no longer works. Here is your new one: save it before you "
+            + "continue, then sign in with your new password. This is the only time it is shown."}
+          continueLabel="Go to sign in"
+          onContinue={() => { window.location.hash = "#login"; }}
+        />
+      </div>
+    );
+  }
+
+  const phoneError = shown("phone");
+  const keyError = shown("recoveryKey");
+  const passwordError = shown("newPassword");
+  const confirmError = shown("confirmPassword");
+
+  return (
+    <form className="au-form" onSubmit={handleSubmit} noValidate>
+      <h2 className="au-h">Use your recovery key</h2>
+      <p className="au-p">
+        Enter the phone number you sign in with and the recovery key you saved when you created your account, then
+        choose a new password.
+      </p>
+
+      <RateLimitNotice countdown={countdown} />
+      {!countdown.waiting && error && <div className="au-alert" role="alert">{error}</div>}
+
+      <div className="au-field">
+        <label className="au-label" htmlFor="au-rk-phone">Phone Number</label>
+        <div className="au-inwrap">
+          <PhoneIcon />
+          <input
+            id="au-rk-phone" className={`au-input${phoneError ? " au-input--bad" : ""}`} type="tel"
+            placeholder="076 900 005 or +232 76 900 005" autoComplete="tel" maxLength={20} value={form.phone}
+            aria-invalid={Boolean(phoneError)} aria-describedby={phoneError ? "au-rk-phone-err" : undefined}
+            onChange={(e) => update("phone", e.target.value)} onBlur={leave("phone")}
+          />
+        </div>
+        {phoneError && <span className="au-err" id="au-rk-phone-err">{phoneError}</span>}
+      </div>
+
+      <div className="au-field">
+        <label className="au-label" htmlFor="au-rk-key">Recovery key</label>
+        <div className="au-inwrap">
+          <KeyIcon />
+          <input
+            id="au-rk-key" className={`au-input${keyError ? " au-input--bad" : ""}`} type="text"
+            placeholder="K7MP-4QXD-9WRT" autoComplete="off" autoCapitalize="characters" spellCheck={false}
+            maxLength={20} value={form.recoveryKey}
+            aria-invalid={Boolean(keyError)} aria-describedby={keyError ? "au-rk-key-err" : undefined}
+            onChange={(e) => update("recoveryKey", e.target.value)} onBlur={leave("recoveryKey")}
+          />
+        </div>
+        {keyError && <span className="au-err" id="au-rk-key-err">{keyError}</span>}
+      </div>
+
+      <div className="au-field">
+        <label className="au-label" htmlFor="au-rk-new">New password</label>
+        <div className="au-inwrap">
+          <LockIcon />
+          <input
+            id="au-rk-new" className={`au-input au-input--password${passwordError ? " au-input--bad" : ""}`}
+            type={passwordVisible ? "text" : "password"} autoComplete="new-password" value={form.newPassword}
+            aria-invalid={Boolean(passwordError)} aria-describedby="au-rk-rules"
+            onChange={(e) => update("newPassword", e.target.value)} onBlur={leave("newPassword")}
+          />
+          <PasswordVisibilityToggle visible={passwordVisible} onVisibilityChange={setPasswordVisible} />
+        </div>
+        {passwordError && <span className="au-err">{passwordError}</span>}
+        <PasswordChecklist id="au-rk-rules" password={form.newPassword} className="au-checklist pwc-root--inline" />
+      </div>
+
+      <div className="au-field">
+        <label className="au-label" htmlFor="au-rk-confirm">Confirm new password</label>
+        <div className="au-inwrap">
+          <LockIcon />
+          <input
+            id="au-rk-confirm" className={`au-input${confirmError ? " au-input--bad" : ""}`}
+            type={passwordVisible ? "text" : "password"} autoComplete="new-password" value={form.confirmPassword}
+            aria-invalid={Boolean(confirmError)} aria-describedby={confirmError ? "au-rk-confirm-err" : undefined}
+            onChange={(e) => update("confirmPassword", e.target.value)} onBlur={leave("confirmPassword")}
+          />
+        </div>
+        {confirmError && <span className="au-err" id="au-rk-confirm-err">{confirmError}</span>}
+      </div>
+
+      <button type="submit" className="au-submit" aria-busy={sending} disabled={sending || countdown.waiting || !ready}>
+        {sending ? "Setting your password…" : "Set new password"}
+      </button>
+
+      <div className="au-foot">
+        No recovery key? <a href="#forgot">Ask an administrator</a> · <a href="#login">Back to sign in</a>
+      </div>
+    </form>
+  );
+}
+
 /* ================= ART ================= */
 function Watermark() {
   return (
@@ -554,6 +746,7 @@ function Watermark() {
 
 /* ================= ICONS ================= */
 function PhoneIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>); }
+function KeyIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14.5 8.5l2 2"/></svg>); }
 function LockIcon() { return (<svg viewBox="0 0 24 24" {...ICON}><rect x="3.5" y="10.5" width="17" height="11" rx="2.5"/><path d="M7.5 10.5V7a4.5 4.5 0 0 1 9 0v3.5"/></svg>); }
 function GoogleIcon() {
   return (

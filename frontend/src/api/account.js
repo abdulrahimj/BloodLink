@@ -26,6 +26,14 @@ export function changeMyPhone({ phone, currentPassword }) {
 }
 
 /**
+ * POST /api/users/me/recovery-key (Business Rule 46, donors only): a new recovery key, replacing any earlier one; the
+ * current password is required (a wrong one is a 401 on currentPassword that keeps the session). { recoveryKey, createdAt }.
+ */
+export function createMyRecoveryKey({ currentPassword }) {
+  return apiRequest('/api/users/me/recovery-key', { method: 'POST', body: { currentPassword } });
+}
+
+/**
  * PATCH /api/users/me/password: a wrong current password is a 401 on "currentPassword", which keeps the session.
  * Answers like sign-in; the fresh token is stored at once, since older ones stop working (Business Rule 32).
  */

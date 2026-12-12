@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bloodlink.auth.dto.AuthResponse;
 import com.bloodlink.auth.dto.LoginRequest;
 import com.bloodlink.auth.dto.RegisterRequest;
+import com.bloodlink.auth.dto.RegistrationResponse;
 import com.bloodlink.common.AreaName;
 import com.bloodlink.common.EmailAddress;
 import com.bloodlink.common.PersonName;
@@ -24,6 +25,7 @@ import com.bloodlink.domain.enums.AccountStatus;
 import com.bloodlink.domain.enums.BloodType;
 import com.bloodlink.domain.enums.Role;
 import com.bloodlink.donor.DonorAge;
+import com.bloodlink.recovery.RecoveryKeys;
 import com.bloodlink.repository.DonorRepository;
 import com.bloodlink.repository.UserRepository;
 import com.bloodlink.security.AuthenticatedUser;
@@ -72,7 +74,7 @@ public class AuthService {
      * accepted, and today's date recorded as when they were. Every check runs before anything is written.
      */
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public RegistrationResponse register(RegisterRequest request) {
         // Also the format gate: an unusable number is a 400 naming the phone field,
         // raised before any row is written, rather than an account nobody can sign into. A new number must also start
         // with a Sierra Leone mobile prefix (Business Rule 13).
@@ -103,8 +105,11 @@ public class AuthService {
         user.setEmail(email);
         user.setPhone(phone);
         // BCrypt: salted and deliberately slow, so the stored value is never reversible.
-        user.replacePassword(passwordEncoder.encode(request.password()), Instant.now());
+        Instant now = Instant.now(clock);
+        user.replacePassword(passwordEncoder.encode(request.password()), now);
         user.setRole(Role.DONOR);
+        // Business Rule 46: the donor's first recovery key, hashed like the password and readable only in this answer.
+        String recoveryKey = RecoveryKeys.issue(user, passwordEncoder, now);
         // Reassigned from save(): the generated UUID and created_at are only present
         // on the returned instance, and the token issued below needs the id.
         user = userRepository.save(user);
@@ -121,7 +126,8 @@ public class AuthService {
         // Business Rule 2 already reads as eligible.
         donorRepository.save(donor);
 
-        return AuthResponse.of(jwtService.issueToken(user), jwtService.getExpirySeconds(), user);
+        return RegistrationResponse.of(
+            AuthResponse.of(jwtService.issueToken(user), jwtService.getExpirySeconds(), user), recoveryKey);
     }
 
     /**

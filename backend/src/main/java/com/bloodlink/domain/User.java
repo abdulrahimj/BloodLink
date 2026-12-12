@@ -102,6 +102,23 @@ public class User {
     @JoinColumn(name = "hospital_id")
     private Hospital hospital;
 
+    /**
+     * The BCrypt hash of the donor's recovery key (Business Rule 46, V42), never the key; null when they have none.
+     * Donors only (V42's CHECK). Never sent to the browser.
+     */
+    @Column(name = "recovery_key_hash")
+    private String recoveryKeyHash;
+
+    /** When the recovery key was made; null exactly when there is none (V42's CHECK). */
+    @Column(name = "recovery_key_created_at")
+    private Instant recoveryKeyCreatedAt;
+
+    /** Replaces the recovery key's hash and its date together, so the two never disagree; the old key stops working. */
+    public void replaceRecoveryKey(String newKeyHash, Instant createdAt) {
+        this.recoveryKeyHash = newKeyHash;
+        this.recoveryKeyCreatedAt = createdAt;
+    }
+
     /** Stores a new password hash and when it was set, so tokens issued before it stop working (Business Rule 32). */
     public void replacePassword(String newPasswordHash, Instant changedAt) {
         this.passwordHash = newPasswordHash;

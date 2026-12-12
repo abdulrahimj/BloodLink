@@ -16,7 +16,7 @@ public final class PasswordChangeGate {
         "You must set your own password before you can use BloodLink. Change your temporary password to continue.";
 
     private static final Set<String> PUBLIC_PATHS = Set.of("/api/auth/login", "/api/auth/register", "/api/health",
-        "/api/auth/password-reset-requests", "/api/auth/support-contact");
+        "/api/auth/password-reset-requests", "/api/auth/support-contact", "/api/auth/recovery-key-reset");
 
     private PasswordChangeGate() {
     }

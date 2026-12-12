@@ -17,11 +17,13 @@ import { avatarCache } from './api/avatars.js';
 
 /**
  * Reads the current screen from the hash: empty is the landing page, '#register' register, '#forgot' the
- * "Forgot password?" form (Business Rule 33), anything else login.
+ * "Forgot password?" form (Business Rule 33), '#recover' the recovery key form (Business Rule 46), anything else login.
  */
 function readRoute() {
   if (window.location.hash === '#register') return 'register';
   if (window.location.hash === '#forgot') return 'forgot';
+  // Business Rule 46: a donor setting a new password with their recovery key.
+  if (window.location.hash === '#recover') return 'recover';
   if (window.location.hash === '') return 'landing';
   return 'login';
 }
@@ -127,7 +129,7 @@ export default function App() {
 
   return route === 'register'
     ? <Register onSignedIn={handleSignedIn} />
-    : <Login onSignedIn={handleSignedIn} notice={signInNotice} mode={route === 'forgot' ? 'forgot' : 'signin'} />;
+    : <Login onSignedIn={handleSignedIn} notice={signInNotice} mode={route === 'forgot' || route === 'recover' ? route : 'signin'} />;
 }
 
 /**

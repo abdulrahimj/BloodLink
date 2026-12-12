@@ -4,6 +4,7 @@ import FilterMenu from "../components/FilterMenu.jsx";
 import PasswordChecklist from "../components/PasswordChecklist.jsx";
 import PasswordVisibilityToggle from "../components/PasswordVisibilityToggle.jsx";
 import RateLimitNotice from "../components/RateLimitNotice.jsx";
+import RecoveryKeyCard from "../components/RecoveryKeyCard.jsx";
 import { dateOfBirthBounds, todayUtc } from "../lib/donorAge.js";
 import { livePhoneState } from "../lib/phoneNumber.js";
 import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
@@ -59,6 +60,9 @@ export default function Register({ onSignedIn }) {
   // The server's own refusals, by field, shown until that field changes.
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  // Once the account exists: the session and the donor's first recovery key (Business Rule 46), shown before the
+  // dashboard opens. Only in this state, never stored, so it is gone once they continue.
+  const [created, setCreated] = useState(null);
   // Fields the donor has left at least once, and whether Create was pressed: a problem shows only after either.
   const [touched, setTouched] = useState({});
   const [submitted, setSubmitted] = useState(false);
@@ -109,7 +113,7 @@ export default function Register({ onSignedIn }) {
     setSubmitting(true);
 
     try {
-      const auth = await registerDonor({
+      const { auth, recoveryKey } = await registerDonor({
         // Tidied as the server tidies (spaces collapsed); the server judges and tidies again.
         fullName: tidyTypedText(form.fullName),
         phone: form.phone.trim(),
@@ -126,7 +130,10 @@ export default function Register({ onSignedIn }) {
         // Only ever true here (the button needs the box ticked); the server records today's date as when.
         acceptedTerms: agreed,
       });
-      onSignedIn?.(auth);
+      // The key first: the dashboard opens when they say they have saved it. With no key in the answer (an older
+      // server), straight on as before.
+      if (recoveryKey) setCreated({ auth, recoveryKey, createdAt: new Date().toISOString() });
+      else onSignedIn?.(auth);
     } catch (err) {
       // Too many accounts (429) becomes the countdown. Anything else (409, 400) is shown verbatim, once:
       // the banner is skipped when a field already shows the same sentence.
@@ -345,6 +352,19 @@ export default function Register({ onSignedIn }) {
       </div>
 
       <div className="au-formside">
+        {created ? (
+          <div className="au-form">
+            <RecoveryKeyCard
+              recoveryKey={created.recoveryKey}
+              createdAt={created.createdAt}
+              title="Your account is ready"
+              intro={"Save this recovery key before you continue. If you ever forget your password, it lets you set a new "
+                + "one yourself from the Sign in page, without waiting for anyone. This is the only time it is shown."}
+              continueLabel="Continue to my dashboard"
+              onContinue={() => onSignedIn?.(created.auth)}
+            />
+          </div>
+        ) : (
         <form className="au-form" onSubmit={handleSubmit} noValidate>
           <h2 className="au-h">Create your account</h2>
           <p className="au-p">Join Makeni City's voluntary blood donor register.</p>
@@ -520,6 +540,7 @@ export default function Register({ onSignedIn }) {
             Already have an account? <a href="#login">Sign in</a>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

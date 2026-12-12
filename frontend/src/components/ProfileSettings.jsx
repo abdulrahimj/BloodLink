@@ -10,6 +10,8 @@ import {
 } from "../lib/phoneChange.js";
 import { livePhoneState } from "../lib/phoneNumber.js";
 import PasswordChecklist from "./PasswordChecklist.jsx";
+import RecoveryKeyDialog from "./RecoveryKeyDialog.jsx";
+import { recoveryKeyStatusLine } from "../lib/recoveryKey.js";
 import Avatar from "./Avatar.jsx";
 import PhotoEditorDialog from "./PhotoEditorDialog.jsx";
 import { onPhotoChange } from "../api/avatars.js";
@@ -80,7 +82,10 @@ export default function ProfileSettings({ onUserUpdated }) {
               onUserUpdated?.({ phone: saved.phone });
             }}
           />
-          <PasswordSection />
+          <PasswordSection
+            account={account}
+            onRecoveryKeyMade={(createdAt) => setAccount((current) => ({ ...current, recoveryKeyCreatedAt: createdAt }))}
+          />
         </div>
       )}
     </div>
@@ -375,7 +380,10 @@ function CurrentPhone({ phone }) {
  * Change password: current password first (so an open session can't lock the owner out), then the new one twice.
  * A wrong current password is a field 401 that keeps the session; the confirm field is checked only here.
  */
-function PasswordSection() {
+function PasswordSection({ account, onRecoveryKeyMade }) {
+  // Business Rule 46: a donor's recovery key, made again here (lost, or never made before keys existed).
+  const [keyDialogOpen, setKeyDialogOpen] = useState(false);
+  const isDonor = account?.role === "DONOR";
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -469,13 +477,28 @@ function PasswordSection() {
           <FooterStatus
             error={error}
             ok={changed ? "Password changed. You stay signed in here; other devices must sign in again." : null}
-            note=""
+            note={isDonor ? (
+              // In the footer's quiet space, so the page keeps its height (it fits 1100×720 without scrolling).
+              <span className="rk-status">
+                {recoveryKeyStatusLine(account.recoveryKeyCreatedAt)}
+                <button type="button" className="rk-status-link" onClick={() => setKeyDialogOpen(true)}>
+                  {account.recoveryKeyCreatedAt ? "Make a new key" : "Make one"}
+                </button>
+              </span>
+            ) : ""}
           />
           <button type="submit" className="ps-btn" disabled={saving || !meetsPasswordRule(newPassword)}>
             {saving ? "Updating…" : "Update password"}
           </button>
         </div>
       </form>
+      {keyDialogOpen && (
+        <RecoveryKeyDialog
+          hadKey={Boolean(account.recoveryKeyCreatedAt)}
+          onMade={onRecoveryKeyMade}
+          onClose={() => setKeyDialogOpen(false)}
+        />
+      )}
     </Section>
   );
 }

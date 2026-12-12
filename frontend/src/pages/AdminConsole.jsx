@@ -119,6 +119,8 @@ const AUDIT_ACTION = {
   SIGN_IN_LOCKED: { label: "Sign-in locked", tone: "ad-au-suspended" },
   REQUEST_CANCELLED: { label: "Request cancelled", tone: "ad-au-cancelled" },
   AVATAR_REMOVED_BY_ADMIN: { label: "Photo removed", tone: "ad-au-edited" },
+  // Business Rule 46: a donor set a new password with their recovery key, so they are both actor and subject.
+  PASSWORD_RESET_WITH_RECOVERY_KEY: { label: "Reset with key", tone: "ad-au-edited" },
 };
 
 /** The line under an audit entry's subject: the account's role, the kind of facility, a stock batch or a phone number. */

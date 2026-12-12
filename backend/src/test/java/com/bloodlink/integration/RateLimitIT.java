@@ -29,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.bloodlink.auth.dto.LoginRequest;
 import com.bloodlink.common.PhoneNumber;
+import com.bloodlink.recovery.RecoveryKeys;
 import com.bloodlink.domain.AuditLog;
 import com.bloodlink.domain.User;
 import com.bloodlink.domain.enums.AccountStatus;
@@ -183,6 +184,29 @@ class RateLimitIT {
         login(donor.getPhone(), WRONG, address).andExpect(status().isUnauthorized());
 
         login(local, PASSWORD, address).andExpect(status().isTooManyRequests());
+    }
+
+    /**
+     * Business Rule 46: a wrong recovery key is a failed sign-in for that number, so keys and passwords share the three
+     * tries, and once locked even the right key is refused until the lock ends.
+     */
+    @Test
+    void wrongRecoveryKeysAndWrongPasswordsShareTheNumbersThreeTries() throws Exception {
+        User donor = seed(Role.DONOR);
+        String key = RecoveryKeys.issue(donor, passwordEncoder, clock.instant());
+        userRepository.saveAndFlush(donor);
+        String address = uniqueAddress();
+
+        login(donor.getPhone(), WRONG, address).andExpect(status().isUnauthorized());
+        login(donor.getPhone(), WRONG, address).andExpect(status().isUnauthorized());
+        recover(donor.getPhone(), "K7MP-4QXD-9WRT", address).andExpect(status().isUnauthorized());
+
+        recover(donor.getPhone(), key, address)
+            .andExpect(status().isTooManyRequests())
+            .andExpect(header().exists("Retry-After"));
+        // Nothing was changed by the refused attempt: the old password still works once the lock ends.
+        clock.advance(Duration.ofMinutes(16));
+        login(donor.getPhone(), PASSWORD, address).andExpect(status().isOk());
     }
 
     @Test
@@ -404,6 +428,13 @@ class RateLimitIT {
         return mockMvc.perform(from(address, post("/api/auth/login"))
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(new LoginRequest(phone, password))));
+    }
+
+    private ResultActions recover(String phone, String key, String address) throws Exception {
+        return mockMvc.perform(from(address, post("/api/auth/recovery-key-reset"))
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(
+                java.util.Map.of("phone", phone, "recoveryKey", key, "newPassword", "Fresh-start-Makeni-2027"))));
     }
 
     private ResultActions forgot(String phone, String address, String... forwardedFor) throws Exception {

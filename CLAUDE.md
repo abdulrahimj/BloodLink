@@ -113,6 +113,8 @@ implement this system — reuse and wire them, don't rebuild from scratch.**
 | must_change_password | boolean, not null, default false — added in V25 (Business Rule 27). True while the password is one someone else set (an administrator's creation, or the first-administrator bootstrap); the account can then only read its own account and change its password. Cleared by that change. Existing accounts and self-registered donors are false. |
 | password_changed_at | timestamp, nullable — added in V29 (Business Rule 32). When the password was last set or changed; a token issued in an earlier second is refused. NULL (every account untouched since V29) means no restriction. |
 | avatar_updated_at | timestamp, nullable — added in V37 (Business Rule 41). When the profile photo last changed, and its version; NULL exactly when there is no photo. |
+| recovery_key_hash | varchar(100), nullable — added in V42 (Business Rule 46). The BCrypt hash of the donor's recovery key; never the key. DONOR only (DB check `users_recovery_key_donor_only`); NULL for donors who registered before V42 and have not made one |
+| recovery_key_created_at | timestamp, nullable — added in V42. When the current key was made; set exactly when `recovery_key_hash` is (DB check `users_recovery_key_both_or_neither`) |
 
 ### Donor
 | field | type |
@@ -329,9 +331,9 @@ message template ("<bank> needs <group> donors. …"); later appeals are stamped
 | field | type |
 |---|---|
 | id | UUID, PK |
-| actor_user_id | UUID, FK -> User, nullable since V31 — the administrator who acted (for STOCK_WRITTEN_OFF, the blood bank staff member who discarded the units — never an administrator, Stage 3b; for DONOR_BLOOD_GROUP_UPDATED, the blood bank staff member who recorded the test). NULL exactly for SIGN_IN_LOCKED, which the system does (`audit_log_actor_absent_only_for_sign_in_lock`, Business Rule 34) |
-| action | enum: ACCOUNT_CREATED, ACCOUNT_EDITED, ACCOUNT_SUSPENDED, ACCOUNT_REACTIVATED, BLOOD_BANK_CREATED, HOSPITAL_CREATED (added in V14), STOCK_WRITTEN_OFF (added in V18; written by the write-off action since Stage 3), DONOR_BLOOD_GROUP_UPDATED (added in V26, Business Rule 28), ADMIN_PASSWORD_RESET (added in V28, Business Rule 31), PASSWORD_REQUEST_CLOSED (added in V30, Business Rule 33), SIGN_IN_LOCKED (added in V31, Business Rule 34), REQUEST_CANCELLED (added in V32, Business Rule 35), AVATAR_REMOVED_BY_ADMIN (added in V37, Business Rule 41) |
-| target_user_id | UUID, FK -> User, nullable since V14 — the account acted upon; set for the four ACCOUNT_ actions, for DONOR_BLOOD_GROUP_UPDATED (the donor's account) and for ADMIN_PASSWORD_RESET, PASSWORD_REQUEST_CLOSED and AVATAR_REMOVED_BY_ADMIN; on SIGN_IN_LOCKED, the account holding the number, or NULL for an unregistered one |
+| actor_user_id | UUID, FK -> User, nullable since V31 — the administrator who acted (for STOCK_WRITTEN_OFF, the blood bank staff member who discarded the units — never an administrator, Stage 3b; for DONOR_BLOOD_GROUP_UPDATED, the blood bank staff member who recorded the test; for PASSWORD_RESET_WITH_RECOVERY_KEY, the donor themselves, also its subject). NULL exactly for SIGN_IN_LOCKED, which the system does (`audit_log_actor_absent_only_for_sign_in_lock`, Business Rule 34) |
+| action | enum: ACCOUNT_CREATED, ACCOUNT_EDITED, ACCOUNT_SUSPENDED, ACCOUNT_REACTIVATED, BLOOD_BANK_CREATED, HOSPITAL_CREATED (added in V14), STOCK_WRITTEN_OFF (added in V18; written by the write-off action since Stage 3), DONOR_BLOOD_GROUP_UPDATED (added in V26, Business Rule 28), ADMIN_PASSWORD_RESET (added in V28, Business Rule 31), PASSWORD_REQUEST_CLOSED (added in V30, Business Rule 33), SIGN_IN_LOCKED (added in V31, Business Rule 34), REQUEST_CANCELLED (added in V32, Business Rule 35), AVATAR_REMOVED_BY_ADMIN (added in V37, Business Rule 41), PASSWORD_RESET_WITH_RECOVERY_KEY (added in V42, Business Rule 46) |
+| target_user_id | UUID, FK -> User, nullable since V14 — the account acted upon; set for the four ACCOUNT_ actions, for DONOR_BLOOD_GROUP_UPDATED (the donor's account) and for ADMIN_PASSWORD_RESET, PASSWORD_REQUEST_CLOSED, AVATAR_REMOVED_BY_ADMIN and PASSWORD_RESET_WITH_RECOVERY_KEY; on SIGN_IN_LOCKED, the account holding the number, or NULL for an unregistered one |
 | target_blood_bank_id | UUID, FK -> BloodBank, nullable — added in V14; set for BLOOD_BANK_CREATED only |
 | target_hospital_id | UUID, FK -> Hospital, nullable — added in V14; set for HOSPITAL_CREATED only |
 | target_batch_id | UUID, FK -> BloodInventoryBatch, nullable — added in V18; set for STOCK_WRITTEN_OFF only |
@@ -2548,6 +2550,63 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       existing names, areas, emails, facility names, locations and phones that break these rules stay as they are (a
       facility cannot be edited at all, Business Rule 19).
 
+46. **A donor gets a recovery key when they create their account, and with it can set a new password from the Sign in
+    page without staff or an administrator.** Added December 2026, the project owner's decision (chosen over security
+    questions, whose answers are often guessable or findable). Schema: `V42` (`users.recovery_key_hash`,
+    `users.recovery_key_created_at`, one audit action). Package `com.bloodlink.recovery` (`RecoveryKeys`,
+    `RecoveryKeyService`, `RecoveryKeyController`). **Donors only:** staff and administrators keep Business Rules 31
+    and 33 (an administrator's reset), and email or SMS recovery is later work.
+    - **The key:** 12 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no O or 0, no I, L or 1, since it is copied by
+      hand), drawn from a `SecureRandom`, shown `K7MP-4QXD-9WRT`. Typed back, spaces, hyphens and small letters are
+      ignored (`RecoveryKeys.normalize`); anything else is a 400 on `recoveryKey` ("Enter your 12-character recovery key,
+      like K7MP-4QXD-9WRT. Letters and numbers only."). **Only its BCrypt hash is stored**; the key itself is readable once,
+      in the answer that made it (`Cache-Control: no-store`), and appears in no log, audit entry or notification.
+    - **Made at registration:** `POST /api/auth/register` answers `RegistrationResponse`, the sign-in shape plus
+      `recoveryKey` (no-store). `AccountResponse.recoveryKeyCreatedAt` (on `GET /api/users/me`) says when the current key
+      was made, null when there is none.
+    - **Reset with the key: `POST /api/auth/recovery-key-reset` `{ phone, recoveryKey, newPassword }`, public**
+      (SecurityConfig and `PasswordChangeGate`'s public list). The phone through `PhoneNumber.normalize` (sign-in's 400;
+      not the mobile prefix list, so an older number still recovers), the key's shape, and the new password by Business
+      Rule 30, are checked first and count nothing. Then **it counts as a sign-in attempt for that number and address**
+      (`AuthRateLimits.beginSignIn`, Business Rule 34): a wrong key is a failed sign-in, so three wrong keys or passwords
+      in any mix lock the number for 15 minutes (a 429 with Retry-After), and a success clears the number's count. In one
+      transaction, the account row locked: the key is compared, **always with one BCrypt comparison** (a stand-in hash for
+      an unknown number, a non-donor or a donor with no key), and any of those is the same **401 with a field error on
+      `recoveryKey`**, "That phone number and recovery key don't match. Check both and try again.", so nothing tells a
+      registered number from an unregistered one; a suspended account with the right key is sign-in's 403. Then the
+      password is replaced (`User.replacePassword`, so every earlier session stops working, Business Rule 32, through
+      `PasswordChangedEvent`), a forced change is lifted (Business Rule 27: they chose this password), **a new key
+      replaces the used one** and is returned once as `{ recoveryKey, createdAt }` (no-store), and the reset is audited as
+      **PASSWORD_RESET_WITH_RECOVERY_KEY** with the donor as actor and subject ("Password reset with the account's recovery
+      key from the Sign in page. The key was used up and a new one issued."). Nobody is signed in: they sign in next.
+    - **A new key from Profile Settings: `POST /api/users/me/recovery-key` `{ currentPassword }`** → `{ recoveryKey,
+      createdAt }` (no-store), replacing any earlier key at once. DONOR only (403 for any other role, before the password is
+      read); a wrong current password is a 401 on `currentPassword` that keeps the session (Business Rule 16). For a lost
+      key, or a donor who registered before V42.
+    - **Frontend.** One panel shows a key wherever one is made, `components/RecoveryKeyCard.jsx` (styles
+      `recoveryKey.css`): the key large in a monospace face, Copy, Download (a .txt with the key and how to use it, never the
+      phone number), three plain rules (write it down, keep it private, it works once) and "I have written down or saved my
+      recovery key", which must be ticked before Continue. **Register** shows it in place of the form after Create account
+      ("Your account is ready"; Continue to my dashboard opens the portal); `api/auth.js` `registerDonor` takes the key out
+      of the answer before the session is stored, so it never reaches browser storage. **Sign in:** the "Forgot password?"
+      page offers "Have a recovery key? Set a new password yourself", opening `#recover` (`Login.jsx`
+      `RecoverWithKeyForm`): phone, key, new password with the checklist, and the password again; each box checked as it is
+      filled in (`lib/recoveryKey.js`, tested: a look-alike such as O or 1 is pointed out at once), Set new password
+      disabled until the form would be accepted, the sign-in countdown shared (`countdownKey(SIGN_IN_FORM, phone)`). After
+      success the panel shows the new key ("Your new password is set"), then Go to sign in. **Profile Settings** (donors):
+      the Password section's footer reads "Recovery key made on 12 Dec 2026." or "You don't have a recovery key yet." with
+      Make a new key / Make one, opening `components/RecoveryKeyDialog.jsx` (current password, then the panel; it closes only
+      with Done once the key shows). The Audit Log labels the action "Reset with key" (amber). Sign in's form side now
+      scrolls when a form is taller than the window, rather than cutting it off.
+    - Tested in `RecoveryKeysTest`, `RecoveryKeyIT` and `RateLimitIT`
+      (`wrongRecoveryKeysAndWrongPasswordsShareTheNumbersThreeTries`); the browser in `recoveryKey.test.js`.
+    - **Known limits:** someone holding both the phone number and the key can set a new password, which is the point, so
+      the key must be kept private; a donor who loses the key and forgets the password falls back to Business Rule 33's
+      administrator call-back; leaving or reloading the key screen loses that key (a new one can be made in Profile
+      Settings); the current-password check for a new key is not rate limited (as Business Rule 16's is not); SIGN_IN_LOCKED's
+      "after 3 failed attempts" now includes wrong keys; a waiting "Forgot password?" request is not closed by a reset with the
+      key (an administrator marks it done, as Business Rule 33 already says of a password changed by its holder).
+
 ## Pending documentation updates (dissertation chapters — not acted on here)
 
 The code and this file are the source of truth; these are the places the written chapters have
@@ -2626,10 +2685,14 @@ listed so nothing is forgotten when the chapters are next revised.
   `terms_accepted_on`; the registration use case now requires accepting the terms and an age of 18 to 65; the security
   and data-quality narrative: one shared rule per field on the server, a tested twin in the browser, invisible characters
   refused.
+- **Chapters 3, 4 and 5 — ERD, use cases and narrative for recovery keys (Business Rule 46, V42).** `User` gains
+  `recovery_key_hash` and `recovery_key_created_at`; registration now ends with the donor saving a recovery key; new donor
+  use cases "reset my password with my recovery key" and "make a new recovery key"; `audit_log` gains
+  PASSWORD_RESET_WITH_RECOVERY_KEY; the security narrative: only a hash stored, wrong keys counted as failed sign-ins.
 
 ## Actors (roles) and what each can do
 
-- **Donor** — view own profile/history/eligibility (the blood group as a blood bank recorded it, Business Rule 28), change their own sign-in phone number with their current password (Business Rule 16), accept donation appeals while eligible (Business Rule 25), book one donation visit at a time while eligible and cancel it (Business Rule 29), see every appeal they were sent on Donation Appeals with an unread count, and print a five-donation milestone certificate (Business Rule 40); see on their dashboard their recovery countdown and booked visit, appeals waiting, donations by year and highlights, donation trend, where they gave, how they answered appeals, and how much of their own blood group Makeni holds, citywide (Business Rule 42)
+- **Donor** — view own profile/history/eligibility (the blood group as a blood bank recorded it, Business Rule 28), change their own sign-in phone number with their current password (Business Rule 16), accept donation appeals while eligible (Business Rule 25), book one donation visit at a time while eligible and cancel it (Business Rule 29), see every appeal they were sent on Donation Appeals with an unread count, and print a five-donation milestone certificate (Business Rule 40); save a recovery key when they register and use it to set a new password themselves, or make a new one in Profile Settings (Business Rule 46); see on their dashboard their recovery countdown and booked visit, appeals waiting, donations by year and highlights, donation trend, where they gave, how they answered appeals, and how much of their own blood group Makeni holds, citywide (Business Rule 42)
 - **Hospital Staff** — change their own sign-in phone number with their current password (Business Rule 16), submit blood requests, track their hospital's requests including how many units have arrived and from which banks (Business Rule 20), cancel their hospital's open requests with a reason (Business Rule 35), look back over its finished requests on Request history (Business Rule 36), view live inventory across blood banks (read-only; per bank and group on Blood Availability), view a report of its own requests over a date range (Business Rule 38)
 - **Blood Bank/Lab Staff** — change their own sign-in phone number with their current password (Business Rule 16), manage own bank's inventory, batch by batch (each batch with its own expiry date; view their own bank's batches and each batch's history, and write units off a batch with a reason — Business Rule 24; every stock change — adding, writing off, recording donations, contributing — is theirs alone, Business Rule 8), contribute units to incoming requests or decline them (Business Rule 20), look back over the finished requests their bank contributed to or declined on Request history (Business Rule 36), send donation appeals and be told when a donor accepts one (Business Rule 25), be told daily of their bank's batches 7 days from expiry and of expired batches still to write off (Business Rule 26), view the roster of donors who have given at their own bank and each one's donation history there (Business Rule 21), set or correct any donor's blood group from a test — when recording a donation or by hand with a note (Business Rule 28), see their bank's upcoming booked donation visits and be told when one is booked or cancelled (Business Rule 29), view their own bank's stock, requests, donations and donors reports with CSV export (Business Rule 37); see on their dashboard their bank's usable stock per group with its alerts and appeal states, open requests, units issued to hospitals in all, donations, booked visits and donors, what needs attention, and twelve months of donations, units supplied, stock in and out and how they answered requests, answering requests and seeing visits on Requests & Visits (Business Rule 44)
 - **Administrator** — create staff and administrator accounts (Business Rule 14), add new blood banks and
@@ -2670,7 +2733,7 @@ listed so nothing is forgotten when the chapters are next revised.
     `DonorOptionalEmailIT`, `AdminFacilityCreationIT`, `PartialFulfilmentIT`, `DonorRosterIT`,
     `AdminUserSearchIT`, `ReportsIT`, `BatchStockSchemaIT`, `BatchStockCutoverIT`, `InventoryApiContractIT`,
     `BatchWriteOffIT`, `AdminStockLockoutIT`, `BatchExpiryNotificationIT`, `NotificationRecipientsIT`,
-    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`, `HospitalStockTrendIT`, `BankDashboardIT`, `BankStockTrendIT`, `RegistrationValidationIT`),
+    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`, `HospitalStockTrendIT`, `BankDashboardIT`, `BankStockTrendIT`, `RegistrationValidationIT`, `RecoveryKeyIT`),
     every one of which is `@Transactional` and rolls back everything it writes,
     so re-running them never leaves residue to clean up.
     Create it once with `createdb bloodlink_test`; Flyway builds the schema on first use like anywhere else.

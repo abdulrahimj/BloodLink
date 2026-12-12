@@ -249,6 +249,17 @@ public class GlobalExceptionHandler {
      * A wrong current password on a password change (Business Rule 16): 401 keyed to "currentPassword",
      * which lets the frontend tell it from an expired session and keep the user signed in.
      */
+    /** A phone number and recovery key that do not match (Business Rule 46): 401 on recoveryKey, revealing nothing more. */
+    @ExceptionHandler(RecoveryKeyMismatchException.class)
+    public ResponseEntity<ApiError> handleRecoveryKeyMismatch(RecoveryKeyMismatchException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiError.of(
+            HttpStatus.UNAUTHORIZED.value(),
+            "Unauthorized",
+            ex.getMessage(),
+            Map.of("recoveryKey", ex.getMessage())
+        ));
+    }
+
     @ExceptionHandler(IncorrectCurrentPasswordException.class)
     public ResponseEntity<ApiError> handleIncorrectCurrentPassword(IncorrectCurrentPasswordException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiError.of(
