@@ -2476,6 +2476,13 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       account form check the name and email the same way (and the phone, in Create), and disable their button while either
       would be refused; Profile Settings points out a stored name from before this rule as soon as anything else is
       changed, since the server would refuse it. Continue with Google is unchanged and still inert (to be built later).
+      **The Manage box's Details section (Business Rule 17)** does the same for what it edits (`AccountDetailsForm`, logic
+      `lib/manageAccount.js` `accountDetailsProblems`, `accountDetailsChanged`, `newPhoneNote`, tested): the phone by the
+      sign-in phone rule as it is typed, with "They will sign in with +232 77 123 456 from their next sign-in." in green
+      under a whole new number; the facility the role uses required (the server's own sentence); Save disabled until a
+      real change would be accepted, their own number typed another way being no change. The server already judged both
+      (`PhoneNumber.normalize`, `assignFacility`); `AdminEditAndAuditLogIT` now also proves a malformed number is
+      refused with nothing changed or recorded.
     - **New blood banks and hospitals (Business Rule 19), added the same month at the owner's request.** Each field of
       `POST /api/admin/blood-banks` and `/api/admin/hospitals` meets a shared rule, through `@ValidFacilityField` on
       `CreateFacilityPayload` (so every problem is reported together) and again in `AdminFacilityService`:

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 
 import {
   manageAccountOptions, resetConfirmationText, suspendConfirmationText, facilityMoveSummary, removePhotoConfirmationText,
+  accountDetailsProblems, accountDetailsChanged, newPhoneNote, DETAILS_MESSAGES,
 } from './manageAccount.js';
+import { PHONE_MESSAGE } from './phoneNumber.js';
 
 const ME = 'admin-me';
 const account = (overrides) => ({ id: 'u1', fullName: 'Aminata Sesay', phone: '+23276900005', role: 'DONOR',
@@ -56,4 +58,39 @@ test('the confirmations name the account and say what happens', () => {
   assert.equal(resetConfirmationText(account()),
     'Reset the password for Aminata Sesay (+23276900005)? Their current password will stop working.');
   assert.match(suspendConfirmationText(account()), /^Suspend Aminata Sesay \(\+23276900005\)\? They will be signed out/);
+});
+
+test('the details form checks the phone with the sign-in rule and requires the facility the role uses', () => {
+  const nurse = account({ role: 'HOSPITAL_STAFF', hospitalId: 'h1' });
+  const clerk = account({ role: 'BLOOD_BANK_STAFF', bloodBankId: 'b1' });
+  assert.deepEqual(accountDetailsProblems(nurse, { phone: '076 900 005', hospitalId: 'h1' }), {});
+  assert.deepEqual(accountDetailsProblems(account(), { phone: '+232 76 900 006' }), {});
+  for (const phone of ['076', '076a900005', '076-900-005', '+44 20 7946 0958', '0769000051']) {
+    assert.deepEqual(accountDetailsProblems(account(), { phone }), { phone: PHONE_MESSAGE }, phone);
+  }
+  assert.deepEqual(accountDetailsProblems(account(), { phone: '  ' }), { phone: DETAILS_MESSAGES.phoneBlank });
+  assert.deepEqual(accountDetailsProblems(nurse, { phone: '076900005', hospitalId: '' }),
+    { hospitalId: DETAILS_MESSAGES.hospitalId });
+  assert.deepEqual(accountDetailsProblems(clerk, { phone: '076900005', bloodBankId: null }),
+    { bloodBankId: DETAILS_MESSAGES.bloodBankId });
+  // A donor or administrator never needs a facility.
+  assert.deepEqual(accountDetailsProblems(account({ role: 'ADMIN' }), { phone: '076900005' }), {});
+});
+
+test('their own number typed another way is not a change; a new number or facility is', () => {
+  const nurse = account({ role: 'HOSPITAL_STAFF', hospitalId: 'h1' });
+  for (const phone of ['+23276900005', '076900005', ' 076 900 005 ', '+232 76 900 005']) {
+    assert.equal(accountDetailsChanged(nurse, { phone, hospitalId: 'h1' }), false, phone);
+  }
+  assert.equal(accountDetailsChanged(nurse, { phone: '076900006', hospitalId: 'h1' }), true);
+  assert.equal(accountDetailsChanged(nurse, { phone: '076900005', hospitalId: 'h2' }), true);
+  assert.equal(accountDetailsChanged(nurse, { phone: '076', hospitalId: 'h1' }), true);
+  // A facility field the role does not use is never a change.
+  assert.equal(accountDetailsChanged(account(), { phone: '076900005', hospitalId: 'h9' }), false);
+});
+
+test('a whole new number shows what they will sign in with', () => {
+  assert.equal(newPhoneNote(account(), '077 123 456'), 'They will sign in with +232 77 123 456 from their next sign-in.');
+  assert.equal(newPhoneNote(account(), '076 900 005'), null);
+  assert.equal(newPhoneNote(account(), '077 12'), null);
 });

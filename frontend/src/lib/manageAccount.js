@@ -1,6 +1,9 @@
 /* BloodLink — the Admin Console's "Manage" box (Business Rule 31): which of its three sections an administrator may
    use on an account, and the box's wording. The server enforces every one of these rules anyway. */
 
+import { PHONE_MESSAGE, normalizePhone } from "./phoneNumber.js";
+import { formatPhoneForDisplay } from "./phoneDisplay.js";
+
 /** Shown on the signed-in administrator's own row instead of the password and status sections. */
 export const OWN_ACCOUNT_NOTE = "This is your own account. Change your phone number and password in Profile Settings. "
   + "You cannot suspend your own account.";
@@ -58,4 +61,46 @@ export function removePhotoConfirmationText(account) {
 export function suspendConfirmationText(account) {
   return `Suspend ${account.fullName} (${account.phone})? They will be signed out immediately and unable to sign in `
     + "until an administrator reactivates the account.";
+}
+
+/* ---------- Details: the phone and facility checks (Business Rules 17 and 45) ---------- */
+
+/** The server's own sentences for a staff account left without its facility (AdminUserService.assignFacility). */
+export const DETAILS_MESSAGES = {
+  phoneBlank: "Enter their phone number.",
+  hospitalId: "Choose the hospital this staff member works at.",
+  bloodBankId: "Choose the blood bank this staff member works at.",
+};
+
+/**
+ * Every problem in the Details form, keyed as the server's fieldErrors are; an empty object means it can be saved. The
+ * phone is judged by the sign-in phone rule (lib/phoneNumber.js, the twin of PhoneNumber.normalize, Business Rule 13);
+ * a hospital is required for hospital staff and a blood bank for blood bank staff (Business Rule 14's rule).
+ */
+export function accountDetailsProblems(account, { phone, hospitalId, bloodBankId }) {
+  const problems = {};
+  if (!String(phone ?? "").trim()) problems.phone = DETAILS_MESSAGES.phoneBlank;
+  else if (!normalizePhone(phone)) problems.phone = PHONE_MESSAGE;
+  if (account.role === "HOSPITAL_STAFF" && !hospitalId) problems.hospitalId = DETAILS_MESSAGES.hospitalId;
+  if (account.role === "BLOOD_BANK_STAFF" && !bloodBankId) problems.bloodBankId = DETAILS_MESSAGES.bloodBankId;
+  return problems;
+}
+
+/**
+ * Whether Save would change anything. The phone is compared as it would be stored, so their own number typed another
+ * way ("076 900 005" for +23276900005) is not a change; only the facility the role uses counts.
+ */
+export function accountDetailsChanged(account, { phone, hospitalId, bloodBankId }) {
+  const typed = normalizePhone(phone) ?? String(phone ?? "").trim();
+  if (typed !== account.phone) return true;
+  if (account.role === "HOSPITAL_STAFF" && (hospitalId || "") !== (account.hospitalId ?? "")) return true;
+  if (account.role === "BLOOD_BANK_STAFF" && (bloodBankId || "") !== (account.bloodBankId ?? "")) return true;
+  return false;
+}
+
+/** The green line under a whole new number: what they will sign in with from now on, grouped for reading. */
+export function newPhoneNote(account, phone) {
+  const normalized = normalizePhone(phone);
+  if (!normalized || normalized === account.phone) return null;
+  return `They will sign in with ${formatPhoneForDisplay(normalized)} from their next sign-in.`;
 }

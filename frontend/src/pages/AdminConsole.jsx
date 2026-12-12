@@ -23,6 +23,7 @@ import { tidyTypedText } from "../lib/typedText.js";
 import {
   OWN_ACCOUNT_NOTE, RESET_PASSWORD_HINT, TEMPORARY_PASSWORD_NOTE, manageAccountOptions,
   resetConfirmationText, suspendConfirmationText, facilityMoveSummary, REMOVE_PHOTO_HINT, removePhotoConfirmationText,
+  accountDetailsProblems, accountDetailsChanged, newPhoneNote,
 } from "../lib/manageAccount.js";
 import { getBloodBanks } from "../api/bloodBanks.js";
 import { getHospitals } from "../api/hospitals.js";
@@ -1270,6 +1271,9 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           background: #EEF2F7; border-radius: 8px; padding: 7px 10px; margin-top: 2px;
         }
         .ad-move::before { content: "→"; font-weight: 700; flex: 0 0 auto; }
+        /* The Manage box's line under a whole new phone number: what they will sign in with, in the success green. */
+        .ad-phone-ok { font-size: 13px; line-height: 1.4; color: var(--green, #1E7F45); font-weight: 500; }
+        .ad-phone-ok::before { content: "✓ "; font-weight: 700; }
         .ad-form-menu .ad-select.fm-trigger { font-size: 16px; font-weight: 400; line-height: normal; color: var(--ink); cursor: pointer; }
         .ad-form-menu .ad-select.fm-trigger:hover { border-color: #98A2B3; }
         .ad-form-menu .ad-select.fm-trigger[aria-expanded="true"],
@@ -2231,7 +2235,13 @@ function FacilityField({ id, label, placeholder, icon, account, facilities, curr
   );
 }
 
-/** The Manage box's Details section: phone and facility, pre-filled; Save enables only on a change. */
+/**
+ * The Manage box's Details section: phone and facility, pre-filled. Checked as it is filled in (Business Rule 45,
+ * lib/manageAccount.js): the phone by the sign-in phone rule, its wrong characters and extra digits as they are typed and
+ * an unfinished number once the box is left, with a green line naming a whole new number; the facility the role uses is
+ * required. The server's own answer shows first until that field changes. Save enables only on a real change (their own
+ * number typed another way is none) that would be accepted.
+ */
 function AccountDetailsForm({ account, banks, hospitals, onSaved }) {
   const needsHospital = account.role === "HOSPITAL_STAFF";
   const needsBank = account.role === "BLOOD_BANK_STAFF";
@@ -2243,19 +2253,40 @@ function AccountDetailsForm({ account, banks, hospitals, onSaved }) {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
+  // Whether the phone box has been left, and whether Save was pressed: an unfinished number is only an error after either.
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
-  const changed =
-    phone.trim() !== account.phone
-    || (needsHospital && hospitalId !== (account.hospitalId ?? ""))
-    || (needsBank && bloodBankId !== (account.bloodBankId ?? ""));
+  const values = { phone, hospitalId, bloodBankId };
+  const problems = accountDetailsProblems(account, values);
+  const changed = accountDetailsChanged(account, values);
+  const ready = Object.keys(problems).length === 0;
+  const phoneNote = newPhoneNote(account, phone);
+
+  /** The server's answer first (until the field changes), then the browser's. */
+  function shown(field) {
+    if (fieldErrors[field]) return fieldErrors[field];
+    if (field === "phone") {
+      const finished = phoneTouched || submitted;
+      return livePhoneState(phone, { finished }).message ?? (finished ? problems.phone ?? null : null);
+    }
+    // A missing facility shows once anything has changed, since Save stays disabled until it is chosen.
+    return submitted || changed ? problems[field] ?? null : null;
+  }
+
+  function clearServerError(field) {
+    setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
+  }
 
   function inputClass(base, field) {
-    return `${base}${fieldErrors[field] ? ` ${base}--bad` : ""}`;
+    return `${base}${shown(field) ? ` ${base}--bad` : ""}`;
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
     if (saving || !changed) return;
+    setSubmitted(true);
+    if (!ready) return;
 
     setSaving(true);
     setSaved(false);
@@ -2292,18 +2323,24 @@ function AccountDetailsForm({ account, banks, hospitals, onSaved }) {
         <label className="ad-label" htmlFor="ad-edit-phone">Phone number</label>
         <input
           id="ad-edit-phone" className={inputClass("ad-input", "phone")} type="tel"
-          autoComplete="off" placeholder="076 900 005 or +232 76 900 005"
-          value={phone} onChange={(e) => setPhone(e.target.value)}
+          autoComplete="off" placeholder="076 900 005 or +232 76 900 005" maxLength={20}
+          aria-invalid={Boolean(shown("phone"))} aria-describedby="ad-edit-phone-note"
+          value={phone}
+          onChange={(e) => { setPhone(e.target.value); setSaved(false); clearServerError("phone"); }}
+          onBlur={() => setPhoneTouched(true)}
         />
-        {fieldErrors.phone && <span className="ad-err">{fieldErrors.phone}</span>}
-        <span className="ad-hint">This is what they sign in with. Role cannot be changed here.</span>
+        {shown("phone") && <span className="ad-err">{shown("phone")}</span>}
+        {!shown("phone") && phoneNote
+          ? <span id="ad-edit-phone-note" className="ad-phone-ok" role="status">{phoneNote}</span>
+          : <span id="ad-edit-phone-note" className="ad-hint">This is what they sign in with. Role cannot be changed here.</span>}
       </div>
 
       {needsHospital && (
         <FacilityField
           id="ad-edit-hospital" label="Hospital" placeholder="Select a hospital…" icon={<HospitalIcon />}
           account={account} facilities={hospitals} currentId={account.hospitalId}
-          value={hospitalId} onChange={setHospitalId} error={fieldErrors.hospitalId}
+          value={hospitalId} onChange={(id) => { setHospitalId(id); setSaved(false); clearServerError("hospitalId"); }}
+          error={shown("hospitalId")}
         />
       )}
 
@@ -2311,12 +2348,13 @@ function AccountDetailsForm({ account, banks, hospitals, onSaved }) {
         <FacilityField
           id="ad-edit-bank" label="Blood bank" placeholder="Select a blood bank…" icon={<BankIcon />}
           account={account} facilities={banks} currentId={account.bloodBankId}
-          value={bloodBankId} onChange={setBloodBankId} error={fieldErrors.bloodBankId}
+          value={bloodBankId} onChange={(id) => { setBloodBankId(id); setSaved(false); clearServerError("bloodBankId"); }}
+          error={shown("bloodBankId")}
         />
       )}
 
       <div>
-        <button type="submit" className="ad-act ad-act--edit" disabled={saving || !changed}>
+        <button type="submit" className="ad-act ad-act--edit" disabled={saving || !changed || !ready}>
           {saving ? "Saving…" : "Save changes"}
         </button>
       </div>

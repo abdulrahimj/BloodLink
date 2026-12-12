@@ -123,6 +123,40 @@ class AdminEditAndAuditLogIT {
         assertThat(auditLogRepository.count()).isEqualTo(entriesBefore);
     }
 
+    /** Business Rule 45: the Manage box's phone is judged by the sign-in phone rule; a refusal changes and records nothing. */
+    @Test
+    void aMalformedPhoneIsRefusedWithTheSignInPhoneMessageAndNothingChanges() throws Exception {
+        User admin = seed("System Administrator", Role.ADMIN);
+        User target = seed("Target Account", Role.ADMIN);
+        String token = signIn(admin);
+        long entriesBefore = auditLogRepository.count();
+
+        for (String refused : new String[] {"076", "076a900005", "076-900-005", "+44 20 7946 0958", "0769000051", " "}) {
+            editDetails(token, target.getId(), Map.of("phone", refused))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.phone").exists());
+        }
+        editDetails(token, target.getId(), Map.of("phone", "076a900005"))
+            .andExpect(jsonPath("$.fieldErrors.phone").value(PhoneNumber.MESSAGE));
+
+        assertThat(userRepository.findById(target.getId()).orElseThrow().getPhone()).isEqualTo(target.getPhone());
+        assertThat(auditLogRepository.count()).isEqualTo(entriesBefore);
+    }
+
+    /** Their own number typed the other accepted way is not a change: 200, the number unchanged, nothing recorded. */
+    @Test
+    void theirOwnNumberTypedAnotherWayChangesNothing() throws Exception {
+        User admin = seed("System Administrator", Role.ADMIN);
+        User target = seed("Target Account", Role.ADMIN);
+        long entriesBefore = auditLogRepository.count();
+
+        editDetails(signIn(admin), target.getId(), Map.of("phone", "0" + target.getPhone().substring(4)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.phone").value(target.getPhone()));
+
+        assertThat(auditLogRepository.count()).isEqualTo(entriesBefore);
+    }
+
     @Test
     void theFacilityRuleFollowsTheAccountsExistingRole() throws Exception {
         User admin = seed("System Administrator", Role.ADMIN);
