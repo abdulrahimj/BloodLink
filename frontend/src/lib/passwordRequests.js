@@ -1,6 +1,8 @@
 /* BloodLink — "Forgot password?" (Business Rule 33): the Sign in form's wording, and the rules and wording of the
    Admin Console's Password requests page. The server enforces every rule again. */
 
+import { PHONE_MESSAGE, normalizePhone } from "./phoneNumber.js";
+
 /** Shown after every request, whatever the number: the server never says whether it is registered. */
 export const REQUEST_SENT_MESSAGE =
   "If this number is registered, an administrator will contact you. Keep your phone nearby.";
@@ -21,9 +23,15 @@ export function telHref(phone) {
   return digits ? `tel:${trimmed.startsWith("+") ? "+" : ""}${digits}` : null;
 }
 
-/** The phone field's own check before sending, the same as sign-in's: only that something was typed. */
+/**
+ * The "Forgot password?" phone field's check before sending (Business Rule 45): the sign-in phone rule (lib/phoneNumber.js,
+ * the twin of PhoneNumber.normalize, Business Rule 13), with the server's own message. It judges only what was typed, so,
+ * like the server's 400, it says nothing about whether the number is registered; a mistyped number is never sent, and
+ * so never spends one of the address's ten requests an hour (Business Rule 34).
+ */
 export function phoneFieldProblem(phone) {
-  return String(phone ?? "").trim() ? null : "Enter your phone number.";
+  if (!String(phone ?? "").trim()) return "Enter your phone number.";
+  return normalizePhone(phone) ? null : PHONE_MESSAGE;
 }
 
 /** "1 password reset request waiting." / "3 password reset requests waiting."; null when none. */

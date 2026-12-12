@@ -1752,7 +1752,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       entered, read by the public `GET /api/auth/support-contact` → `{ phone }` (null when empty). Documented in
       `application.properties.example`, `backend/.env.example` and DEPLOYMENT.md.
     - **Frontend.** Sign in's "Forgot password?" link (`#forgot`) swaps the form panel for `ForgotPasswordForm` (`Login.jsx`):
-      phone (only "something typed" is checked in the browser, as at sign-in) and Send request; afterwards always "If this
+      phone (checked as it is typed by the sign-in phone rule since Business Rule 45, `lib/passwordRequests.js` `phoneFieldProblem`
+      with `lib/phoneNumber.js`: wrong characters and extra digits at once, an unfinished number once the box is left, Send
+      request disabled until it is a whole number; it judges only what was typed, so it reveals no more than the server's
+      own 400, and a mistyped number never spends one of the address's ten requests) and Send request; afterwards always "If this
       number is registered, an administrator will contact you. Keep your phone nearby.", then "Or call BloodLink on <number>"
       (a tel: link) only when the support phone is set, and Back to sign in. The Admin Console gains a **Password requests**
       menu item with a red count badge after the words, on the same line (December 2026: the label never wraps; the admin

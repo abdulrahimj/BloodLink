@@ -3,6 +3,7 @@ import { getSupportContact, login, requestPasswordReset } from "../api/auth.js";
 import PasswordVisibilityToggle from "../components/PasswordVisibilityToggle.jsx";
 import RateLimitNotice from "../components/RateLimitNotice.jsx";
 import { REQUEST_SENT_MESSAGE, phoneFieldProblem, telHref } from "../lib/passwordRequests.js";
+import { livePhoneState } from "../lib/phoneNumber.js";
 import {
   FORGOT_PASSWORD_FORM,
   SIGN_IN_FORM,
@@ -399,7 +400,10 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
  */
 function ForgotPasswordForm() {
   const [phone, setPhone] = useState("");
+  // The server's own answer about the number, shown until the box changes.
   const [fieldError, setFieldError] = useState(null);
+  // Whether the box was left or Send tried: an unfinished number is only an error after either (Business Rule 45).
+  const [phoneTouched, setPhoneTouched] = useState(false);
   const [error, setError] = useState(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -423,7 +427,8 @@ function ForgotPasswordForm() {
 
     const problem = phoneFieldProblem(phone);
     setError(null);
-    setFieldError(problem);
+    setFieldError(null);
+    setPhoneTouched(true);
     countdown.dismiss();
     if (problem) return;
 
@@ -443,6 +448,13 @@ function ForgotPasswordForm() {
   }
 
   const supportHref = telHref(supportPhone);
+
+  // Business Rule 45: the number checked as it is typed by the sign-in phone rule. The server's answer first, then wrong
+  // characters and extra digits at once, then an unfinished or empty number once the box is left or Send is tried.
+  const phoneProblem = phoneFieldProblem(phone);
+  const shownPhoneError = fieldError
+    ?? livePhoneState(phone, { finished: phoneTouched }).message
+    ?? (phoneTouched ? phoneProblem : null);
 
   return (
     <form className="au-form" onSubmit={handleSubmit} noValidate>
@@ -468,19 +480,24 @@ function ForgotPasswordForm() {
               <PhoneIcon />
               <input
                 id="au-forgot-phone"
-                className={`au-input${fieldError ? " au-input--bad" : ""}`}
+                className={`au-input${shownPhoneError ? " au-input--bad" : ""}`}
                 type="tel"
-                placeholder="+232 76 000 000"
+                placeholder="076 900 005 or +232 76 900 005"
                 autoComplete="tel"
+                maxLength={20}
                 value={phone}
-                aria-invalid={Boolean(fieldError)}
-                aria-describedby={fieldError ? "au-forgot-phone-err" : undefined}
-                onChange={(e) => setPhone(e.target.value)}
+                aria-invalid={Boolean(shownPhoneError)}
+                aria-describedby={shownPhoneError ? "au-forgot-phone-err" : undefined}
+                onChange={(e) => { setPhone(e.target.value); setFieldError(null); }}
+                onBlur={() => { if (phone.trim()) setPhoneTouched(true); }}
               />
             </div>
-            {fieldError && <span className="au-err" id="au-forgot-phone-err">{fieldError}</span>}
+            {shownPhoneError && <span className="au-err" id="au-forgot-phone-err">{shownPhoneError}</span>}
           </div>
-          <button type="submit" className="au-submit" aria-busy={sending} disabled={sending || countdown.waiting}>
+          <button
+            type="submit" className="au-submit" aria-busy={sending}
+            disabled={sending || countdown.waiting || Boolean(phoneProblem)}
+          >
             {sending ? "Sending…" : "Send request"}
           </button>
         </>

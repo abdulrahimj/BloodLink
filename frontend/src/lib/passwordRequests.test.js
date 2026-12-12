@@ -5,6 +5,7 @@ import {
   MAX_NOTE_LENGTH, REQUEST_SENT_MESSAGE, badgeLabel, noteProblem, phoneFieldProblem, requestActions,
   resolutionLabel, telHref, waitingBannerText,
 } from './passwordRequests.js';
+import { PHONE_MESSAGE } from './phoneNumber.js';
 
 const ME = 'admin-me';
 const request = (overrides = {}) => ({
@@ -26,7 +27,13 @@ test('a tel: link keeps the digits and a leading plus, whatever the spacing', ()
 
 test('the phone field only needs something typed, as at sign-in', () => {
   assert.equal(phoneFieldProblem('  '), 'Enter your phone number.');
-  assert.equal(phoneFieldProblem('076900005'), null);
+  for (const phone of ['076900005', '076 900 005', '+23276900005', '+232 76 900 005']) {
+    assert.equal(phoneFieldProblem(phone), null, phone);
+  }
+  // The same malformed numbers as the server's PasswordResetRequestIT, refused with its message (Business Rule 45).
+  for (const phone of ['07690000', '076a900005', '076-900-005', '+44 20 7946 0958', '0769000051', '++23276900005']) {
+    assert.equal(phoneFieldProblem(phone), PHONE_MESSAGE, phone);
+  }
 });
 
 test('the banner and the badge count waiting requests, and vanish at zero', () => {

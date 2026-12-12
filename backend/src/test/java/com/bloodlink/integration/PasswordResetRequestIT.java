@@ -176,9 +176,12 @@ class PasswordResetRequestIT {
         assertThat(alerts(admin)).hasSize(2);
     }
 
+    /** The same malformed numbers frontend/src/lib/passwordRequests.test.js catches before sending (Business Rule 45). */
     @Test
     void aMalformedNumberIsTheSame400AsSignIn() throws Exception {
-        ask("07690000").andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.phone").exists());
+        for (String typed : new String[] {"07690000", "076a900005", "076-900-005", "+44 20 7946 0958", "0769000051", "++23276900005"}) {
+            ask(typed).andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.phone").value(PhoneNumber.MESSAGE));
+        }
     }
 
     // ---------- closing a request ----------
