@@ -17,7 +17,7 @@ import com.bloodlink.web.error.InvalidPhoneNumberException;
 class MobilePrefixesTest {
 
     @Test
-    void theListIsTheProjectOwnersFifteenPrefixesInTheFilesOrder() {
+    void theListIsTheProjectOwnersSixteenPrefixesInTheFilesOrder() {
         assertThat(MobilePrefixes.all()).containsExactly(
             java.util.Map.entry("072", "Orange"), java.util.Map.entry("073", "Orange"),
             java.util.Map.entry("074", "Orange"), java.util.Map.entry("075", "Orange"),
@@ -25,14 +25,14 @@ class MobilePrefixesTest {
             java.util.Map.entry("079", "Orange"),
             java.util.Map.entry("030", "Africell"), java.util.Map.entry("033", "Africell"),
             java.util.Map.entry("077", "Africell"), java.util.Map.entry("088", "Africell"),
-            java.util.Map.entry("099", "Africell"),
+            java.util.Map.entry("090", "Africell"), java.util.Map.entry("099", "Africell"),
             java.util.Map.entry("031", "Qcell"), java.util.Map.entry("032", "Qcell"), java.util.Map.entry("034", "Qcell"));
     }
 
     @ParameterizedTest
     @CsvSource({
         "+23276900005, Orange", "+23272000001, Orange", "+23279123456, Orange",
-        "+23230123456, Africell", "+23277123456, Africell", "+23288123456, Africell", "+23299123456, Africell",
+        "+23230123456, Africell", "+23277123456, Africell", "+23288123456, Africell", "+23290123456, Africell", "+23299123456, Africell",
         "+23231123456, Qcell", "+23234123456, Qcell",
     })
     void aListedPrefixNamesItsNetwork(String phone, String network) {
@@ -61,9 +61,15 @@ class MobilePrefixesTest {
         assertThat(PhoneNumber.normalize(typed)).startsWith("+232");
     }
 
-    @Test
-    void aNewNumberWithAListedPrefixIsStoredAsBefore() {
-        assertThat(PhoneNumber.normalizeNewNumber("030 123 456")).isEqualTo("+23230123456");
+    @ParameterizedTest
+    @CsvSource({
+        "030 123 456, +23230123456", "+232 30 123 456, +23230123456",
+        "090 123 456, +23290123456", "+232 90 123 456, +23290123456",
+        "031 123 456, +23231123456", "+232 31 123 456, +23231123456",
+    })
+    void aNewNumberWithAListedPrefixIsAcceptedTypedLocalOrInternational(String typed, String stored) {
+        // Internationally the prefix is the two digits after +232 without the 0: +232 31 is Qcell's 031.
+        assertThat(PhoneNumber.normalizeNewNumber(typed)).isEqualTo(stored);
     }
 
     @Test

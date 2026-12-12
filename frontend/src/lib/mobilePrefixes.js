@@ -6,7 +6,7 @@
 /** Each network and its prefixes in local form (0 and two digits), in the server file's order. */
 export const MOBILE_NETWORKS = [
   { network: "Orange", prefixes: ["072", "073", "074", "075", "076", "078", "079"] },
-  { network: "Africell", prefixes: ["030", "033", "077", "088", "099"] },
+  { network: "Africell", prefixes: ["030", "033", "077", "088", "090", "099"] },
   { network: "Qcell", prefixes: ["031", "032", "034"] },
 ];
 

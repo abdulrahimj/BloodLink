@@ -9,5 +9,5 @@
 # When a network adds a prefix, add it here AND in frontend/src/lib/mobilePrefixes.js: a browser test fails while the
 # two lists differ. Lines starting with # are notes.
 Orange: 072 073 074 075 076 078 079
-Africell: 030 033 077 088 099
+Africell: 030 033 077 088 090 099
 Qcell: 031 032 034

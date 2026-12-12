@@ -67,7 +67,9 @@ test('a new number with an unlisted prefix is refused as soon as the three digit
 });
 
 test('listed prefixes, Africell\'s 030 among them, are accepted as new numbers', () => {
-  for (const typed of ['030 123 456', '+232 31 123 456', '077123456', '099 000 111']) {
+  // Internationally the prefix is the two digits after +232 without the 0: +232 31 is Qcell's 031.
+  for (const typed of ['030 123 456', '+232 30 123 456', '090 123 456', '+232 90 123 456', '031 123 456',
+    '+232 31 123 456', '+23231123456', '077123456', '099 000 111']) {
     assert.equal(livePhoneState(typed, { newNumber: true }).status, 'valid', typed);
     assert.equal(phoneProblem(typed, { newNumber: true }), null, typed);
   }

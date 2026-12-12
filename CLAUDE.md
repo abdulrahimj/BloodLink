@@ -574,7 +574,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Since Business Rule 45 the browser has a tested twin, `lib/phoneNumber.js`, for checking as the donor types; the
       server's function still decides.**
     - **A NEW number must also start with a Sierra Leone mobile prefix** (December 2026, the project owner's list):
-      Orange 072 073 074 075 076 078 079, Africell 030 033 077 088 099, Qcell 031 032 034. The list is one file,
+      Orange 072 073 074 075 076 078 079, Africell 030 033 077 088 090 099, Qcell 031 032 034
+      (typed internationally the prefix is the two digits after +232 without the 0: +232 31 is Qcell's 031). The list is one file,
       `backend/src/main/resources/sierra-leone-mobile-prefixes.txt` (read once at startup by `MobilePrefixes`; a missing
       or malformed file, a prefix not of the form 0xx or one listed twice stops the start), with its browser twin
       `lib/mobilePrefixes.js`, which `mobilePrefixes.test.js` holds to the file: **a new prefix is added in both**.

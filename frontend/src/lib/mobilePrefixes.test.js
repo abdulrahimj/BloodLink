@@ -24,20 +24,20 @@ test('the browser list is the server file, network for network and prefix for pr
   assert.deepEqual(MOBILE_NETWORKS, readServerList());
 });
 
-test('the project owner\'s fifteen prefixes name their network', () => {
+test('the project owner\'s sixteen prefixes name their network', () => {
   const expected = {
     '072': 'Orange', '073': 'Orange', '074': 'Orange', '075': 'Orange', '076': 'Orange', '078': 'Orange', '079': 'Orange',
-    '030': 'Africell', '033': 'Africell', '077': 'Africell', '088': 'Africell', '099': 'Africell',
+    '030': 'Africell', '033': 'Africell', '077': 'Africell', '088': 'Africell', '090': 'Africell', '099': 'Africell',
     '031': 'Qcell', '032': 'Qcell', '034': 'Qcell',
   };
   for (const [prefix, network] of Object.entries(expected)) assert.equal(networkOfPrefix(prefix), network, prefix);
-  assert.equal(MOBILE_NETWORKS.flatMap(({ prefixes }) => prefixes).length, 15);
+  assert.equal(MOBILE_NETWORKS.flatMap(({ prefixes }) => prefixes).length, 16);
 });
 
 // The same cases as the server's MobilePrefixesTest.
 test('a stored number with a listed prefix has no problem; an unlisted one gets the sentence naming it', () => {
   for (const phone of ['+23276900005', '+23272000001', '+23279123456', '+23230123456', '+23277123456', '+23288123456',
-    '+23299123456', '+23231123456', '+23234123456']) {
+    '+23290123456', '+23299123456', '+23231123456', '+23234123456']) {
     assert.equal(mobilePrefixProblem(phone), null, phone);
   }
   for (const [phone, prefix] of [['+23271123456', '071'], ['+23222123456', '022'], ['+23280123456', '080'],
