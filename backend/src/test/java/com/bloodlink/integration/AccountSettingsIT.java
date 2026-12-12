@@ -396,6 +396,25 @@ class AccountSettingsIT {
         assertThat(userRepository.findById(admin.getId()).orElseThrow().getPhone()).isEqualTo(admin.getPhone());
     }
 
+    /** Business Rule 45: the same sign-in phone rule as registration; their own number typed the other way is "already yours". */
+    @Test
+    void aMalformedNumberIsRefusedWithTheSignInPhoneMessageAndNothingIsChangedOrRecorded() throws Exception {
+        User admin = seed("Isatu Bangura", Role.ADMIN);
+        String token = signIn(admin);
+
+        for (String refused : new String[] {"076", "077a123456", "077-123-456", "+44 20 7946 0958", "0771234567", "++23277123456"}) {
+            changePhone(token, refused, PASSWORD)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.phone").value(PhoneNumber.MESSAGE));
+        }
+        changePhone(token, "0" + admin.getPhone().substring(4), PASSWORD)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.phone").value("This is already your phone number."));
+
+        assertThat(userRepository.findById(admin.getId()).orElseThrow().getPhone()).isEqualTo(admin.getPhone());
+        assertThat(auditLogRepository.findByTargetIdOldestFirst(admin.getId())).isEmpty();
+    }
+
     @Test
     void aDonorChangesTheirOwnPhoneWithTheirPasswordAndSignsInWithTheNewOneOnly() throws Exception {
         String registeredAs = uniqueLocalPhone();

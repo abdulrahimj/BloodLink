@@ -6,8 +6,9 @@ import { nameProblem } from "../lib/personName.js";
 import { tidyTypedText } from "../lib/typedText.js";
 import { meetsPasswordRule, passwordProblem } from "../lib/passwordRules.js";
 import {
-  workplaceOf, workplaceNote, phoneChangeNote, phoneChangeProblems, phoneChangedMessage,
+  workplaceOf, workplaceNote, phoneChangeNote, phoneChangeProblems, phoneChangedMessage, newSignInPhoneNote,
 } from "../lib/phoneChange.js";
+import { livePhoneState } from "../lib/phoneNumber.js";
 import PasswordChecklist from "./PasswordChecklist.jsx";
 import Avatar from "./Avatar.jsx";
 import PhotoEditorDialog from "./PhotoEditorDialog.jsx";
@@ -245,6 +246,12 @@ function PhotoButton({ account, onSaved }) {
  * keeps the session and clears only that box; a malformed number, the same number or one in use is the server's
  * answer. Every session keeps working afterwards, so only the next sign-in uses the new number.
  */
+/**
+ * Change the sign-in phone (Business Rule 16's exception), checked as it is filled in (Business Rule 45,
+ * lib/phoneChange.js): the new number by the sign-in phone rule — wrong characters and extra digits as they are typed,
+ * an unfinished number or their own number once the box is left — with a green line naming a whole new number. The
+ * server's own answer shows first until that box changes. Change number enables once the form would be accepted.
+ */
 function PhoneSection({ account, onSaved }) {
   const [phone, setPhone] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -252,16 +259,35 @@ function PhoneSection({ account, onSaved }) {
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [savedMessage, setSavedMessage] = useState(null);
+  // Whether the number box has been left, and whether the form was sent: an unfinished number is only an error after either.
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const workplace = workplaceOf(account);
+
+  const problems = phoneChangeProblems({ phone, currentPassword }, account);
+  const ready = Object.keys(problems).length === 0;
+  const phoneNote = newSignInPhoneNote(phone, account);
+
+  /** The server's answer first (until the box changes), then the browser's. */
+  function shownPhoneError() {
+    if (fieldErrors.phone) return fieldErrors.phone;
+    const finished = phoneTouched || submitted;
+    return livePhoneState(phone, { finished }).message ?? (finished ? problems.phone ?? null : null);
+  }
+  function clearServerError(field) {
+    setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
+  }
+
+  const phoneError = shownPhoneError();
+  const passwordError = fieldErrors.currentPassword ?? (submitted ? problems.currentPassword ?? null : null);
 
   async function handleSubmit(event) {
     event.preventDefault();
     if (saving) return;
 
     setSavedMessage(null);
-    const problems = phoneChangeProblems({ phone, currentPassword });
-    if (Object.keys(problems).length > 0) {
-      setFieldErrors(problems);
+    setSubmitted(true);
+    if (!ready) {
       setError(null);
       return;
     }
@@ -274,6 +300,8 @@ function PhoneSection({ account, onSaved }) {
       const updated = await changeMyPhone({ phone: phone.trim(), currentPassword });
       setPhone("");
       setCurrentPassword("");
+      setPhoneTouched(false);
+      setSubmitted(false);
       setSavedMessage(phoneChangedMessage(updated.phone));
       onSaved(updated);
     } catch (err) {
@@ -301,24 +329,29 @@ function PhoneSection({ account, onSaved }) {
     >
       <form className="ps-card" onSubmit={handleSubmit} noValidate>
         <div className="ps-card-body ps-fields">
-          <Field label="New phone number" htmlFor="ps-new-phone" error={fieldErrors.phone}>
+          <Field
+            label="New phone number" htmlFor="ps-new-phone" error={phoneError} ok={phoneError ? null : phoneNote}
+          >
             <input
-              id="ps-new-phone" className={inputClass(fieldErrors.phone)} type="tel" autoComplete="tel"
-              placeholder="076 900 005 or +232 76 900 005"
-              value={phone} onChange={(e) => { setPhone(e.target.value); setSavedMessage(null); }}
+              id="ps-new-phone" className={inputClass(phoneError)} type="tel" autoComplete="tel" maxLength={20}
+              placeholder="076 900 005 or +232 76 900 005" aria-invalid={Boolean(phoneError)}
+              value={phone}
+              onChange={(e) => { setPhone(e.target.value); setSavedMessage(null); clearServerError("phone"); }}
+              onBlur={() => { if (phone.trim()) setPhoneTouched(true); }}
             />
           </Field>
-          <Field label="Current password" htmlFor="ps-phone-password" error={fieldErrors.currentPassword}>
+          <Field label="Current password" htmlFor="ps-phone-password" error={passwordError}>
             <input
-              id="ps-phone-password" className={inputClass(fieldErrors.currentPassword)} type="password"
-              autoComplete="current-password"
-              value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)}
+              id="ps-phone-password" className={inputClass(passwordError)} type="password"
+              autoComplete="current-password" aria-invalid={Boolean(passwordError)}
+              value={currentPassword}
+              onChange={(e) => { setCurrentPassword(e.target.value); clearServerError("currentPassword"); }}
             />
           </Field>
         </div>
         <div className="ps-actions">
           <FooterStatus error={error} ok={savedMessage} note={phoneChangeNote(account)} />
-          <button type="submit" className="ps-btn" disabled={saving || !phone.trim() || !currentPassword}>
+          <button type="submit" className="ps-btn" disabled={saving || !ready}>
             {saving ? "Changing…" : "Change number"}
           </button>
         </div>
@@ -447,12 +480,14 @@ function PasswordSection() {
 }
 
 /** A labelled input with its error underneath (only when there is one, so the rows stay compact). */
-function Field({ label, htmlFor, error, children }) {
+/** A labelled box with its error under it, or, when there is none, an optional green confirmation (`ok`). */
+function Field({ label, htmlFor, error, ok, children }) {
   return (
     <div className="ps-field">
       <label className="ps-label" htmlFor={htmlFor}>{label}</label>
       {children}
       {error && <span className="ps-err">{error}</span>}
+      {!error && ok && <span className="ps-ok" role="status">{ok}</span>}
     </div>
   );
 }
@@ -594,6 +629,9 @@ const STYLES = `
   .ps-input--bad, .ps-input--bad:hover { border-color: var(--red); }
   .ps-input--bad:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(200,16,46,.12); }
   .ps-err { font-size: 12px; color: var(--red); font-weight: 600; line-height: 1.35; }
+  /* Under a whole new sign-in number: what they will sign in with, in the success green with a tick. */
+  .ps-ok { font-size: 12px; color: var(--green, #1E7F45); font-weight: 600; line-height: 1.35; }
+  .ps-ok::before { content: "✓ "; }
 
   /* The password checklist, under the Password section's text: a short list that ticks as the new one is typed. */
   .ps-rules { margin-top: 12px; }

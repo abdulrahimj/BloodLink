@@ -2,8 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  workplaceOf, workplaceNote, phoneChangeNote, phoneChangeProblems, phoneChangedMessage,
+  workplaceOf, workplaceNote, phoneChangeNote, phoneChangeProblems, phoneChangedMessage, newSignInPhoneNote,
 } from './phoneChange.js';
+import { PHONE_MESSAGE } from './phoneNumber.js';
+
+const ME = { phone: '+23276900005', role: 'DONOR' };
 
 test('staff see their workplace beside the number; administrators and donors have none', () => {
   assert.deepEqual(workplaceOf({ role: 'HOSPITAL_STAFF', hospitalName: 'Holy Spirit Hospital' }),
@@ -27,13 +30,33 @@ test('the note beside the button suits who is changing it', () => {
   }
 });
 
-test('both boxes must be filled in; the number itself is left to the server', () => {
-  assert.deepEqual(phoneChangeProblems({ phone: '', currentPassword: '' }), {
+test('both boxes must be filled in', () => {
+  assert.deepEqual(phoneChangeProblems({ phone: '', currentPassword: '' }, ME), {
     phone: 'Enter your new phone number.', currentPassword: 'Enter your current password.',
   });
-  assert.deepEqual(phoneChangeProblems({ phone: '   ', currentPassword: 'x' }), { phone: 'Enter your new phone number.' });
-  // A malformed number passes here: Business Rule 13's one check is the server's.
-  assert.deepEqual(phoneChangeProblems({ phone: '0771', currentPassword: 'x' }), {});
+  assert.deepEqual(phoneChangeProblems({ phone: '   ', currentPassword: 'x' }, ME), { phone: 'Enter your new phone number.' });
+});
+
+test('the new number must meet the sign-in phone rule, with the server\'s message', () => {
+  for (const phone of ['0771', '077a123456', '077-123-456', '+44 20 7946 0958', '0771234567', '++23277123456']) {
+    assert.deepEqual(phoneChangeProblems({ phone, currentPassword: 'x' }, ME), { phone: PHONE_MESSAGE }, phone);
+  }
+  for (const phone of ['077123456', '077 123 456', '+23277123456', '+232 77 123 456']) {
+    assert.deepEqual(phoneChangeProblems({ phone, currentPassword: 'x' }, ME), {}, phone);
+  }
+});
+
+test('their own number, typed either way, is refused as the server refuses it', () => {
+  for (const phone of ['+23276900005', '076900005', '076 900 005', '+232 76 900 005']) {
+    assert.deepEqual(phoneChangeProblems({ phone, currentPassword: 'x' }, ME),
+      { phone: 'This is already your phone number.' }, phone);
+  }
+});
+
+test('a whole new number shows what they will sign in with', () => {
+  assert.equal(newSignInPhoneNote('077 123 456', ME), "You'll sign in with +232 77 123 456");
+  assert.equal(newSignInPhoneNote('076 900 005', ME), null);
+  assert.equal(newSignInPhoneNote('077 12', ME), null);
 });
 
 test('the confirmation shows the stored number grouped for reading', () => {

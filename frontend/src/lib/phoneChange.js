@@ -1,9 +1,18 @@
 /* BloodLink — any account holder changing their own sign-in phone number in Profile Settings (Business Rule 16's one
    exception: administrators first, then donors, hospital staff and blood bank staff, December 2026), always with
-   their current password. Only "something typed" is checked here: the number's format is the server's PhoneNumber.normalize
-   (Business Rule 13), one implementation, and the server decides everything else. */
+   their current password. The new number is checked as it is typed (Business Rule 45) by lib/phoneNumber.js, the twin of
+   the server's PhoneNumber.normalize (Business Rule 13); the server still decides, and alone knows whether another account
+   holds the number or the password is right. */
 
 import { formatPhoneForDisplay } from "./phoneDisplay.js";
+import { PHONE_MESSAGE, normalizePhone } from "./phoneNumber.js";
+
+/** The sentences, word for word the server's own (AccountService.changeMyPhone) where it has one. */
+export const PHONE_CHANGE_MESSAGES = {
+  phoneBlank: "Enter your new phone number.",
+  sameNumber: "This is already your phone number.",
+  passwordBlank: "Enter your current password.",
+};
 
 /** The workplace shown read-only beside the number: { label, name } for staff, null for administrators and donors. */
 export function workplaceOf(account) {
@@ -24,12 +33,26 @@ export function phoneChangeNote(account) {
     : "You stay signed in here. Use the new number the next time you sign in.";
 }
 
-/** The boxes left empty, as field errors under them; {} when both are filled in. */
-export function phoneChangeProblems({ phone, currentPassword }) {
+/**
+ * Every problem in the form, as field errors under the boxes; {} when it can be sent. The new number must meet the
+ * sign-in phone rule and differ from the account's own number however it is typed (076... or +232...); the current
+ * password must be typed (only the server can say whether it is right).
+ */
+export function phoneChangeProblems({ phone, currentPassword }, account) {
   const problems = {};
-  if (!phone?.trim()) problems.phone = "Enter your new phone number.";
-  if (!currentPassword) problems.currentPassword = "Enter your current password.";
+  const normalized = normalizePhone(phone);
+  if (!phone?.trim()) problems.phone = PHONE_CHANGE_MESSAGES.phoneBlank;
+  else if (!normalized) problems.phone = PHONE_MESSAGE;
+  else if (account?.phone && normalized === account.phone) problems.phone = PHONE_CHANGE_MESSAGES.sameNumber;
+  if (!currentPassword) problems.currentPassword = PHONE_CHANGE_MESSAGES.passwordBlank;
   return problems;
+}
+
+/** The green line under a whole new number: what they will sign in with, grouped for reading; null otherwise. */
+export function newSignInPhoneNote(phone, account) {
+  const normalized = normalizePhone(phone);
+  if (!normalized || normalized === account?.phone) return null;
+  return `You'll sign in with ${formatPhoneForDisplay(normalized)}`;
 }
 
 /** Shown once the change is saved: the stored number, grouped for reading, and what happens next. */

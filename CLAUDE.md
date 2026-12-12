@@ -743,7 +743,11 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       staff a line under it, "Blood bank: X. Only an administrator can change it." or "Hospital: …", `workplaceOf` /
       `workplaceNote`; the new one and the current password; Change number; beside it "Recorded in the Audit Log." for an administrator, "You stay signed in here. Use the new number
       the next time you sign in." for anyone else, `phoneChangeNote`). The read-only "Sign-in and workplace" section is gone. Checks and wording in
-      `lib/phoneChange.js` (tested).
+      `lib/phoneChange.js` (tested). **Checked as it is filled in (Business Rule 45):** the new number by the sign-in phone rule
+      (`lib/phoneNumber.js`), wrong characters and extra digits as they are typed, an unfinished number or their own number
+      (typed either way, "This is already your phone number.") once the box is left, and "✓ You'll sign in with +232 77 123
+      456" in green under a whole new one; Change number enables once the form would be accepted (`phoneChangeProblems`,
+      `newSignInPhoneNote`). The server's own answer shows first until that box changes.
     - **A password change must prove the current password**, checked with `PasswordEncoder.matches`
       against the stored BCrypt hash — the same comparison login uses. A session left open on a shared
       machine must not be enough to set a new password and lock the owner out. Wrong current password:
