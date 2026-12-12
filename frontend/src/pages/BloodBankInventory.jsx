@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { getInventory, getInventorySummary, addInventoryBatch } from "../api/inventory.js";
 import { getAppealReach, sendDonationAppeal } from "../api/appeals.js";
 import { lookupDonorByPhone, recordDonation } from "../api/donations.js";
+import { donorMatchesTypedPhone, lookupPhoneProblem } from "../lib/donorLookup.js";
+import { livePhoneState } from "../lib/phoneNumber.js";
 import { formatDateTime, formatFullDate, formatHeaderDate } from "../lib/dates.js";
 import { describeAppealReach, donorCount } from "../lib/appealReach.js";
 import { appealButtonLabel as getAppealButtonLabel, appealButtonText as getAppealButtonText } from "../lib/appealStatus.js";
@@ -486,6 +488,8 @@ export default function BloodBankInventory({ bloodBankId, user, onSignOut, onNav
         }
         .bi-field select:focus, .bi-field input:focus { outline: none; border-color: var(--navy); background: #FFF; }
         .bi-field-err { font-size: 12px; font-weight: 500; color: var(--red); }
+        /* A donor number the sign-in phone rule refuses (Business Rule 45): the box edged red, as in the other forms. */
+        .bi-field input[aria-invalid="true"] { border-color: var(--red); }
         .bi-field-note { font-size: 12px; font-weight: 600; color: var(--green); }
         .bi-modal-alert {
           background: rgba(200,16,46,.07); border: 1.5px solid rgba(200,16,46,.28); color: #8E0B21;
@@ -810,6 +814,8 @@ export function RecordDonationModal({ bloodBankId, onClose, onRecorded, initialP
   const [donor, setDonor] = useState(null);
   const [lookupError, setLookupError] = useState(null);
   const [lookingUp, setLookingUp] = useState(false);
+  // Whether the number box was left or Find donor tried: an unfinished number is only an error after either.
+  const [phoneTouched, setPhoneTouched] = useState(false);
 
   // Empty by design — see the note above. Not BLOOD_GROUPS[0], and not the
   // donor's profile group.
@@ -821,9 +827,37 @@ export function RecordDonationModal({ bloodBankId, onClose, onRecorded, initialP
   // The "change their profile group?" step (Business Rule 28); the confirmation is sent only from it.
   const [confirmingGroupChange, setConfirmingGroupChange] = useState(false);
 
+  // Business Rule 45: the number checked as it is typed, by the sign-in phone rule (lib/donorLookup.js).
+  const phoneProblem = lookupPhoneProblem(phone);
+
+  /** The server's answer first (until the box changes), then wrong characters and extra digits as they are typed,
+   *  and an unfinished number once the box is left or Find donor is tried. An empty box shows nothing. */
+  function shownLookupError() {
+    if (lookupError) return lookupError;
+    if (!phone.trim()) return null;
+    return livePhoneState(phone, { finished: phoneTouched }).message ?? (phoneTouched ? phoneProblem : null);
+  }
+  const phoneError = shownLookupError();
+
+  /** Typing a different number clears the found donor and their half-filled form: they are no longer who the box names. */
+  function handlePhoneChange(value) {
+    setPhone(value);
+    setLookupError(null);
+    if (donor && !donorMatchesTypedPhone(donor, value)) {
+      setDonor(null);
+      setBloodType("");
+      setUnitsDonated("1");
+      setFieldErrors({});
+      setError(null);
+      setConfirmingGroupChange(false);
+    }
+  }
+
   async function handleLookup() {
     const trimmed = phone.trim();
     if (!trimmed || lookingUp) return;
+    setPhoneTouched(true);
+    if (phoneProblem) return;
 
     setLookingUp(true);
     setLookupError(null);
@@ -903,19 +937,21 @@ export function RecordDonationModal({ bloodBankId, onClose, onRecorded, initialP
           <label htmlFor="donation-phone">Donor Phone Number</label>
           <div className="bi-lookup">
             <input
-              id="donation-phone" type="tel" placeholder="e.g. +232 76 000 001"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              id="donation-phone" type="tel" placeholder="076 900 005 or +232 76 900 005"
+              value={phone} maxLength={20} aria-invalid={Boolean(phoneError)}
+              aria-describedby={phoneError ? "donation-phone-err" : undefined}
+              onChange={(e) => handlePhoneChange(e.target.value)}
+              onBlur={() => { if (phone.trim()) setPhoneTouched(true); }}
               // Enter looks the donor up rather than submitting a form that has
               // no donor yet — the natural key press at this point in the flow.
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handleLookup(); } }}
             />
-            <button type="button" className="bi-lookup-btn" disabled={lookingUp || !phone.trim()}
+            <button type="button" className="bi-lookup-btn" disabled={lookingUp || Boolean(phoneProblem)}
                     onClick={handleLookup}>
               {lookingUp ? "Finding…" : "Find donor"}
             </button>
           </div>
-          {lookupError && <span className="bi-field-err">{lookupError}</span>}
+          {phoneError && <span id="donation-phone-err" className="bi-field-err">{phoneError}</span>}
         </div>
 
         {donor && (

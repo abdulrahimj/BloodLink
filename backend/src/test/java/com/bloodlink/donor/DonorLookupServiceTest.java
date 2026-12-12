@@ -19,11 +19,14 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 
 import com.bloodlink.bloodbank.ActingBankResolver;
+import com.bloodlink.common.PhoneNumber;
 import com.bloodlink.domain.BloodBank;
 import com.bloodlink.domain.Donor;
 import com.bloodlink.domain.User;
@@ -177,11 +180,14 @@ class DonorLookupServiceTest {
         verify(donorRepository, times(3)).findByUserPhoneWithUser(PHONE);
     }
 
-    @Test
-    void aNumberThatIsNotAPhoneNumberIsRefusedRatherThanReportedAsNoSuchDonor() {
+    /** The same malformed numbers frontend/src/lib/donorLookup.test.js catches before the lookup is sent (Business Rule 45). */
+    @ParameterizedTest
+    @ValueSource(strings = {"07600000", "076a00001", "076-000-001", "+44 20 7946 0958", "0760000011", "++23276000001", "23276000001"})
+    void aNumberThatIsNotAPhoneNumberIsRefusedRatherThanReportedAsNoSuchDonor(String typed) {
         // Not a phone number (fix the typo) differs from no donor with that number (register them), so not a 404.
-        assertThatThrownBy(() -> service.lookupByPhone("07600000", staff))
-            .isInstanceOf(InvalidPhoneNumberException.class);
+        assertThatThrownBy(() -> service.lookupByPhone(typed, staff))
+            .isInstanceOf(InvalidPhoneNumberException.class)
+            .hasMessage(PhoneNumber.MESSAGE);
 
         verify(donorRepository, never()).findByUserPhoneWithUser(anyString());
     }

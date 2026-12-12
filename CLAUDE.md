@@ -2487,6 +2487,12 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       real change would be accepted, their own number typed another way being no change. The server already judged both
       (`PhoneNumber.normalize`, `assignFacility`); `AdminEditAndAuditLogIT` now also proves a malformed number is
       refused with nothing changed or recorded.
+      **Record Donation's donor lookup (Business Rule 8)** too (`RecordDonationModal`, logic `lib/donorLookup.js`
+      `lookupPhoneProblem`, `donorMatchesTypedPhone`, tested): the number checked by the sign-in phone rule as it is typed,
+      Find donor disabled until it is a whole number (so a mistyped one is never sent), and **editing the number to any
+      other clears the found donor and the half-filled form**, since a donor left beside a different number is how a
+      donation gets recorded for the wrong person (the same number typed another way keeps them). The server already
+      normalised it (`DonorLookupService`); `DonorLookupServiceTest` now names seven malformed numbers.
     - **New blood banks and hospitals (Business Rule 19), added the same month at the owner's request.** Each field of
       `POST /api/admin/blood-banks` and `/api/admin/hospitals` meets a shared rule, through `@ValidFacilityField` on
       `CreateFacilityPayload` (so every problem is reported together) and again in `AdminFacilityService`:
