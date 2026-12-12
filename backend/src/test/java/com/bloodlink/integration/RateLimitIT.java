@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bloodlink.auth.dto.LoginRequest;
+import com.bloodlink.common.PhoneNumber;
 import com.bloodlink.domain.AuditLog;
 import com.bloodlink.domain.User;
 import com.bloodlink.domain.enums.AccountStatus;
@@ -187,11 +188,13 @@ class RateLimitIT {
     @Test
     void aMalformedNumberIsStillThe400AndCountsAsNothing() throws Exception {
         String address = uniqueAddress();
+        // The same malformed numbers frontend/src/lib/signIn.test.js catches before sending (Business Rule 45).
+        String[] malformed = {"07690000", "076a900005", "076-900-005", "+44 20 7946 0958", "0769000051", "++23276900005"};
 
         for (int i = 0; i < 40; i++) {
-            login("07690000", WRONG, address)
+            login(malformed[i % malformed.length], WRONG, address)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors.phone").exists());
+                .andExpect(jsonPath("$.fieldErrors.phone").value(PhoneNumber.MESSAGE));
         }
 
         login(seed(Role.DONOR).getPhone(), PASSWORD, address).andExpect(status().isOk());

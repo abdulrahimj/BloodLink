@@ -2496,6 +2496,13 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       other clears the found donor and the half-filled form**, since a donor left beside a different number is how a
       donation gets recorded for the wrong person (the same number typed another way keeps them). The server already
       normalised it (`DonorLookupService`); `DonorLookupServiceTest` now names seven malformed numbers.
+      **Sign in** too (`Login.jsx`, logic `lib/signIn.js` `signInProblems`, tested): the number checked by the sign-in phone
+      rule as it is typed (wrong characters and extra digits at once, an unfinished number once the box is left), and the
+      password **only required**, never judged by Business Rule 30, since a password set before that rule must still sign
+      in. Pressing Sign in with a problem shows it under the box and sends nothing. **Unlike the other forms the button is
+      not disabled while the boxes look wrong:** a browser filling in a saved password may hide it from the page until the
+      next click, which a disabled button would swallow. A malformed number was already a 400 that counts as no failed
+      attempt (Business Rule 34); `RateLimitIT` now cycles six of them and checks the message.
     - **New blood banks and hospitals (Business Rule 19), added the same month at the owner's request.** Each field of
       `POST /api/admin/blood-banks` and `/api/admin/hospitals` meets a shared rule, through `@ValidFacilityField` on
       `CreateFacilityPayload` (so every problem is reported together) and again in `AdminFacilityService`:

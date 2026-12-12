@@ -4,6 +4,7 @@ import PasswordVisibilityToggle from "../components/PasswordVisibilityToggle.jsx
 import RateLimitNotice from "../components/RateLimitNotice.jsx";
 import { REQUEST_SENT_MESSAGE, phoneFieldProblem, telHref } from "../lib/passwordRequests.js";
 import { livePhoneState } from "../lib/phoneNumber.js";
+import { signInProblems } from "../lib/signIn.js";
 import {
   FORGOT_PASSWORD_FORM,
   SIGN_IN_FORM,
@@ -30,6 +31,24 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  // Whether the number box was left, and whether Sign in was tried: an unfinished number or an empty box is only an
+  // error after either (Business Rule 45).
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
+  // Business Rule 45: the number checked as it is typed by the sign-in phone rule, the password only required
+  // (lib/signIn.js). The server's own answer about a box shows first, until that box changes.
+  const problems = signInProblems({ phone, password });
+  const formReady = Object.keys(problems).length === 0;
+  const phoneError = fieldErrors.phone
+    ?? (phone.trim() ? livePhoneState(phone, { finished: phoneTouched || submitted }).message : null)
+    ?? (phoneTouched || submitted ? problems.phone ?? null : null);
+  const passwordError = fieldErrors.password ?? (submitted ? problems.password ?? null : null);
+
+  /** Editing a box takes back the server's answer about it; the banner stays until the next attempt. */
+  function clearServerError(field) {
+    setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
+  }
 
   // The lock is per number, so this follows the box: another number has no wait, and the server still decides.
   const countdown = useRateLimitCountdown(countdownKey(SIGN_IN_FORM, phone));
@@ -51,6 +70,8 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
     event.preventDefault();
     if (submitting || countdown.waiting) return;
 
+    setSubmitted(true);
+    if (!formReady) return;
     setError(null);
     setFieldErrors({});
     countdown.dismiss();
@@ -334,15 +355,19 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
               <PhoneIcon />
               <input
                 id="au-phone"
-                className={`au-input${fieldErrors.phone ? " au-input--bad" : ""}`}
+                className={`au-input${phoneError ? " au-input--bad" : ""}`}
                 type="tel"
-                placeholder="+232 76 000 000"
+                placeholder="076 900 005 or +232 76 900 005"
                 autoComplete="tel"
+                maxLength={20}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                aria-invalid={Boolean(phoneError)}
+                aria-describedby={phoneError ? "au-phone-err" : undefined}
+                onChange={(e) => { setPhone(e.target.value); clearServerError("phone"); }}
+                onBlur={() => { if (phone.trim()) setPhoneTouched(true); }}
               />
             </div>
-            {fieldErrors.phone && <span className="au-err">{fieldErrors.phone}</span>}
+            {phoneError && <span className="au-err" id="au-phone-err">{phoneError}</span>}
           </div>
 
           <div className="au-field">
@@ -352,16 +377,18 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
               <input
                 id="au-pass"
                 ref={passwordInput}
-                className={`au-input au-input--password${fieldErrors.password ? " au-input--bad" : ""}`}
+                className={`au-input au-input--password${passwordError ? " au-input--bad" : ""}`}
                 type={passwordVisible ? "text" : "password"}
                 placeholder="Enter your password"
                 autoComplete="current-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={Boolean(passwordError)}
+                aria-describedby={passwordError ? "au-pass-err" : undefined}
+                onChange={(e) => { setPassword(e.target.value); clearServerError("password"); }}
               />
               <PasswordVisibilityToggle visible={passwordVisible} onVisibilityChange={setPasswordVisible} />
             </div>
-            {fieldErrors.password && <span className="au-err">{fieldErrors.password}</span>}
+            {passwordError && <span className="au-err" id="au-pass-err">{passwordError}</span>}
           </div>
 
           <div className="au-meta">
@@ -375,6 +402,9 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
             <a className="au-link" href="#forgot">Forgot password?</a>
           </div>
 
+          {/* Not disabled while the boxes look wrong, unlike the other forms: a browser filling in a saved password may
+              hide it from the page until the next click, and a disabled button would swallow that click. Pressing it
+              with a problem shows the problem under the box and sends nothing (handleSubmit). */}
           <button type="submit" className="au-submit" aria-busy={submitting} disabled={submitting || countdown.waiting}>
             {submitting ? "Signing in…" : "Sign in"}
           </button>
