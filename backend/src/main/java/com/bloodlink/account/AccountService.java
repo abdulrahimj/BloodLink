@@ -19,6 +19,7 @@ import com.bloodlink.audit.AuditLogService;
 import com.bloodlink.account.dto.UpdateAccountPayload;
 import com.bloodlink.auth.dto.AuthResponse;
 import com.bloodlink.common.EmailAddress;
+import com.bloodlink.common.PersonName;
 import com.bloodlink.common.PhoneNumber;
 import com.bloodlink.domain.User;
 import com.bloodlink.domain.enums.AuditAction;
@@ -104,7 +105,8 @@ public class AccountService {
             throw new ConflictException("An account already exists for this email address.");
         }
 
-        user.setFullName(payload.fullName().trim());
+        // Business Rule 45: the tidied name, judged by the one shared rule (the payload's constraint already did).
+        user.setFullName(PersonName.normalize(payload.fullName()));
         user.setEmail(email);
         return response(userRepository.save(user));
     }
@@ -205,10 +207,8 @@ public class AccountService {
         if (user.getRole() == Role.DONOR) {
             return EmailAddress.normalizeOptional(raw);
         }
-        if (raw == null || raw.isBlank()) {
-            throw new InvalidFieldException("email", "Email address is required");
-        }
-        return raw.trim().toLowerCase();
+        // Business Rule 45: the same format check as a donor's, but required (it used to be only trimmed and lower-cased).
+        return EmailAddress.normalizeRequired(raw);
     }
 
     /** The caller's row. A missing one is a 404, though a valid token for a

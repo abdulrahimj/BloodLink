@@ -62,6 +62,13 @@ public class Donor {
     private String address;
 
     /**
+     * The UTC date the donor accepted the terms and conditions at registration (V41, Business Rule 45); the day only,
+     * by the project owner's decision. Null for donors who registered before V41, when nothing recorded it.
+     */
+    @Column(name = "terms_accepted_on")
+    private LocalDate termsAcceptedOn;
+
+    /**
      * The recovery period between donations (Business Rule 2), kept on the entity so the donor's status,
      * their eligible-again date and the appeal safety filter all share one value.
      */

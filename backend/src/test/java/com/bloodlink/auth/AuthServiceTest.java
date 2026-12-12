@@ -8,7 +8,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -55,6 +58,9 @@ class AuthServiceTest {
 
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
+    /** "Today" for the age rule and the terms date (Business Rule 45): 12 December 2026, UTC. */
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC);
+
     private AuthService newService() {
         // save() stands in for the database assigning the primary key, which the
         // issued token's subject depends on.
@@ -66,7 +72,7 @@ class AuthServiceTest {
         when(jwtService.issueToken(any(User.class))).thenReturn("signed-token");
         when(jwtService.getExpirySeconds()).thenReturn(86_400L);
 
-        return new AuthService(userRepository, donorRepository, passwordEncoder, authenticationManager, jwtService);
+        return new AuthService(userRepository, donorRepository, passwordEncoder, authenticationManager, jwtService, CLOCK);
     }
 
     private static RegisterRequest request(String bloodTypeLabel) {
@@ -89,8 +95,52 @@ class AuthServiceTest {
             Gender.FEMALE,
             bloodTypeLabel,
             "Wusum, Makeni",
-            "Correct-horse-battery-9"
+            "Correct-horse-battery-9",
+            true
         );
+    }
+
+    /** The standard registration with one part replaced, for Business Rule 45's checks. */
+    private static RegisterRequest variant(String fullName, LocalDate dateOfBirth, String address, Boolean acceptedTerms) {
+        return new RegisterRequest(fullName, "+232 76 000 001", null, dateOfBirth, Gender.FEMALE, "O+", address,
+            "Correct-horse-battery-9", acceptedTerms);
+    }
+
+    @Test
+    void registrationStoresTheTidiedNameAndAreaAndTheDateTheTermsWereAccepted() {
+        newService().register(variant("  Aminata   Kamara ", LocalDate.of(2000, 1, 1), " Wusum,  Makeni ", true));
+
+        ArgumentCaptor<User> user = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(user.capture());
+        assertThat(user.getValue().getFullName()).isEqualTo("Aminata Kamara");
+
+        ArgumentCaptor<Donor> donor = ArgumentCaptor.forClass(Donor.class);
+        verify(donorRepository).save(donor.capture());
+        assertThat(donor.getValue().getAddress()).isEqualTo("Wusum, Makeni");
+        assertThat(donor.getValue().getTermsAcceptedOn()).isEqualTo(LocalDate.of(2026, 12, 12));
+    }
+
+    @Test
+    void registrationRefusesABadNameAreaAgeOrUnacceptedTermsBeforeWritingAnything() {
+        AuthService service = newService();
+        LocalDate adult = LocalDate.of(2000, 1, 1);
+
+        assertThatThrownBy(() -> service.register(variant("John123 Kamara", adult, "Wusum", true)))
+            .isInstanceOf(InvalidFieldException.class).extracting("field").isEqualTo("fullName");
+        assertThatThrownBy(() -> service.register(variant("Aminata Kamara", adult, "12345", true)))
+            .isInstanceOf(InvalidFieldException.class).extracting("field").isEqualTo("address");
+        // 18 tomorrow, and 66 today.
+        assertThatThrownBy(() -> service.register(variant("Aminata Kamara", LocalDate.of(2008, 12, 13), "Wusum", true)))
+            .isInstanceOf(InvalidFieldException.class).extracting("field").isEqualTo("dateOfBirth");
+        assertThatThrownBy(() -> service.register(variant("Aminata Kamara", LocalDate.of(1960, 12, 12), "Wusum", true)))
+            .isInstanceOf(InvalidFieldException.class).extracting("field").isEqualTo("dateOfBirth");
+        assertThatThrownBy(() -> service.register(variant("Aminata Kamara", adult, "Wusum", false)))
+            .isInstanceOf(InvalidFieldException.class).extracting("field").isEqualTo("acceptedTerms");
+        assertThatThrownBy(() -> service.register(variant("Aminata Kamara", adult, "Wusum", null)))
+            .isInstanceOf(InvalidFieldException.class).extracting("field").isEqualTo("acceptedTerms");
+
+        verify(userRepository, never()).save(any(User.class));
+        verify(donorRepository, never()).save(any(Donor.class));
     }
 
     @Test

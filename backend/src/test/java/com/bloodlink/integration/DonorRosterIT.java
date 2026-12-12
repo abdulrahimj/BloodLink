@@ -292,7 +292,7 @@ class DonorRosterIT {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new RegisterRequest(
                     fullName, phone, null, LocalDate.of(1995, 1, 1), Gender.PREFER_NOT_TO_SAY,
-                    bloodType, "Makeni", PASSWORD))))
+                    bloodType, "Makeni", PASSWORD, true))))
             .andExpect(status().isCreated());
 
         User user = userRepository.findByPhone(PhoneNumber.normalize(phone)).orElseThrow();

@@ -98,7 +98,7 @@ class ForcedPasswordChangeIT {
         MvcResult result = mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new RegisterRequest(
-                    "Aminata Sesay", phone, null, LocalDate.of(1998, 3, 12), Gender.FEMALE, "O+", "Wusum, Makeni", PASSWORD
+                    "Aminata Sesay", phone, null, LocalDate.of(1998, 3, 12), Gender.FEMALE, "O+", "Wusum, Makeni", PASSWORD, true
                 ))))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.user.mustChangePassword").value(false))
@@ -229,7 +229,7 @@ class ForcedPasswordChangeIT {
     }
 
     private CreateStaffAccountPayload payload(Role role, UUID bloodBankId, UUID hospitalId) {
-        return new CreateStaffAccountPayload("New " + role.name(), uniqueLocalPhone(), uniqueEmail(), role, bloodBankId, hospitalId);
+        return new CreateStaffAccountPayload("Fatmata Conteh", uniqueLocalPhone(), uniqueEmail(), role, bloodBankId, hospitalId);
     }
 
     private CreatedAccountResponse createAccount(String adminToken, CreateStaffAccountPayload payload) throws Exception {

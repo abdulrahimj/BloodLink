@@ -1,6 +1,8 @@
 package com.bloodlink.auth;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -12,13 +14,16 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bloodlink.auth.dto.AuthResponse;
 import com.bloodlink.auth.dto.LoginRequest;
 import com.bloodlink.auth.dto.RegisterRequest;
+import com.bloodlink.common.AreaName;
 import com.bloodlink.common.EmailAddress;
+import com.bloodlink.common.PersonName;
 import com.bloodlink.common.PhoneNumber;
 import com.bloodlink.domain.Donor;
 import com.bloodlink.domain.User;
 import com.bloodlink.domain.enums.AccountStatus;
 import com.bloodlink.domain.enums.BloodType;
 import com.bloodlink.domain.enums.Role;
+import com.bloodlink.donor.DonorAge;
 import com.bloodlink.repository.DonorRepository;
 import com.bloodlink.repository.UserRepository;
 import com.bloodlink.security.AuthenticatedUser;
@@ -26,6 +31,7 @@ import com.bloodlink.security.JwtService;
 import com.bloodlink.web.error.AccountSuspendedException;
 import com.bloodlink.web.error.ConflictException;
 import com.bloodlink.web.error.InvalidCredentialsException;
+import com.bloodlink.web.error.InvalidFieldException;
 
 /**
  * The two entry points into the system: creating a donor account, and exchanging
@@ -39,24 +45,31 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    /** UTC (TimeConfig): "today" for the donor's age and the date the terms were accepted (Business Rule 45). */
+    private final Clock clock;
 
     AuthService(
         UserRepository userRepository,
         DonorRepository donorRepository,
         PasswordEncoder passwordEncoder,
         AuthenticationManager authenticationManager,
-        JwtService jwtService
+        JwtService jwtService,
+        Clock clock
     ) {
         this.userRepository = userRepository;
         this.donorRepository = donorRepository;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
+        this.clock = clock;
     }
 
     /**
      * Registers a donor and signs them in: User and Donor rows in one transaction, role always DONOR.
      * Phone via PhoneNumber.normalize (as login does), optional email via EmailAddress.normalizeOptional, before checks.
+     * Business Rule 45: name and area through PersonName / AreaName (the payload's constraints already judged them; this
+     * stores the tidied form and guards any caller that skipped them), the donor 18 to 65 today (DonorAge), the terms
+     * accepted, and today's date recorded as when they were. Every check runs before anything is written.
      */
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -65,6 +78,14 @@ public class AuthService {
         String phone = PhoneNumber.normalize(request.phone());
         // Optional (Business Rule 18): null when blank, else trimmed, lower-cased and format-checked (400 on email).
         String email = EmailAddress.normalizeOptional(request.email());
+        String fullName = PersonName.normalize(request.fullName());
+        String address = AreaName.normalize(request.address());
+        LocalDate today = LocalDate.now(clock);
+        DonorAge.check(request.dateOfBirth(), today);
+        // The payload's @AssertTrue already refused anything else; repeated so no caller can skip the agreement.
+        if (!Boolean.TRUE.equals(request.acceptedTerms())) {
+            throw new InvalidFieldException("acceptedTerms", RegisterRequest.TERMS_MESSAGE);
+        }
 
         // Checked up front so a duplicate is an actionable 409 rather than a 500;
         // the unique constraints remain the real guarantee under concurrency.
@@ -77,7 +98,7 @@ public class AuthService {
         }
 
         User user = new User();
-        user.setFullName(request.fullName().trim());
+        user.setFullName(fullName);
         user.setEmail(email);
         user.setPhone(phone);
         // BCrypt: salted and deliberately slow, so the stored value is never reversible.
@@ -92,7 +113,9 @@ public class AuthService {
         donor.setBloodType(parseBloodType(request.bloodType()));
         donor.setDateOfBirth(request.dateOfBirth());
         donor.setGender(request.gender());
-        donor.setAddress(request.address().trim());
+        donor.setAddress(address);
+        // The day, not the time (the project owner's decision): the date the donor ticked the terms box.
+        donor.setTermsAcceptedOn(today);
         // lastDonationDate stays null: a new donor has never donated, which
         // Business Rule 2 already reads as eligible.
         donorRepository.save(donor);

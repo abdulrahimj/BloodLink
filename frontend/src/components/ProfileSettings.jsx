@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { changeMyPassword, changeMyPhone, getMyAccount, updateMyDetails } from "../api/account.js";
 import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
+import { optionalEmailProblem, requiredEmailProblem } from "../lib/emailAddress.js";
+import { nameProblem } from "../lib/personName.js";
+import { tidyTypedText } from "../lib/typedText.js";
 import { meetsPasswordRule, passwordProblem } from "../lib/passwordRules.js";
 import {
   workplaceOf, workplaceNote, phoneChangeNote, phoneChangeProblems, phoneChangedMessage,
@@ -108,7 +111,10 @@ function FooterStatus({ ok, error, note }) {
 }
 
 /**
- * Full name and email, editable by every role without a current password; Save enables only after a change.
+ * Full name and email, editable by every role without a current password; Save enables only after a change, and only
+ * while both would be accepted (Business Rule 45: the shared name rule, and the email format, optional for donors).
+ * A box's problem shows once it has been left, so nobody is told off mid-word; a stored name that no longer meets the
+ * rule (from before it existed) is pointed out as soon as anything else is changed, since the server would refuse it.
  */
 function DetailsSection({ account, onSaved, onPhotoSaved }) {
   // A donor may have no email (null); the input always holds a string, so "none" is "" here.
@@ -121,12 +127,20 @@ function DetailsSection({ account, onSaved, onPhotoSaved }) {
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [saved, setSaved] = useState(false);
+  const [touched, setTouched] = useState({});
 
-  const changed = fullName.trim() !== account.fullName || email.trim().toLowerCase() !== storedEmail;
+  const changed = tidyTypedText(fullName) !== account.fullName || email.trim().toLowerCase() !== storedEmail;
+  const localName = nameProblem(fullName);
+  const localEmail = emailOptional ? optionalEmailProblem(email) : requiredEmailProblem(email);
+  const nameError = fieldErrors.fullName
+    ?? ((touched.fullName || (changed && fullName === account.fullName)) ? localName : null);
+  const emailError = fieldErrors.email ?? (touched.email ? localEmail : null);
 
   async function handleSubmit(event) {
     event.preventDefault();
     if (saving || !changed) return;
+    setTouched({ fullName: true, email: true });
+    if (localName || localEmail) return;
 
     setSaving(true);
     setError(null);
@@ -135,7 +149,7 @@ function DetailsSection({ account, onSaved, onPhotoSaved }) {
     try {
       // Blank is sent as-is: for a donor the server stores it as "no email"; for
       // any other role it is refused with a message under the box.
-      const updated = await updateMyDetails({ fullName: fullName.trim(), email: email.trim() });
+      const updated = await updateMyDetails({ fullName: tidyTypedText(fullName), email: email.trim() });
       // Re-seed the inputs from what the server stored (e.g. the lower-cased
       // email), so "changed" goes back to false and Save disables again.
       setFullName(updated.fullName);
@@ -159,19 +173,31 @@ function DetailsSection({ account, onSaved, onPhotoSaved }) {
         <div className="ps-card-body ps-details">
           <PhotoButton account={account} onSaved={onPhotoSaved} />
           <div className="ps-fields">
-          <Field label="Full name" htmlFor="ps-name" error={fieldErrors.fullName}>
+          <Field label="Full name" htmlFor="ps-name" error={nameError}>
             <input
-              id="ps-name" className={inputClass(fieldErrors.fullName)} type="text" autoComplete="name"
-              value={fullName} onChange={(e) => { setFullName(e.target.value); setSaved(false); }}
+              id="ps-name" className={inputClass(nameError)} type="text" autoComplete="name" maxLength={120}
+              value={fullName} aria-invalid={Boolean(nameError)}
+              onChange={(e) => {
+                setFullName(e.target.value);
+                setSaved(false);
+                setFieldErrors((current) => ({ ...current, fullName: undefined }));
+              }}
+              onBlur={() => setTouched((current) => ({ ...current, fullName: true }))}
             />
           </Field>
           <Field
             label={emailOptional ? "Email address (optional)" : "Email address"}
-            htmlFor="ps-email" error={fieldErrors.email}
+            htmlFor="ps-email" error={emailError}
           >
             <input
-              id="ps-email" className={inputClass(fieldErrors.email)} type="email" autoComplete="email"
-              value={email} onChange={(e) => { setEmail(e.target.value); setSaved(false); }}
+              id="ps-email" className={inputClass(emailError)} type="email" autoComplete="email" maxLength={254}
+              value={email} aria-invalid={Boolean(emailError)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setSaved(false);
+                setFieldErrors((current) => ({ ...current, email: undefined }));
+              }}
+              onBlur={() => setTouched((current) => ({ ...current, email: true }))}
             />
           </Field>
           </div>
@@ -182,7 +208,7 @@ function DetailsSection({ account, onSaved, onPhotoSaved }) {
             ok={saved && !changed ? "Your details were saved." : null}
             note={changed ? "You have unsaved changes." : ""}
           />
-          <button type="submit" className="ps-btn" disabled={saving || !changed}>
+          <button type="submit" className="ps-btn" disabled={saving || !changed || Boolean(localName || localEmail)}>
             {saving ? "Saving…" : "Save changes"}
           </button>
         </div>

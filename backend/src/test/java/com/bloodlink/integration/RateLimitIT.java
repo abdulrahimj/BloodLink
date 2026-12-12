@@ -418,7 +418,7 @@ class RateLimitIT {
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"fullName\": \"Aminata Sesay\", \"phone\": \"" + phone + "\", \"email\": null"
                 + ", \"dateOfBirth\": \"1998-03-12\", \"gender\": \"FEMALE\", \"bloodType\": \"O+\""
-                + ", \"address\": \"Wusum, Makeni\", \"password\": \"" + PASSWORD + "\"}"));
+                + ", \"address\": \"Wusum, Makeni\", \"password\": \"" + PASSWORD + "\", \"acceptedTerms\": true}"));
     }
 
     private static MockHttpServletRequestBuilder from(String address, MockHttpServletRequestBuilder request) {

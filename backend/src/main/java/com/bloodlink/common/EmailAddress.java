@@ -26,8 +26,30 @@ public final class EmailAddress {
     private static final String MESSAGE =
         "Enter a valid email address, like name@example.com — or leave it blank.";
 
+    /** For staff and administrators, who must have an email (Business Rule 18), so "leave it blank" is not offered. */
+    private static final String REQUIRED_MESSAGE = "Enter a valid email address, like name@example.com.";
+
+    /** Shown when a staff or administrator email is left empty. */
+    public static final String MISSING_MESSAGE = "Email address is required";
+
     private EmailAddress() {
         // Utility class.
+    }
+
+    /**
+     * The same format check for an email that must be given (staff and administrators: Business Rule 14's creation and
+     * Business Rule 16's Profile Settings, Business Rule 45): blank is a 400 on "email" saying it is required, and a
+     * malformed one a 400 without "or leave it blank". Replaced the looser @Email those two used to rely on.
+     */
+    public static String normalizeRequired(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new InvalidFieldException("email", MISSING_MESSAGE);
+        }
+        try {
+            return normalizeOptional(raw);
+        } catch (InvalidFieldException ex) {
+            throw new InvalidFieldException("email", REQUIRED_MESSAGE);
+        }
     }
 
     /**

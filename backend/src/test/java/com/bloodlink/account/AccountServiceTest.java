@@ -221,9 +221,9 @@ class AccountServiceTest {
         // renaming yourself would be refused because your own email "exists".
         when(userRepository.existsByEmail(anyString())).thenReturn(true);
 
-        AccountResponse updated = service.updateMyDetails(account.getId(), details("Renamed", "ISATU@example.com"));
+        AccountResponse updated = service.updateMyDetails(account.getId(), details("Isatu Renamed", "ISATU@example.com"));
 
-        assertThat(updated.fullName()).isEqualTo("Renamed");
+        assertThat(updated.fullName()).isEqualTo("Isatu Renamed");
         verify(userRepository, never()).existsByEmail(anyString());
     }
 
@@ -296,9 +296,9 @@ class AccountServiceTest {
     @Test
     void anEmptyCaptureOfUnknownFieldsIsFine() {
         // What a legitimate client produces: the any-setter map may be empty, not null.
-        AccountResponse updated = service.updateMyDetails(account.getId(), details("Renamed", "isatu@example.com", Map.of()));
+        AccountResponse updated = service.updateMyDetails(account.getId(), details("Isatu Renamed", "isatu@example.com", Map.of()));
 
-        assertThat(updated.fullName()).isEqualTo("Renamed");
+        assertThat(updated.fullName()).isEqualTo("Isatu Renamed");
     }
 
     // ---------- email by role (Business Rule 18) ----------

@@ -4,8 +4,8 @@ import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
+import com.bloodlink.common.ValidPersonName;
+
 import jakarta.validation.constraints.Size;
 
 /**
@@ -14,13 +14,11 @@ import jakarta.validation.constraints.Size;
  */
 public record UpdateAccountPayload(
 
-    @NotBlank(message = "Full name is required")
-    @Size(max = 255)
+    /** Business Rule 45's name rule (PersonName): two names, letters only, blank included. */
+    @ValidPersonName
     String fullName,
 
-    /** Required for staff, optional for donors, so AccountService decides by role rather than an annotation.
-     * @Email accepts blank, so it only ever judges a real value. */
-    @Email(message = "Enter a valid email address")
+    /** Required for staff, optional for donors, so AccountService decides by role (EmailAddress, Business Rule 45). */
     @Size(max = 255)
     String email,
 

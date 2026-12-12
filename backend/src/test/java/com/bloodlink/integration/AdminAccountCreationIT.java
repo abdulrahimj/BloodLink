@@ -338,7 +338,7 @@ class AdminAccountCreationIT {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new RegisterRequest(
                     "Aminata Sesay", uniqueLocalPhone(), uniqueEmail(),
-                    LocalDate.of(1998, 3, 12), Gender.FEMALE, "O+", "Wusum, Makeni", PASSWORD
+                    LocalDate.of(1998, 3, 12), Gender.FEMALE, "O+", "Wusum, Makeni", PASSWORD, true
                 ))))
             .andExpect(status().isCreated())
             .andReturn();

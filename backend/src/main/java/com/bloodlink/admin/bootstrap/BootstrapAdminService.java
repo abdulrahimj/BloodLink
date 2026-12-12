@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bloodlink.audit.AuditLogService;
 import com.bloodlink.common.EmailAddress;
 import com.bloodlink.common.PasswordPolicy;
+import com.bloodlink.common.PersonName;
 import com.bloodlink.common.PhoneNumber;
 import com.bloodlink.domain.User;
 import com.bloodlink.domain.enums.AccountStatus;
@@ -84,10 +85,12 @@ public class BootstrapAdminService {
         } catch (InvalidFieldException ex) {
             return refuse(BootstrapAdminSettings.EMAIL_VARIABLE, ex.getMessage());
         }
-        String fullName = settings.fullName().trim();
-        if (fullName.length() > 255) {
-            return refuse(BootstrapAdminSettings.NAME_VARIABLE, "A name must be 255 characters or fewer.");
+        // Business Rule 45: the one name rule every account goes through.
+        String nameProblem = PersonName.problemWith(settings.fullName());
+        if (nameProblem != null) {
+            return refuse(BootstrapAdminSettings.NAME_VARIABLE, nameProblem);
         }
+        String fullName = PersonName.normalize(settings.fullName());
         String passwordProblem = PasswordPolicy.problemWith(settings.password());
         if (passwordProblem != null) {
             return refuse(BootstrapAdminSettings.PASSWORD_VARIABLE, "The password is too weak. " + passwordProblem);

@@ -4,14 +4,21 @@ import FilterMenu from "../components/FilterMenu.jsx";
 import PasswordChecklist from "../components/PasswordChecklist.jsx";
 import PasswordVisibilityToggle from "../components/PasswordVisibilityToggle.jsx";
 import RateLimitNotice from "../components/RateLimitNotice.jsx";
-import { meetsPasswordRule, passwordProblem } from "../lib/passwordRules.js";
+import { dateOfBirthBounds, todayUtc } from "../lib/donorAge.js";
+import { livePhoneState } from "../lib/phoneNumber.js";
+import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
 import { REGISTER_FORM, countdownKey } from "../lib/rateLimitCountdown.js";
+import { hasStarted, registrationProblems, stillNeededLine, visibleProblem } from "../lib/registration.js";
+import { tidyTypedText } from "../lib/typedText.js";
 import { useRateLimitCountdown } from "../lib/useRateLimitCountdown.js";
 
 /* BloodLink — Register (voluntary donor sign-up), fields from the ERD's User and Donor; wired to
    POST /api/auth/register with an error banner and busy button. The form side (December 2026, the project owner's
    request) is in two titled sections, About you and Create a password; Gender and Blood group are the Admin
-   Console's designed menus (components/FilterMenu.jsx) in place of the browser's own, carrying the backend enum values. */
+   Console's designed menus (components/FilterMenu.jsx) in place of the browser's own, carrying the backend enum values.
+   Every field is checked as it is filled in (Business Rule 45, lib/registration.js): a field's problem shows once the
+   donor leaves it, the phone number as it is typed, and Create account stays disabled, with a line naming what is still
+   needed, until the whole form would be accepted. The server checks everything again. */
 
 const ICON = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
@@ -28,12 +35,13 @@ const GENDERS = [
  */
 const BLOOD_GROUP_UNKNOWN = "UNKNOWN";
 
-/** Blank fields the form starts from, and resets to are never needed — kept for clarity. */
+/** Blank fields the form starts from. The date of birth starts empty (Business Rule 45), so nobody registers with a
+ *  date they never chose. */
 const EMPTY_FORM = {
   fullName: "",
   phone: "",
   email: "",
-  dateOfBirth: "2000-01-01",
+  dateOfBirth: "",
   gender: "",
   bloodType: "",
   address: "",
@@ -48,38 +56,39 @@ export default function Register({ onSignedIn }) {
   const [agreed, setAgreed] = useState(false);
 
   const [error, setError] = useState(null);
+  // The server's own refusals, by field, shown until that field changes.
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  // Fields the donor has left at least once, and whether Create was pressed: a problem shows only after either.
+  const [touched, setTouched] = useState({});
+  const [submitted, setSubmitted] = useState(false);
 
   // This limit is per internet address, so it holds for the whole form.
   const countdown = useRateLimitCountdown(countdownKey(REGISTER_FORM));
 
-  /** One change handler for every input, keyed by the field name. */
+  /** One change handler for every input, keyed by the field name; a change clears the server's answer for it. */
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
+    setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
   }
+
+  /** Marks a field as left, so its problem (if any) is shown from now on. */
+  function touch(field) {
+    setTouched((current) => (current[field] ? current : { ...current, [field]: true }));
+  }
+
+  // Judged afresh on every render, by the twins of the server's rules (Business Rule 45). "Today" is the UTC date.
+  const today = todayUtc();
+  const dobBounds = dateOfBirthBounds(today);
+  const problems = registrationProblems(form, agreed, today);
+  const formReady = Object.keys(problems).length === 0;
+  const shown = (field) => visibleProblem(field, { form, problems, touched, submitted, serverErrors: fieldErrors });
+  const phoneState = livePhoneState(form.phone, { finished: Boolean(touched.phone || submitted) });
+  const stillNeeded = stillNeededLine(problems, { started: hasStarted(form, agreed, touched) });
 
   /** False for both the unchosen placeholder and the explicit "I don't know yet". */
   function isBloodGroupKnown(value) {
     return value !== "" && value !== BLOOD_GROUP_UNKNOWN;
-  }
-
-  /**
-   * Checks what the browser can know (password rule, passwords match, consent ticked); the server validates the rest.
-   */
-  function validateLocally() {
-    const errors = {};
-    if (!agreed) {
-      errors.terms = "Please accept the terms and conditions to continue.";
-    }
-    const passwordError = passwordProblem(form.password);
-    if (passwordError) {
-      errors.password = passwordError;
-    }
-    if (form.password !== form.confirmPassword) {
-      errors.confirmPassword = "Passwords do not match.";
-    }
-    return errors;
   }
 
   /**
@@ -91,12 +100,9 @@ export default function Register({ onSignedIn }) {
     if (submitting || countdown.waiting) return;
     countdown.dismiss();
 
-    const localErrors = validateLocally();
-    if (Object.keys(localErrors).length > 0) {
-      setFieldErrors(localErrors);
-      setError(localErrors.terms ?? "Please correct the highlighted fields.");
-      return;
-    }
+    // The button is disabled until the form is ready, so this only catches Enter pressed early: show every problem.
+    setSubmitted(true);
+    if (!formReady) return;
 
     setError(null);
     setFieldErrors({});
@@ -104,7 +110,8 @@ export default function Register({ onSignedIn }) {
 
     try {
       const auth = await registerDonor({
-        fullName: form.fullName.trim(),
+        // Tidied as the server tidies (spaces collapsed); the server judges and tidies again.
+        fullName: tidyTypedText(form.fullName),
         phone: form.phone.trim(),
         // Optional (Business Rule 18): blank is sent as null, meaning "no email".
         // The server checks the format of anything else and lower-cases it.
@@ -114,8 +121,10 @@ export default function Register({ onSignedIn }) {
         // "I don't know yet", or nothing chosen at all, is sent as null — the group
         // is established from the first tested donation (Business Rule 4).
         bloodType: isBloodGroupKnown(form.bloodType) ? form.bloodType : null,
-        address: form.address.trim(),
+        address: tidyTypedText(form.address),
         password: form.password,
+        // Only ever true here (the button needs the box ticked); the server records today's date as when.
+        acceptedTerms: agreed,
       });
       onSignedIn?.(auth);
     } catch (err) {
@@ -130,8 +139,8 @@ export default function Register({ onSignedIn }) {
     }
   }
 
-  /** Adds the invalid-input outline when the backend flagged this field. */
-  const inputClass = (field) => `au-input${fieldErrors[field] ? " au-input--bad" : ""}`;
+  /** Adds the invalid-input outline when the field has a problem to show (the server's or the browser's). */
+  const inputClass = (field) => `au-input${shown(field) ? " au-input--bad" : ""}`;
 
   return (
     <div className="au-root">
@@ -233,6 +242,11 @@ export default function Register({ onSignedIn }) {
         .au-input--bad, .au-select[aria-invalid="true"] { border-color: var(--red); }
         .au-input--bad:focus, .au-select[aria-invalid="true"]:focus-visible { border-color: var(--red); box-shadow: 0 0 0 3px rgba(200,16,46,.12); }
         .au-err { font-size: 12.5px; font-weight: 500; line-height: 1.35; color: #B42318; }
+        /* A phone number the server will accept, shown as it will be stored (Business Rule 45). */
+        .au-ok { display: flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; line-height: 1.35; color: #067647; }
+        .au-ok svg { width: 13px; height: 13px; flex: 0 0 auto; }
+        /* Under the disabled Create account button: what is still needed before it can be pressed. */
+        .au-needed { margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; color: #667085; text-align: center; }
         .au-optional { font-weight: 500; color: #98A2B3; }
 
         .au-alert {
@@ -345,22 +359,30 @@ export default function Register({ onSignedIn }) {
                 <label className="au-label" htmlFor="rg-name">Full name</label>
                 <input
                   id="rg-name" className={inputClass("fullName")} type="text"
-                  placeholder="e.g. Aminata Kamara" autoComplete="name"
-                  value={form.fullName} onChange={(e) => update("fullName", e.target.value)}
+                  placeholder="e.g. Aminata Kamara" autoComplete="name" maxLength={120}
+                  value={form.fullName} onChange={(e) => update("fullName", e.target.value)} onBlur={() => touch("fullName")}
+                  aria-invalid={Boolean(shown("fullName"))} aria-describedby={shown("fullName") ? "rg-name-err" : undefined}
                 />
-                {fieldErrors.fullName && <span className="au-err">{fieldErrors.fullName}</span>}
+                {shown("fullName") && <span className="au-err" id="rg-name-err">{shown("fullName")}</span>}
               </div>
               <div className="au-field">
                 <div className="au-label-row">
                   <label className="au-label" htmlFor="rg-phone">Phone number</label>
                   <span className="au-note">For signing in</span>
                 </div>
+                {/* Checked as it is typed (the project owner's request): a wrong character or too many digits shows at
+                    once, a number still too short only once the donor leaves the box. */}
                 <input
-                  id="rg-phone" className={inputClass("phone")} type="tel"
-                  placeholder="076 000 000" autoComplete="tel"
-                  value={form.phone} onChange={(e) => update("phone", e.target.value)}
+                  id="rg-phone" className={inputClass("phone")} type="tel" inputMode="tel"
+                  placeholder="076 000 000" autoComplete="tel" maxLength={20}
+                  value={form.phone} onChange={(e) => update("phone", e.target.value)} onBlur={() => touch("phone")}
+                  aria-invalid={Boolean(shown("phone"))} aria-describedby="rg-phone-state"
                 />
-                {fieldErrors.phone && <span className="au-err">{fieldErrors.phone}</span>}
+                {shown("phone")
+                  ? <span className="au-err" id="rg-phone-state">{shown("phone")}</span>
+                  : phoneState.status === "valid" && (
+                    <span className="au-ok" id="rg-phone-state"><CheckIcon /> You'll sign in with {formatPhoneForDisplay(phoneState.normalized)}</span>
+                  )}
               </div>
 
               <div className="au-field">
@@ -371,18 +393,22 @@ export default function Register({ onSignedIn }) {
                 </div>
                 <input
                   id="rg-email" className={inputClass("email")} type="email"
-                  placeholder="you@example.com" autoComplete="email"
-                  value={form.email} onChange={(e) => update("email", e.target.value)}
+                  placeholder="you@example.com" autoComplete="email" maxLength={254}
+                  value={form.email} onChange={(e) => update("email", e.target.value)} onBlur={() => touch("email")}
+                  aria-invalid={Boolean(shown("email"))} aria-describedby={shown("email") ? "rg-email-err" : undefined}
                 />
-                {fieldErrors.email && <span className="au-err">{fieldErrors.email}</span>}
+                {shown("email") && <span className="au-err" id="rg-email-err">{shown("email")}</span>}
               </div>
               <div className="au-field">
                 <label className="au-label" htmlFor="rg-dob">Date of birth</label>
+                {/* Starts empty; the picker offers only ages 18 to 65 (Business Rule 45), and the rule decides. */}
                 <input
                   id="rg-dob" className={inputClass("dateOfBirth")} type="date" autoComplete="bday"
-                  value={form.dateOfBirth} onChange={(e) => update("dateOfBirth", e.target.value)}
+                  min={dobBounds.min} max={dobBounds.max}
+                  value={form.dateOfBirth} onChange={(e) => update("dateOfBirth", e.target.value)} onBlur={() => touch("dateOfBirth")}
+                  aria-invalid={Boolean(shown("dateOfBirth"))} aria-describedby={shown("dateOfBirth") ? "rg-dob-err" : undefined}
                 />
-                {fieldErrors.dateOfBirth && <span className="au-err">{fieldErrors.dateOfBirth}</span>}
+                {shown("dateOfBirth") && <span className="au-err" id="rg-dob-err">{shown("dateOfBirth")}</span>}
               </div>
 
               <div className="au-field">
@@ -390,9 +416,10 @@ export default function Register({ onSignedIn }) {
                 <FilterMenu
                   id="rg-gender" className="au-menu" buttonClassName="au-select" ariaLabel="Gender" placeholder="Select gender"
                   groups={[{ options: GENDERS }]}
-                  value={form.gender} onChange={(value) => update("gender", value)} invalid={Boolean(fieldErrors.gender)}
+                  value={form.gender} onChange={(value) => { update("gender", value); touch("gender"); }}
+                  invalid={Boolean(shown("gender"))}
                 />
-                {fieldErrors.gender && <span className="au-err">{fieldErrors.gender}</span>}
+                {shown("gender") && <span className="au-err">{shown("gender")}</span>}
               </div>
               <div className="au-field">
                 {/* The group labels are already the API's wire format; "I don't know yet" is sent as null. */}
@@ -412,10 +439,11 @@ export default function Register({ onSignedIn }) {
                 <label className="au-label" htmlFor="rg-area">Area or community</label>
                 <input
                   id="rg-area" className={inputClass("address")} type="text"
-                  placeholder="e.g. Wusum, Makeni" autoComplete="address-level2"
-                  value={form.address} onChange={(e) => update("address", e.target.value)}
+                  placeholder="e.g. Wusum, Makeni" autoComplete="address-level2" maxLength={120}
+                  value={form.address} onChange={(e) => update("address", e.target.value)} onBlur={() => touch("address")}
+                  aria-invalid={Boolean(shown("address"))} aria-describedby={shown("address") ? "rg-area-err" : undefined}
                 />
-                {fieldErrors.address && <span className="au-err">{fieldErrors.address}</span>}
+                {shown("address") && <span className="au-err" id="rg-area-err">{shown("address")}</span>}
               </div>
             </div>
           </section>
@@ -430,12 +458,12 @@ export default function Register({ onSignedIn }) {
                     id="rg-pass" className={`${inputClass("password")} au-input--password`}
                     type={passwordVisible ? "text" : "password"}
                     placeholder="Create a password" autoComplete="new-password"
-                    value={form.password} onChange={(e) => update("password", e.target.value)}
-                    aria-describedby="rg-pass-rules"
+                    value={form.password} onChange={(e) => update("password", e.target.value)} onBlur={() => touch("password")}
+                    aria-describedby="rg-pass-rules" aria-invalid={Boolean(shown("password"))}
                   />
                   <PasswordVisibilityToggle visible={passwordVisible} onVisibilityChange={setPasswordVisible} />
                 </div>
-                {fieldErrors.password && <span className="au-err">{fieldErrors.password}</span>}
+                {shown("password") && <span className="au-err">{shown("password")}</span>}
               </div>
               <div className="au-field">
                 <label className="au-label" htmlFor="rg-pass2">Confirm password</label>
@@ -445,21 +473,27 @@ export default function Register({ onSignedIn }) {
                     type={confirmPasswordVisible ? "text" : "password"}
                     placeholder="Type it again" autoComplete="new-password"
                     value={form.confirmPassword} onChange={(e) => update("confirmPassword", e.target.value)}
+                    onBlur={() => touch("confirmPassword")} aria-invalid={Boolean(shown("confirmPassword"))}
                   />
                   <PasswordVisibilityToggle visible={confirmPasswordVisible} onVisibilityChange={setConfirmPasswordVisible} />
                 </div>
-                {fieldErrors.confirmPassword && <span className="au-err">{fieldErrors.confirmPassword}</span>}
+                {shown("confirmPassword") && <span className="au-err">{shown("confirmPassword")}</span>}
               </div>
               {/* Across both columns, side by side, so the five rules take two lines. */}
               <PasswordChecklist id="rg-pass-rules" password={form.password} className="au-checklist pwc-root--inline" />
             </div>
           </section>
 
-          <label className={`au-terms${fieldErrors.terms ? " is-bad" : ""}`}>
+          {/* Required by the server too (Business Rule 45), which records the date the donor agreed. */}
+          <label className={`au-terms${shown("acceptedTerms") ? " is-bad" : ""}`}>
             <input
               type="checkbox"
               checked={agreed}
-              onChange={(e) => setAgreed(e.target.checked)}
+              onChange={(e) => {
+                setAgreed(e.target.checked);
+                touch("acceptedTerms");
+                setFieldErrors((current) => ({ ...current, acceptedTerms: undefined }));
+              }}
             />
             <span>
               I agree to the <a href="#terms">terms and conditions</a> and to BloodLink storing my details.
@@ -468,10 +502,14 @@ export default function Register({ onSignedIn }) {
 
           <button
             type="submit" className="au-submit" aria-busy={submitting}
-            disabled={submitting || countdown.waiting || !meetsPasswordRule(form.password)}
+            disabled={submitting || countdown.waiting || !formReady}
+            aria-describedby={stillNeeded ? "rg-still-needed" : undefined}
           >
             {submitting ? "Creating account…" : "Create account"}
           </button>
+          {!submitting && !countdown.waiting && stillNeeded && (
+            <p className="au-needed" id="rg-still-needed">{stillNeeded}</p>
+          )}
 
           <div className="au-or"><span>or</span></div>
 
@@ -500,6 +538,7 @@ function Watermark() {
   );
 }
 
+function CheckIcon() { return (<svg viewBox="0 0 24 24" {...ICON} strokeWidth="2.6" aria-hidden="true"><path d="M5 12.5 10 17l9-10"/></svg>); }
 function TickIcon() { return (<svg viewBox="0 0 24 24" {...ICON} strokeWidth="2.4"><circle cx="12" cy="12" r="9.5" strokeWidth="1.6"/><path d="M7.8 12.4 11 15.6l5.4-6.4"/></svg>); }
 function GoogleIcon() {
   return (

@@ -124,7 +124,8 @@ implement this system — reuse and wire them, don't rebuild from scratch.**
 | gender | enum |
 | last_donation_date | date, nullable |
 | eligibility_status | derived — see Business Rules |
-| address | varchar |
+| address | varchar — the form's "Area or community"; checked by Business Rule 45's AreaName at registration |
+| terms_accepted_on | date, nullable — added in V41 (Business Rule 45): the UTC date the donor accepted the terms and conditions at registration (the day only). NULL for donors who registered before V41 |
 
 ### BloodBank
 | field | type |
@@ -570,6 +571,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       (`07690000`, `+23276900005123`, `23276900005` with no `+`, a non-`+232` country code) —
       the case a per-character check alone lets through, and the one that would otherwise create
       an account that registered successfully and can never be signed into.
+    - **Since Business Rule 45 the browser has a tested twin, `lib/phoneNumber.js`, for checking as the donor types; the
+      server's function still decides.**
     - **One function, `PhoneNumber.normalize` (`com.bloodlink.common`), is the only implementation,
       and all three phone entry points call it: `AuthService.register` (before the duplicate check
       and before storing), `AuthService.login` (before the value is compared), and
@@ -2419,6 +2422,63 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       inventory (a new batch, a write-off or a stock notice).
     - **Known limit:** the endpoint was not added to the Postman collection (nor were the other dashboards').
 
+45. **Every name, the donor's area, age and agreement to the terms are checked by one shared rule each, on the server
+    and, as a twin, in the browser as the form is filled in.** Added December 2026, the project owner's decisions. Schema:
+    `V41` (`donors.terms_accepted_on`). Existing rows are never re-judged: each rule runs only when a value is entered
+    or changed.
+    - **Tidying first** (`TypedText.tidy`, `com.bloodlink.common`; twin `lib/typedText.js`): one Unicode form (NFC),
+      curly apostrophes made straight, any run of spaces, tabs, line breaks or no-break spaces made one space, plain
+      spaces trimmed. Nothing else is changed: a character that does not belong is refused, never deleted (Business
+      Rule 13's reasoning). Capitals are kept as typed.
+    - **Full name (`PersonName`, twin `lib/personName.js`), for every account wherever a name is entered:** donor
+      registration, Profile Settings (every role), an administrator creating a staff account and the first-administrator
+      settings (Business Rule 27). At most 100 characters; only letters of the Latin alphabet (accents such as é
+      included), spaces, hyphens, apostrophes and full stops, so no numbers, symbols, emoji or invisible characters
+      (zero-width spaces and direction overrides, which can make one name look like another, for example in the Audit
+      Log); each name starts with a letter, a hyphen or apostrophe sits between letters ("Mary-Jane", "O'Neil") and a full
+      stop follows a letter (initials: "Mohamed S. Kamara", "Jr."); **at least two names of two or more letters, in the
+      one field** (initials do not count: "A. Kamara" and "M.S. Kamara" are refused). Refusals are a 400 on `fullName`
+      naming the mistake ("A name can't contain numbers.", "Enter both a first name and a last name." …), from the
+      payloads' `@ValidPersonName` constraint (so several fields are reported together) and again in each service
+      (`PersonName.normalize`, which stores the tidied form). The bootstrap refuses a bad name with an ERROR line.
+    - **Area or community (`AreaName`, twin `lib/areaName.js`), at registration:** at most 100 characters; Latin
+      letters (accents included), the digits 0-9, spaces and `, . - ' /`; starts with a letter or number, ends with a
+      letter, number or full stop, never two marks side by side, and at least two letters ("12345" is refused). A 400 on
+      `address` (`@ValidAreaName`, then `AreaName.normalize`).
+    - **Age (`DonorAge`, `com.bloodlink.donor`, twin `lib/donorAge.js`): 18 to 65 years old on the day of
+      registration**, today being the UTC date from the injected `Clock` (`AuthService` now takes it). A 400 on
+      `dateOfBirth` ("You must be at least 18 years old to register as a blood donor.", "You must be 65 or younger to
+      register as a blood donor.", or a future date). Someone born on 29 February turns a year older on 1 March in a year
+      without one. Judged at registration only: a donor who later turns 66 is not affected (donation eligibility is
+      Business Rule 2's, unchanged). The Register form's date box starts **empty** (it used to start at 1 January 2000) and
+      its picker offers only dates the rule accepts (`dateOfBirthBounds`).
+    - **Terms and conditions:** `RegisterRequest.acceptedTerms` must be `true` (`@NotNull @AssertTrue`, and again in
+      `AuthService`), or a 400 on `acceptedTerms` with nothing written; the date it was accepted (UTC, the day only, the
+      owner's choice) is stored as `donors.terms_accepted_on`. Donors who registered before V41 have none. The terms text
+      itself is still to be written (the link goes to `#terms`).
+    - **Email for staff and administrators** (Business Rule 18 widened): creation (Business Rule 14) and Profile Settings
+      now use `EmailAddress.normalizeRequired`, the donor's strict format check made required ("Enter a valid email
+      address, like name@example.com."), in place of Bean Validation's `@Email` (which accepted `name@gmail`) and, in
+      Profile Settings, no check at all. Twin `lib/emailAddress.js`.
+    - **The phone number is checked as it is typed** (the owner's request), by `lib/phoneNumber.js`, the twin of
+      `PhoneNumber.normalize` (Business Rule 13): a letter, a symbol, too many digits or a start no Sierra Leone number
+      has shows the server's sentence at once; a correct start still too short only once the box is left; a whole number
+      shows "You'll sign in with +232 76 900 005" in green. The server still normalises and decides.
+    - **Frontend.** Register (`pages/Register.jsx`, logic `lib/registration.js`, tested): a field's problem shows once the
+      donor leaves it (the server's own answer first, until the field changes), Create account stays disabled until the
+      whole form would be accepted, and once the donor has started a short line under it says what is still needed
+      ("To continue, complete: gender and the terms box.", or one general sentence when more than three parts are missing;
+      nothing on an empty form, so the page still fits 1100×720). Profile Settings and the Admin Console's Create staff
+      account form check the name and email the same way (and the phone, in Create), and disable their button while either
+      would be refused; Profile Settings points out a stored name from before this rule as soon as anything else is
+      changed, since the server would refuse it. Continue with Google is unchanged and still inert (to be built later).
+    - Tested in `PersonNameTest`, `AreaNameTest`, `DonorAgeTest`, `AuthServiceTest` and `RegistrationValidationIT`;
+      the browser twins in `personName.test.js`, `areaName.test.js`, `donorAge.test.js`, `phoneNumber.test.js`,
+      `emailAddress.test.js` and `registration.test.js`, with the same cases as the server's tests.
+    - **Known limits:** names in other alphabets (Arabic, for example) are refused; a single-name person cannot register;
+      existing names, areas and emails that break these rules stay as they are until edited; the hospital and blood bank
+      forms (Business Rule 19) are not covered.
+
 ## Pending documentation updates (dissertation chapters — not acted on here)
 
 The code and this file are the source of truth; these are the places the written chapters have
@@ -2493,6 +2553,10 @@ listed so nothing is forgotten when the chapters are next revised.
 - **Chapters 3, 4 and 5 — use cases for blood bank staff (Business Rule 44).** "View my bank's dashboard" (stock and its
   alerts, open requests, donations, visits, donors, and twelve months of donations, supplies, stock in and out and how the
   bank answered requests); answering requests and seeing booked visits now happen on Requests & Visits.
+- **Chapters 3, 4 and 5 — ERD and narrative for input validation (Business Rule 45, V41).** `Donor` gains
+  `terms_accepted_on`; the registration use case now requires accepting the terms and an age of 18 to 65; the security
+  and data-quality narrative: one shared rule per field on the server, a tested twin in the browser, invisible characters
+  refused.
 
 ## Actors (roles) and what each can do
 
@@ -2537,7 +2601,7 @@ listed so nothing is forgotten when the chapters are next revised.
     `DonorOptionalEmailIT`, `AdminFacilityCreationIT`, `PartialFulfilmentIT`, `DonorRosterIT`,
     `AdminUserSearchIT`, `ReportsIT`, `BatchStockSchemaIT`, `BatchStockCutoverIT`, `InventoryApiContractIT`,
     `BatchWriteOffIT`, `AdminStockLockoutIT`, `BatchExpiryNotificationIT`, `NotificationRecipientsIT`,
-    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`, `HospitalStockTrendIT`, `BankDashboardIT`, `BankStockTrendIT`),
+    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`, `HospitalStockTrendIT`, `BankDashboardIT`, `BankStockTrendIT`, `RegistrationValidationIT`),
     every one of which is `@Transactional` and rolls back everything it writes,
     so re-running them never leaves residue to clean up.
     Create it once with `createdb bloodlink_test`; Flyway builds the schema on first use like anywhere else.

@@ -209,7 +209,7 @@ class DonorOptionalEmailIT {
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"fullName\": \"Aminata Sesay\", \"phone\": \"" + phone + "\"" + emailJson
                 + ", \"dateOfBirth\": \"1998-03-12\", \"gender\": \"FEMALE\", \"bloodType\": \"O+\""
-                + ", \"address\": \"Wusum, Makeni\", \"password\": \"" + PASSWORD + "\"}"));
+                + ", \"address\": \"Wusum, Makeni\", \"password\": \"" + PASSWORD + "\", \"acceptedTerms\": true}"));
     }
 
     private ResultActions createStaff(String adminToken, String json) throws Exception {

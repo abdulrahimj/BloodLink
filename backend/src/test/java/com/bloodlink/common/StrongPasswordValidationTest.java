@@ -41,7 +41,7 @@ class StrongPasswordValidationTest {
 
     private static RegisterRequest registration(String password) {
         return new RegisterRequest("Aminata Sesay", "076900001", null, LocalDate.of(1998, 3, 12), Gender.FEMALE, "O+",
-            "Wusum, Makeni", password);
+            "Wusum, Makeni", password, true);
     }
 
     private static ChangePasswordPayload change(String newPassword) {

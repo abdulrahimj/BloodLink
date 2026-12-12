@@ -85,7 +85,8 @@ class BloodRequestLifecycleIT {
             Gender.FEMALE,
             "O+",
             "Wusum, Makeni",
-            PASSWORD
+            PASSWORD,
+            true
         );
 
         MvcResult registerResult = mockMvc.perform(post("/api/auth/register")

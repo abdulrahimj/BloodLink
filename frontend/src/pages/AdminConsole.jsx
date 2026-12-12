@@ -14,6 +14,10 @@ import {
 import FilterMenu from "../components/FilterMenu.jsx";
 import { describePage, describeShowingRange } from "../lib/pagination.js";
 import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
+import { requiredEmailProblem } from "../lib/emailAddress.js";
+import { nameProblem } from "../lib/personName.js";
+import { livePhoneState, phoneProblem } from "../lib/phoneNumber.js";
+import { tidyTypedText } from "../lib/typedText.js";
 import {
   OWN_ACCOUNT_NOTE, RESET_PASSWORD_HINT, TEMPORARY_PASSWORD_NOTE, manageAccountOptions,
   resetConfirmationText, suspendConfirmationText, facilityMoveSummary, REMOVE_PHOTO_HINT, removePhotoConfirmationText,
@@ -3053,7 +3057,31 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
+  // Boxes left at least once, and whether Create was pressed: a box's problem shows only after either.
+  const [touched, setTouched] = useState({});
+  const [submitted, setSubmitted] = useState(false);
   const cancelRef = useRef(null);
+
+  // Business Rule 45: the name, phone and email judged by the twins of the server's rules as they are filled in.
+  const localProblems = {
+    fullName: nameProblem(form.fullName),
+    phone: phoneProblem(form.phone),
+    email: requiredEmailProblem(form.email),
+  };
+  const formReady = !localProblems.fullName && !localProblems.phone && !localProblems.email;
+
+  /** The server's answer first (until the box changes), then the browser's once the box has been left; the phone's
+   *  wrong characters and extra digits as they are typed. */
+  function shown(field) {
+    if (fieldErrors[field]) return fieldErrors[field];
+    const finished = Boolean(touched[field] || submitted);
+    if (field === "phone") return livePhoneState(form.phone, { finished }).message ?? (finished ? localProblems.phone : null);
+    return finished ? localProblems[field] : null;
+  }
+
+  function touch(field) {
+    setTouched((current) => (current[field] ? current : { ...current, [field]: true }));
+  }
 
   /** Escape closes the form and focus starts on the role selector, as in the suspend confirmation. An open menu
    *  inside the form takes Escape for itself first, so Escape there closes only the menu. */
@@ -3066,6 +3094,7 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
+    setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
   }
 
   /** Changing role clears the facility that no longer applies, so a bank chosen
@@ -3079,12 +3108,14 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
   const needsBank = form.role === "BLOOD_BANK_STAFF";
 
   function inputClass(base, field) {
-    return `${base}${fieldErrors[field] ? ` ${base}--bad` : ""}`;
+    return `${base}${(fieldErrors[field] || (["fullName", "phone", "email"].includes(field) && shown(field))) ? ` ${base}--bad` : ""}`;
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
     if (submitting) return;
+    setSubmitted(true);
+    if (!formReady) return;
 
     setSubmitting(true);
     setError(null);
@@ -3092,7 +3123,8 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
 
     try {
       const created = await createStaffAccount({
-        fullName: form.fullName.trim(),
+        // Tidied as the server tidies (Business Rule 45); the server judges it again.
+        fullName: tidyTypedText(form.fullName),
         // Sent as typed: the server normalises it (Business Rule 13), and doing
         // it here as well would be a second copy of that rule free to drift.
         phone: form.phone.trim(),
@@ -3174,20 +3206,22 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
             <label className="ad-label" htmlFor="ad-fullname">Full name</label>
             <input
               id="ad-fullname" className={inputClass("ad-input", "fullName")} type="text"
-              placeholder="e.g. Fatmata Conteh" autoComplete="off"
-              value={form.fullName} onChange={(e) => update("fullName", e.target.value)}
+              placeholder="e.g. Fatmata Conteh" autoComplete="off" maxLength={120}
+              value={form.fullName} onChange={(e) => update("fullName", e.target.value)} onBlur={() => touch("fullName")}
+              aria-invalid={Boolean(shown("fullName"))}
             />
-            {fieldErrors.fullName && <span className="ad-err">{fieldErrors.fullName}</span>}
+            {shown("fullName") && <span className="ad-err">{shown("fullName")}</span>}
           </div>
 
           <div className="ad-field">
             <label className="ad-label" htmlFor="ad-phone">Phone number</label>
             <input
               id="ad-phone" className={inputClass("ad-input", "phone")} type="tel"
-              placeholder="076 900 005 or +232 76 900 005" autoComplete="off"
-              value={form.phone} onChange={(e) => update("phone", e.target.value)}
+              placeholder="076 900 005 or +232 76 900 005" autoComplete="off" maxLength={20}
+              value={form.phone} onChange={(e) => update("phone", e.target.value)} onBlur={() => touch("phone")}
+              aria-invalid={Boolean(shown("phone"))}
             />
-            {fieldErrors.phone && <span className="ad-err">{fieldErrors.phone}</span>}
+            {shown("phone") && <span className="ad-err">{shown("phone")}</span>}
             <span className="ad-hint">This is what they sign in with.</span>
           </div>
 
@@ -3195,10 +3229,11 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
             <label className="ad-label" htmlFor="ad-email">Email address</label>
             <input
               id="ad-email" className={inputClass("ad-input", "email")} type="email"
-              placeholder="name@example.com" autoComplete="off"
-              value={form.email} onChange={(e) => update("email", e.target.value)}
+              placeholder="name@example.com" autoComplete="off" maxLength={254}
+              value={form.email} onChange={(e) => update("email", e.target.value)} onBlur={() => touch("email")}
+              aria-invalid={Boolean(shown("email"))}
             />
-            {fieldErrors.email && <span className="ad-err">{fieldErrors.email}</span>}
+            {shown("email") && <span className="ad-err">{shown("email")}</span>}
           </div>
         </div>
 
@@ -3209,7 +3244,7 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
           >
             Cancel
           </button>
-          <button type="submit" className="ad-dialog-confirm ad-dialog-confirm--go" disabled={submitting}>
+          <button type="submit" className="ad-dialog-confirm ad-dialog-confirm--go" disabled={submitting || !formReady}>
             {submitting ? "Creating…" : "Create account"}
           </button>
         </div>

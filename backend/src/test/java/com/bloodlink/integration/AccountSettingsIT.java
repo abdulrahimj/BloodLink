@@ -238,7 +238,7 @@ class AccountSettingsIT {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new RegisterRequest(
                     "Aminata Sesay", phone, null, LocalDate.of(1998, 3, 12), Gender.FEMALE, "O+", "Wusum, Makeni",
-                    "password123"))))
+                    "password123", true))))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.fieldErrors.password").value("Add a capital letter and a special character."));
 
@@ -533,7 +533,7 @@ class AccountSettingsIT {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(new RegisterRequest(
                     "Aminata Sesay", phone, uniqueEmail(),
-                    LocalDate.of(1998, 3, 12), Gender.FEMALE, "O+", "Wusum, Makeni", PASSWORD
+                    LocalDate.of(1998, 3, 12), Gender.FEMALE, "O+", "Wusum, Makeni", PASSWORD, true
                 ))))
             .andExpect(status().isCreated())
             .andReturn();

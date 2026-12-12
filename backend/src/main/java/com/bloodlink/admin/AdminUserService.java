@@ -24,7 +24,9 @@ import com.bloodlink.admin.dto.EditAccountPayload;
 import com.bloodlink.admin.dto.PasswordResetResponse;
 import com.bloodlink.audit.AuditLogService;
 import com.bloodlink.booking.DonationBookingService;
+import com.bloodlink.common.EmailAddress;
 import com.bloodlink.common.LikePattern;
+import com.bloodlink.common.PersonName;
 import com.bloodlink.common.PhoneNumber;
 import com.bloodlink.domain.BloodBank;
 import com.bloodlink.domain.Hospital;
@@ -166,7 +168,9 @@ public class AdminUserService {
 
         // Normalised before the duplicate check so a number typed either way is recognised (Business Rule 13).
         String phone = PhoneNumber.normalize(payload.phone());
-        String email = payload.email().trim().toLowerCase();
+        // Business Rule 45: the strict shared format (it used to be Bean Validation's looser @Email) and the name rule.
+        String email = EmailAddress.normalizeRequired(payload.email());
+        String fullName = PersonName.normalize(payload.fullName());
 
         // Checked up front for an actionable 409 naming the field; the unique
         // constraints on both columns remain the real guarantee under concurrency.
@@ -178,7 +182,7 @@ public class AdminUserService {
         }
 
         User user = new User();
-        user.setFullName(payload.fullName().trim());
+        user.setFullName(fullName);
         user.setPhone(phone);
         user.setEmail(email);
         user.setRole(role);

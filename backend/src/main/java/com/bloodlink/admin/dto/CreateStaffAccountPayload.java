@@ -2,9 +2,9 @@ package com.bloodlink.admin.dto;
 
 import java.util.UUID;
 
+import com.bloodlink.common.ValidPersonName;
 import com.bloodlink.domain.enums.Role;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -15,8 +15,8 @@ import jakarta.validation.constraints.Size;
  */
 public record CreateStaffAccountPayload(
 
-    @NotBlank(message = "Full name is required")
-    @Size(max = 255)
+    /** Business Rule 45's name rule (PersonName): two names, letters only, blank included. */
+    @ValidPersonName
     String fullName,
 
     /**
@@ -27,8 +27,8 @@ public record CreateStaffAccountPayload(
     @Size(max = 32)
     String phone,
 
+    /** Required; the format is EmailAddress.normalizeRequired, applied by the service (Business Rule 45). */
     @NotBlank(message = "Email address is required")
-    @Email(message = "Enter a valid email address")
     @Size(max = 255)
     String email,
 

@@ -46,6 +46,8 @@ class BootstrapAdminRaceIT {
 
     private static final String DATABASE = "bloodlink_bootstrap_race_test";
     private static final int SERVERS = 6;
+    /** Names for the racing servers' administrators: the name rule (Business Rule 45) refuses digits, so not "Admin 3". */
+    private static final String[] SURNAMES = {"Kamara", "Sesay", "Koroma", "Bangura", "Conteh", "Turay"};
 
     @Autowired private BootstrapAdminService bootstrapAdminService;
     @Autowired private UserRepository userRepository;
@@ -78,7 +80,7 @@ class BootstrapAdminRaceIT {
 
         // Different numbers and emails: no unique constraint can stop a second one, only the advisory lock can.
         List<Outcome> first = race(i -> new BootstrapAdminSettings(
-            "07690000" + i, "Admin " + i, "admin" + i + "@example.com", "Temporary-password-" + i));
+            "07690000" + i, "Admin " + SURNAMES[i % SURNAMES.length], "admin" + i + "@example.com", "Temporary-password-" + i));
         assertExactlyOneCreated(first, 1);
 
         // A fresh "no active administrator" state, then every server with identical settings.
