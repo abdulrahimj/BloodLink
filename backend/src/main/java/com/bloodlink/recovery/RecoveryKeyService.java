@@ -2,6 +2,7 @@ package com.bloodlink.recovery;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -15,7 +16,10 @@ import com.bloodlink.domain.User;
 import com.bloodlink.domain.enums.AccountStatus;
 import com.bloodlink.domain.enums.AuditAction;
 import com.bloodlink.domain.enums.Role;
+import com.bloodlink.recovery.dto.RecoveryKeyDraftResponse;
 import com.bloodlink.recovery.dto.RecoveryKeyResponse;
+import com.bloodlink.recovery.dto.RecoveryKeySavedResponse;
+import com.bloodlink.recovery.dto.SaveRecoveryKeyPayload;
 import com.bloodlink.repository.UserRepository;
 import com.bloodlink.security.PasswordChangedEvent;
 import com.bloodlink.web.error.AccountSuspendedException;
@@ -39,6 +43,7 @@ public class RecoveryKeyService {
     private final ApplicationEventPublisher eventPublisher;
     private final AuditLogService auditLogService;
     private final Clock clock;
+    private final RecoveryKeyDrafts drafts;
 
     /**
      * A hash compared against when the number has no key, so an unknown number takes as long to refuse as a wrong key
@@ -47,7 +52,9 @@ public class RecoveryKeyService {
     private final String standInHash;
 
     RecoveryKeyService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       ApplicationEventPublisher eventPublisher, AuditLogService auditLogService, Clock clock) {
+                       ApplicationEventPublisher eventPublisher, AuditLogService auditLogService, Clock clock,
+                       RecoveryKeyDrafts drafts) {
+        this.drafts = drafts;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.eventPublisher = eventPublisher;
@@ -92,24 +99,44 @@ public class RecoveryKeyService {
     }
 
     /**
-     * Makes a new recovery key for the signed-in donor, replacing any earlier one (lost, or never made because they
-     * registered before keys existed). Donors only (403 for every other role, before the password is read); the current
-     * password is required (401 on currentPassword, nothing written), since anyone holding the key can set the password.
-     * Sessions are untouched: the password has not changed.
+     * A new recovery key for the signed-in donor to see, NOT yet saved (lost key, or never made because they registered
+     * before keys existed). Donors only (403 for every other role, before the password is read); the current password is
+     * required (401 on currentPassword), since anyone holding a key can set the password. Nothing is written: the earlier
+     * key keeps working until the donor saves this one (saveNewKey), which they can do only after copying or
+     * downloading it.
      */
-    @Transactional
-    public RecoveryKeyResponse createNewKey(UUID userId, String currentPassword) {
-        User user = userRepository.lockById(userId)
-            .orElseThrow(() -> new NotFoundException("No account found for this user."));
-        if (user.getRole() != Role.DONOR) {
-            throw new AccessDeniedException("Only donors have a recovery key.");
-        }
+    @Transactional(readOnly = true)
+    public RecoveryKeyDraftResponse draftNewKey(UUID userId, String currentPassword) {
+        User user = donor(userRepository.findById(userId));
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
             throw new IncorrectCurrentPasswordException("Your current password is incorrect.");
         }
+        RecoveryKeyDrafts.Draft draft = drafts.create(user.getId());
+        return new RecoveryKeyDraftResponse(draft.recoveryKey(), draft.expiresAt(), draft.proof());
+    }
+
+    /**
+     * Saves a draft key once the donor has copied or downloaded it (the page enables Save only then): checks the
+     * server's proof (made for this account, by this server, within 15 minutes; otherwise a 400 on recoveryKey, nothing
+     * written), then stores its hash, replacing the earlier key, which stops working now and not before. Donors only
+     * (403). Sessions are untouched.
+     */
+    @Transactional
+    public RecoveryKeySavedResponse saveNewKey(UUID userId, SaveRecoveryKeyPayload payload) {
+        User user = donor(userRepository.lockById(userId));
+        String key = drafts.verify(user.getId(), payload.recoveryKey(), payload.expiresAt(), payload.proof());
         Instant now = clock.instant();
-        String key = RecoveryKeys.issue(user, passwordEncoder, now);
+        RecoveryKeys.store(user, passwordEncoder, key, now);
         userRepository.save(user);
-        return new RecoveryKeyResponse(key, now);
+        return new RecoveryKeySavedResponse(now);
+    }
+
+    /** The account, which must be a donor's (403 before anything else is read). */
+    private static User donor(Optional<User> found) {
+        User user = found.orElseThrow(() -> new NotFoundException("No account found for this user."));
+        if (user.getRole() != Role.DONOR) {
+            throw new AccessDeniedException("Only donors have a recovery key.");
+        }
+        return user;
     }
 }

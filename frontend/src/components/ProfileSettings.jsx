@@ -388,6 +388,8 @@ function CurrentPhone({ phone }) {
 function PasswordSection({ account, onRecoveryKeyMade }) {
   // Business Rule 46: a donor's recovery key, made again here (lost, or never made before keys existed).
   const [keyDialogOpen, setKeyDialogOpen] = useState(false);
+  // A new key was just saved from the box: said in the footer until the next password change.
+  const [keySaved, setKeySaved] = useState(false);
   const isDonor = account?.role === "DONOR";
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -486,7 +488,17 @@ function PasswordSection({ account, onRecoveryKeyMade }) {
         <div className="ps-actions">
           <FooterStatus
             error={error}
-            ok={changed ? "Password changed. You stay signed in here; other devices must sign in again." : null}
+            ok={changed
+              ? (isDonor ? (
+                // Right after a password change is when a donor may want a fresh recovery key, so the link stays.
+                <span className="rk-status">
+                  Password changed. Other devices must sign in again.
+                  <button type="button" className="rk-status-link" onClick={() => setKeyDialogOpen(true)}>
+                    Make a new recovery key
+                  </button>
+                </span>
+              ) : "Password changed. You stay signed in here; other devices must sign in again.")
+              : keySaved ? "New recovery key saved. Your old one no longer works." : null}
             note={isDonor ? (
               // In the footer's quiet space, so the page keeps its height (it fits 1100×720 without scrolling).
               <span className="rk-status">
@@ -505,7 +517,7 @@ function PasswordSection({ account, onRecoveryKeyMade }) {
       {keyDialogOpen && (
         <RecoveryKeyDialog
           hadKey={Boolean(account.recoveryKeyCreatedAt)}
-          onMade={onRecoveryKeyMade}
+          onMade={(createdAt) => { onRecoveryKeyMade(createdAt); setChanged(false); setKeySaved(true); }}
           onClose={() => setKeyDialogOpen(false)}
         />
       )}

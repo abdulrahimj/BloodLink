@@ -3,7 +3,7 @@ package com.bloodlink.recovery.dto;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/** POST /api/users/me/recovery-key (Business Rule 46): the current password, since a new key replaces a credential. */
+/** POST /api/users/me/recovery-key/draft (Business Rule 46): the current password, since a new key replaces a credential. */
 public record CreateRecoveryKeyPayload(
 
     @NotBlank(message = "Enter your current password.")

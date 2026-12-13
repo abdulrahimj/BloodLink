@@ -73,3 +73,12 @@
 }
 .rk-status-link:hover { text-decoration: underline; }
 .rk-status-link:focus-visible { outline: 3px solid rgba(28, 58, 94, .35); outline-offset: 2px; border-radius: 4px; }
+
+/* Profile Settings' new key: what to do before Save, and Cancel beside it. */
+.rk-kept { margin: 0; padding: 9px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.4; background: #FFF6E5; color: #8A5300; }
+.rk-kept--done { background: #E8F5EE; color: #1E7F45; }
+.rk-actions { display: flex; gap: 10px; }
+.rk-actions .rk-continue { flex: 1 1 auto; }
+.rk-cancel { border-radius: 12px; padding: 0 18px; }
+.rk-tool:disabled { opacity: .6; cursor: not-allowed; }
+.rk-card > .rk-error { margin: 0; }

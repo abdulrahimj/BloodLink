@@ -57,3 +57,16 @@ test('the saved file holds the key and how to use it, but never the phone number
   assert.match(text, /Use my recovery key/);
   assert.doesNotMatch(text, /\+232|076/);
 });
+
+test('a new key in Profile Settings can be saved only once it is copied or downloaded', async () => {
+  const { canSaveNewKey, keptKeyLine } = await import('./recoveryKey.js');
+  assert.equal(canSaveNewKey(null), false);
+  assert.equal(canSaveNewKey('copied'), true);
+  assert.equal(canSaveNewKey('downloaded'), true);
+  assert.match(keptKeyLine(null), /^Copy or download your new key first/);
+  assert.match(keptKeyLine('copied'), /^Copied\./);
+  assert.match(keptKeyLine('downloaded'), /^Downloaded\./);
+  assert.match(keptKeyLine(null, true), /Use Download instead/);
+  // A refused copy does not hide that the key was then downloaded.
+  assert.match(keptKeyLine('downloaded', true), /^Downloaded\./);
+});

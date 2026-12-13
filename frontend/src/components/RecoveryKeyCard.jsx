@@ -1,27 +1,38 @@
 import React, { useId, useState } from "react";
 
-import { recoveryKeyFileText } from "../lib/recoveryKey.js";
+import { canSaveNewKey, keptKeyLine, recoveryKeyFileText } from "../lib/recoveryKey.js";
 import "../recoveryKey.css";
 
 /**
- * Shows a donor's recovery key once (Business Rule 46): the key large, with Copy and Download, three plain rules for
- * keeping it, and a box to tick before Continue. Used after Create account, after a reset with a key (the new one), and
- * in Profile Settings. The key lives only in the caller's state: nothing here stores it, so leaving the screen loses
- * it, and a new one can be made from Profile Settings.
+ * Shows a donor's recovery key once (Business Rule 46): the key large, with Copy and Download, and three plain rules
+ * for keeping it. Two ways to go on:
+ *  - after Create account and after a reset with a key (the key is already saved): a box to tick before Continue;
+ *  - in Profile Settings (`requireCopy`, the key not saved yet): Save unlocks only once the key was copied with the
+ *    Copy button or downloaded, a line under the key saying which, with `busy` / `error` from the caller's save and
+ *    an optional Cancel.
+ * The key lives only in the caller's state: nothing here stores it.
  */
-export default function RecoveryKeyCard({ recoveryKey, createdAt, title, intro, continueLabel = "Continue", onContinue }) {
-  const [saved, setSaved] = useState(false);
+export default function RecoveryKeyCard({
+  recoveryKey, createdAt, title, intro, continueLabel = "Continue", onContinue,
+  requireCopy = false, busy = false, error = null, cancelLabel = "Cancel", onCancel,
+}) {
+  const [ticked, setTicked] = useState(false);
+  // How the key was kept: "copied" or "downloaded" (Profile Settings' Save waits for either).
+  const [kept, setKept] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const checkboxId = useId();
+  const ready = requireCopy ? canSaveNewKey(kept) : ticked;
 
-  /** Copies the key; where the browser refuses the clipboard, the key is still on screen to write down. */
+  /** Copies the key; where the browser refuses, the key is still on screen and Download still works. */
   async function copyKey() {
-    try {
-      await navigator.clipboard.writeText(recoveryKey);
+    if (await copyText(recoveryKey)) {
+      setKept("copied");
       setCopied(true);
+      setCopyFailed(false);
       window.setTimeout(() => setCopied(false), 2500);
-    } catch {
-      setCopied(false);
+    } else {
+      setCopyFailed(true);
     }
   }
 
@@ -36,6 +47,7 @@ export default function RecoveryKeyCard({ recoveryKey, createdAt, title, intro, 
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+    setKept((current) => current ?? "downloaded");
   }
 
   return (
@@ -62,14 +74,54 @@ export default function RecoveryKeyCard({ recoveryKey, createdAt, title, intro, 
         <li><strong>It works once.</strong> After you use it, you will be given a new one.</li>
       </ul>
 
-      <label className="rk-check" htmlFor={checkboxId}>
-        <input id={checkboxId} type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
-        I have written down or saved my recovery key
-      </label>
+      {requireCopy ? (
+        <p className={`rk-kept${kept ? " rk-kept--done" : ""}`} role="status">{keptKeyLine(kept, copyFailed)}</p>
+      ) : (
+        <label className="rk-check" htmlFor={checkboxId}>
+          <input id={checkboxId} type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} />
+          I have written down or saved my recovery key
+        </label>
+      )}
 
-      <button type="button" className="rk-continue" disabled={!saved} onClick={onContinue}>{continueLabel}</button>
+      {error && <p className="rk-error" role="alert">{error}</p>}
+
+      <div className="rk-actions">
+        {onCancel && (
+          <button type="button" className="rk-tool rk-cancel" onClick={onCancel} disabled={busy}>{cancelLabel}</button>
+        )}
+        <button type="button" className="rk-continue" disabled={!ready || busy} aria-busy={busy} onClick={onContinue}>
+          {busy ? "Saving…" : continueLabel}
+        </button>
+      </div>
     </div>
   );
+}
+
+/**
+ * Puts text on the clipboard: the Clipboard API where the browser allows it, otherwise the older copy command on a
+ * hidden, selected text box. True when either worked.
+ */
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const box = document.createElement("textarea");
+    box.value = text;
+    box.setAttribute("readonly", "");
+    box.style.position = "fixed";
+    box.style.opacity = "0";
+    document.body.appendChild(box);
+    box.select();
+    let done = false;
+    try {
+      done = document.execCommand("copy");
+    } catch {
+      done = false;
+    }
+    box.remove();
+    return done;
+  }
 }
 
 function KeyIcon() {

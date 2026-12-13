@@ -62,6 +62,22 @@ export function recoveryResetProblems({ phone, recoveryKey, newPassword, confirm
   return Object.fromEntries(Object.entries(problems).filter(([, message]) => message));
 }
 
+/**
+ * Profile Settings' new key (Business Rule 46) can be saved only once it is kept: copied with the Copy button or
+ * downloaded. `kept` is "copied", "downloaded" or null; `copyFailed` when the browser refused to copy.
+ */
+export function canSaveNewKey(kept) {
+  return kept === "copied" || kept === "downloaded";
+}
+
+/** The line under the key saying what to do before Save, and what was done. */
+export function keptKeyLine(kept, copyFailed = false) {
+  if (kept === "copied") return "Copied. Paste it somewhere safe, then save it.";
+  if (kept === "downloaded") return "Downloaded. Keep the file somewhere safe, then save it.";
+  if (copyFailed) return "Your browser didn't let us copy it. Use Download instead, then save it.";
+  return "Copy or download your new key first. Save unlocks after that.";
+}
+
 /** "12 Dec 2026" in UTC, the day a key was made. */
 export function formatKeyDate(createdAt) {
   return new Date(createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });

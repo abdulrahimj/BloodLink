@@ -11,6 +11,9 @@ import com.bloodlink.common.PhoneNumber;
 import com.bloodlink.ratelimit.AuthRateLimits;
 import com.bloodlink.ratelimit.ClientAddressResolver;
 import com.bloodlink.recovery.dto.CreateRecoveryKeyPayload;
+import com.bloodlink.recovery.dto.RecoveryKeyDraftResponse;
+import com.bloodlink.recovery.dto.RecoveryKeySavedResponse;
+import com.bloodlink.recovery.dto.SaveRecoveryKeyPayload;
 import com.bloodlink.recovery.dto.RecoveryKeyResetPayload;
 import com.bloodlink.recovery.dto.RecoveryKeyResponse;
 import com.bloodlink.security.AuthenticatedUser;
@@ -62,11 +65,19 @@ public class RecoveryKeyController {
         }
     }
 
-    /** The signed-in donor's new key, replacing any earlier one; current password required. 200, no-store. */
-    @PostMapping("/api/users/me/recovery-key")
-    public ResponseEntity<RecoveryKeyResponse> createNewKey(@Valid @RequestBody CreateRecoveryKeyPayload payload,
-                                                            @AuthenticationPrincipal AuthenticatedUser principal) {
+    /** A new key for the signed-in donor to see, not yet saved; current password required. 200, no-store. */
+    @PostMapping("/api/users/me/recovery-key/draft")
+    public ResponseEntity<RecoveryKeyDraftResponse> draftNewKey(@Valid @RequestBody CreateRecoveryKeyPayload payload,
+                                                                @AuthenticationPrincipal AuthenticatedUser principal) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .body(recoveryKeyService.createNewKey(principal.getId(), payload.currentPassword()));
+            .body(recoveryKeyService.draftNewKey(principal.getId(), payload.currentPassword()));
+    }
+
+    /** Saves that draft, replacing the earlier key. 200 with when it was made, no-store. */
+    @PostMapping("/api/users/me/recovery-key")
+    public ResponseEntity<RecoveryKeySavedResponse> saveNewKey(@Valid @RequestBody SaveRecoveryKeyPayload payload,
+                                                               @AuthenticationPrincipal AuthenticatedUser principal) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(recoveryKeyService.saveNewKey(principal.getId(), payload));
     }
 }

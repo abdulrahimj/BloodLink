@@ -31,6 +31,7 @@ import com.bloodlink.domain.User;
 import com.bloodlink.domain.enums.AccountStatus;
 import com.bloodlink.domain.enums.AuditAction;
 import com.bloodlink.domain.enums.Role;
+import com.bloodlink.recovery.RecoveryKeyDrafts;
 import com.bloodlink.recovery.RecoveryKeyService;
 import com.bloodlink.recovery.RecoveryKeys;
 import com.bloodlink.repository.AuditLogRepository;
@@ -164,30 +165,67 @@ class RecoveryKeyIT {
     }
 
     @Test
-    void aDonorMakesANewKeyWithTheirPasswordAndTheOldOneStopsWorking() throws Exception {
+    void aNewKeyIsShownFirstAndReplacesTheOldOneOnlyWhenSaved() throws Exception {
         String phone = uniquePhone();
         String oldKey = registerAndGetKey(phone);
         String token = loginToken(phone, PASSWORD);
+        String oldHash = userRepository.findByPhone(phone).orElseThrow().getRecoveryKeyHash();
 
-        newKey(token, "Wrong-password-2026")
+        draft(token, "Wrong-password-2026")
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.fieldErrors.currentPassword").exists());
 
-        MvcResult result = newKey(token, PASSWORD)
+        MvcResult result = draft(token, PASSWORD)
+            .andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.recoveryKey").value(org.hamcrest.Matchers.matchesPattern(KEY_SHAPE)))
+            .andExpect(jsonPath("$.expiresAt").isNotEmpty())
+            .andExpect(jsonPath("$.proof").isNotEmpty())
+            .andReturn();
+        JsonNode draft = objectMapper.readTree(result.getResponse().getContentAsString());
+        String key = draft.get("recoveryKey").asString();
+
+        // Shown, not saved: nothing changed, and the old key still works.
+        assertThat(userRepository.findByPhone(phone).orElseThrow().getRecoveryKeyHash()).isEqualTo(oldHash);
+
+        // Saved with an altered key: refused, nothing written.
+        String otherKey = "K7MP-4QXD-9WRT".equals(key) ? "K7MP-4QXD-9WRA" : "K7MP-4QXD-9WRT";
+        save(token, otherKey, draft.get("expiresAt").asString(), draft.get("proof").asString())
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.recoveryKey").value(RecoveryKeyDrafts.NOT_VALID));
+        assertThat(userRepository.findByPhone(phone).orElseThrow().getRecoveryKeyHash()).isEqualTo(oldHash);
+
+        save(token, key, draft.get("expiresAt").asString(), draft.get("proof").asString())
             .andExpect(status().isOk())
             .andExpect(header().string("Cache-Control", "no-store"))
             .andExpect(jsonPath("$.createdAt").isNotEmpty())
-            .andReturn();
-        String key = objectMapper.readTree(result.getResponse().getContentAsString()).get("recoveryKey").asString();
+            .andExpect(jsonPath("$.recoveryKey").doesNotExist());
 
         reset(phone, oldKey, NEW_PASSWORD).andExpect(status().isUnauthorized());
         reset(phone, key, NEW_PASSWORD).andExpect(status().isOk());
     }
 
     @Test
+    void aDraftMadeForOneDonorCannotBeSavedByAnother() throws Exception {
+        String first = uniquePhone();
+        String second = uniquePhone();
+        registerAndGetKey(first);
+        registerAndGetKey(second);
+        JsonNode draft = objectMapper.readTree(draft(loginToken(first, PASSWORD), PASSWORD)
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        save(loginToken(second, PASSWORD), draft.get("recoveryKey").asString(), draft.get("expiresAt").asString(),
+                draft.get("proof").asString())
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.recoveryKey").value(RecoveryKeyDrafts.NOT_VALID));
+    }
+
+    @Test
     void onlyDonorsHaveARecoveryKey() throws Exception {
         User staff = seed(Role.HOSPITAL_STAFF, AccountStatus.ACTIVE);
-        newKey(loginToken(staff.getPhone(), PASSWORD), PASSWORD).andExpect(status().isForbidden());
+        String token = loginToken(staff.getPhone(), PASSWORD);
+        draft(token, PASSWORD).andExpect(status().isForbidden());
+        save(token, "K7MP-4QXD-9WRT", "2026-12-13T09:15:00Z", "proof").andExpect(status().isForbidden());
         assertThat(userRepository.findById(staff.getId()).orElseThrow().getRecoveryKeyHash()).isNull();
     }
 
@@ -220,11 +258,18 @@ class RecoveryKeyIT {
             .content(objectMapper.writeValueAsString(Map.of("phone", phone, "recoveryKey", key, "newPassword", newPassword))));
     }
 
-    private ResultActions newKey(String token, String currentPassword) throws Exception {
-        return mockMvc.perform(post("/api/users/me/recovery-key")
+    private ResultActions draft(String token, String currentPassword) throws Exception {
+        return mockMvc.perform(post("/api/users/me/recovery-key/draft")
             .header("Authorization", "Bearer " + token)
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(Map.of("currentPassword", currentPassword))));
+    }
+
+    private ResultActions save(String token, String key, String expiresAt, String proof) throws Exception {
+        return mockMvc.perform(post("/api/users/me/recovery-key")
+            .header("Authorization", "Bearer " + token)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(Map.of("recoveryKey", key, "expiresAt", expiresAt, "proof", proof))));
     }
 
     private ResultActions login(String phone, String password) throws Exception {

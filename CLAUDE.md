@@ -2581,10 +2581,18 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       replaces the used one** and is returned once as `{ recoveryKey, createdAt }` (no-store), and the reset is audited as
       **PASSWORD_RESET_WITH_RECOVERY_KEY** with the donor as actor and subject ("Password reset with the account's recovery
       key from the Sign in page. The key was used up and a new one issued."). Nobody is signed in: they sign in next.
-    - **A new key from Profile Settings: `POST /api/users/me/recovery-key` `{ currentPassword }`** → `{ recoveryKey,
-      createdAt }` (no-store), replacing any earlier key at once. DONOR only (403 for any other role, before the password is
-      read); a wrong current password is a 401 on `currentPassword` that keeps the session (Business Rule 16). For a lost
-      key, or a donor who registered before V42.
+    - **A new key from Profile Settings, in two steps: shown first, saved only once kept** (December 2026, the project
+      owner's request). For a lost key, or a donor who registered before V42. DONOR only on both (403 for any other role,
+      before anything is read). (1) **`POST /api/users/me/recovery-key/draft` `{ currentPassword }`** → `{ recoveryKey,
+      expiresAt, proof }` (no-store): a wrong current password is a 401 on `currentPassword` that keeps the session (Business
+      Rule 16); **nothing is written**, so the earlier key keeps working. (2) **`POST /api/users/me/recovery-key`
+      `{ recoveryKey, expiresAt, proof }`** → `{ createdAt }` (no-store), storing the key's hash and replacing the earlier
+      key, which stops working only then. The draft is not stored anywhere: `RecoveryKeyDrafts` stamps it with a proof, an
+      HMAC-SHA256 (a keyed fingerprint only this server can make) over the account, the key and `expiresAt`, 15 minutes
+      ahead (`LIFETIME`), with a secret drawn at random at each start and held only in memory; Save checks it in constant
+      time. A key altered, made for another account or by another server (or before a restart) is a 400 on `recoveryKey`
+      ("This recovery key couldn't be saved. Close this box and make a new one."), and one past its 15 minutes a 400 saying it
+      wasn't saved in time; nothing is written either way.
     - **Frontend.** One panel shows a key wherever one is made, `components/RecoveryKeyCard.jsx` (styles
       `recoveryKey.css`): the key large in a monospace face, Copy, Download (a .txt with the key and how to use it, never the
       phone number), three plain rules (write it down, keep it private, it works once) and "I have written down or saved my
@@ -2597,10 +2605,15 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       disabled until the form would be accepted, the sign-in countdown shared (`countdownKey(SIGN_IN_FORM, phone)`). After
       success the panel shows the new key ("Your new password is set"), then Go to sign in. **Profile Settings** (donors):
       the Password section's footer reads "Recovery key made on 12 Dec 2026." or "You don't have a recovery key yet." with
-      Make a new key / Make one, opening `components/RecoveryKeyDialog.jsx` (current password, then the panel; it closes only
-      with Done once the key shows). The Audit Log labels the action "Reset with key" (amber). Sign in's form side now
+      Make a new key / Make one (and, after a password change, "Make a new recovery key" beside "Password changed."), opening
+      `components/RecoveryKeyDialog.jsx`: the current password; then the panel in its `requireCopy` mode, where **Save
+      recovery key stays disabled until the key is copied with Copy or downloaded** (`lib/recoveryKey.js` `canSaveNewKey`,
+      `keptKeyLine`: "Copy or download your new key first. Save unlocks after that.", then "Copied. …" or "Downloaded. …", and
+      "Your browser didn't let us copy it. Use Download instead…" where copying is refused), with Cancel, which keeps the old
+      key; Escape and the backdrop no longer close the box once a key shows. Saved, the box closes and the footer reads "New
+      recovery key saved. Your old one no longer works." The Audit Log labels the action "Reset with key" (amber). Sign in's form side now
       scrolls when a form is taller than the window, rather than cutting it off.
-    - Tested in `RecoveryKeysTest`, `RecoveryKeyIT` and `RateLimitIT`
+    - Tested in `RecoveryKeysTest`, `RecoveryKeyDraftsTest`, `RecoveryKeyIT` and `RateLimitIT`
       (`wrongRecoveryKeysAndWrongPasswordsShareTheNumbersThreeTries`); the browser in `recoveryKey.test.js`.
     - **Known limits:** someone holding both the phone number and the key can set a new password, which is the point, so
       the key must be kept private; a donor who loses the key and forgets the password falls back to Business Rule 33's

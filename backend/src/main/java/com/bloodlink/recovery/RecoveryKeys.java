@@ -76,7 +76,12 @@ public final class RecoveryKeys {
      */
     public static String issue(User user, PasswordEncoder encoder, Instant at) {
         String key = generate();
-        user.replaceRecoveryKey(encoder.encode(normalize(key)), at);
+        store(user, encoder, normalize(key), at);
         return key;
+    }
+
+    /** Stores the hash of an already-normalised key on the account, replacing any earlier key (a saved draft). */
+    public static void store(User user, PasswordEncoder encoder, String normalizedKey, Instant at) {
+        user.replaceRecoveryKey(encoder.encode(normalizedKey), at);
     }
 }

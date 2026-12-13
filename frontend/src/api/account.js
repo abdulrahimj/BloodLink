@@ -36,11 +36,20 @@ export async function renewMySession() {
 }
 
 /**
- * POST /api/users/me/recovery-key (Business Rule 46, donors only): a new recovery key, replacing any earlier one; the
- * current password is required (a wrong one is a 401 on currentPassword that keeps the session). { recoveryKey, createdAt }.
+ * POST /api/users/me/recovery-key/draft (Business Rule 46, donors only): a new recovery key to show, NOT yet saved;
+ * the current password is required (a wrong one is a 401 on currentPassword that keeps the session).
+ * { recoveryKey, expiresAt, proof }: all three go back unchanged to saveMyRecoveryKey.
  */
-export function createMyRecoveryKey({ currentPassword }) {
-  return apiRequest('/api/users/me/recovery-key', { method: 'POST', body: { currentPassword } });
+export function draftMyRecoveryKey({ currentPassword }) {
+  return apiRequest('/api/users/me/recovery-key/draft', { method: 'POST', body: { currentPassword } });
+}
+
+/**
+ * POST /api/users/me/recovery-key: saves that draft, replacing the earlier key (which stops working only now).
+ * A draft altered, made for someone else or older than 15 minutes is a 400 on recoveryKey. { createdAt }.
+ */
+export function saveMyRecoveryKey({ recoveryKey, expiresAt, proof }) {
+  return apiRequest('/api/users/me/recovery-key', { method: 'POST', body: { recoveryKey, expiresAt, proof } });
 }
 
 /**
