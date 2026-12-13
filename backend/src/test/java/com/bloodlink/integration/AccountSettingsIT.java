@@ -163,11 +163,12 @@ class AccountSettingsIT {
 
     @Test
     void anAccountWithNoPasswordChangeRecordedKeepsItsOlderTokens() throws Exception {
+        // Nine minutes old: as old as a token can be and still be valid since tokens last 10 minutes (Business Rule 47).
         User staff = seed("Lab Technician", Role.BLOOD_BANK_STAFF);
         assertThat(staff.getPasswordChangedAt()).isNull();
 
         mockMvc.perform(get("/api/users/me")
-                .header("Authorization", bearer(jwtService.issueToken(staff, Instant.now().minus(23, ChronoUnit.HOURS)))))
+                .header("Authorization", bearer(jwtService.issueToken(staff, Instant.now().minus(9, ChronoUnit.MINUTES)))))
             .andExpect(status().isOk());
     }
 

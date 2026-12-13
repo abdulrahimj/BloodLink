@@ -90,6 +90,17 @@ public class AccountService {
     }
 
     /**
+     * A fresh token for the signed-in caller, in sign-in's shape, read from the account as it is now (Business Rule
+     * 47: the page renews while the person is active). Writes nothing; the filter has already checked the token,
+     * the account's status and its last password change.
+     */
+    @Transactional(readOnly = true)
+    public AuthResponse renewSession(UUID userId) {
+        User user = load(userId);
+        return AuthResponse.of(jwtService.issueToken(user), jwtService.getExpirySeconds(), user);
+    }
+
+    /**
      * Changes the caller's name and email, normalised as registration does; no current password (not credentials).
      * Email follows the role (Business Rule 18): a donor may leave it blank, every other role must keep one.
      */

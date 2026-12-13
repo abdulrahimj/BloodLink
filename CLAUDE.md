@@ -20,7 +20,7 @@ visible in real time instead of tracked manually per facility.
 - **Backend:** Spring Boot 4.1.1, Java 25, Maven
 - **Database:** PostgreSQL, schema managed by Flyway migrations (not `ddl-auto`)
 - **Real-time:** Spring WebSocket with STOMP over SockJS
-- **Auth:** Spring Security, stateless JWT
+- **Auth:** Spring Security, stateless JWT, lasting 10 minutes and renewed while the person is active (Business Rule 47)
 - **Hosting (prepared, see `DEPLOYMENT.md`):** Render free web service (`backend/Dockerfile`, 512 MB / 0.1 CPU),
   Neon PostgreSQL 18 (direct, non-pooled connection, `sslmode=require`), Cloudflare Pages (`frontend/`, `dist`).
   The `prod` profile (`application-prod.properties`, committed, no secrets) takes the datasource, JWT secret and
@@ -1511,7 +1511,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Forced change.** `must_change_password` is set by `AdminUserService.createStaffAccount` (all three roles)
       and by the bootstrap; self-registered donors and every pre-V25 account are false. Login still succeeds and
       `AuthResponse.user.mustChangePassword` (also on `GET /api/users/me`) tells the frontend.
-      **While it is true the server refuses everything except `GET /api/users/me`, `PATCH /api/users/me/password`
+      **While it is true the server refuses everything except `GET /api/users/me`, `PATCH /api/users/me/password`,
+      `POST /api/users/me/session` (Business Rule 47's renewal, so the screen is not signed out while in use)
       and the public endpoints** (`/api/auth/login`, `/api/auth/register`, `/api/health`, which never read a
       token) — a **403 with `code: "PASSWORD_CHANGE_REQUIRED"`** (`ApiError.code`, absent on every other error),
       answered by `JwtAuthenticationFilter` before any rule or controller (`PasswordChangeGate` holds the list).
@@ -2608,6 +2609,40 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       "after 3 failed attempts" now includes wrong keys; a waiting "Forgot password?" request is not closed by a reset with the
       key (an administrator marks it done, as Business Rule 33 already says of a password changed by its holder).
 
+47. **Ten minutes without activity signs anyone out, and the server enforces it.** The project owner's decisions,
+    December 2026: counted from the last action, for every role, Remember me or not, a screen left open on purpose
+    included; no warning first; signed out, the page opens the landing page with no message. No migration.
+    - **Activity** is the person using BloodLink in any tab: a click, a tap, a key, the mouse moving, a wheel or a scroll
+      (`lib/idleSession.js` `ACTIVITY_EVENTS`). The pages' own refreshes (the 30-second poll, pushes) are not activity.
+    - **The browser** (`lib/useIdleSession.js`, run by `App.jsx` while signed in): activity is written down at most
+      every 5 seconds as `bloodlink.lastActivity`, in the same store as the token (`auth/session.js` `recordActivity`),
+      so every tab of a remembered session shares it; a check every 5 seconds, and when the tab comes back into view or
+      another tab writes, signs out once 10 minutes (`IDLE_LIMIT_MS`) have passed, or when another tab signed out.
+      Activity after the limit never revives a session (the check comes first). **Remember me** now only carries a
+      session across a closed browser within those 10 minutes: `main.jsx` discards a stored session whose last activity
+      is 10 minutes old or more, or was never recorded (every session from before this rule), before anything opens
+      (`dropSessionIfIdle`). Without Remember me, closing the tab signs out at once, as before.
+    - **The server: a token lasts 10 minutes** (`bloodlink.jwt.expiration-ms` default 600000, was 24 hours) **and is
+      renewed while the person is active: `POST /api/users/me/session`** (`AccountService.renewSession`) answers like
+      sign-in with a fresh token (`Cache-Control: no-store`), for any signed-in role, a must-change-password account
+      included (`PasswordChangeGate`). The filter has already refused an expired, suspended or pre-password-change token
+      (401), so nothing else is checked and nothing is written. The browser renews at most once a minute, only after
+      activity since its token arrived (`shouldRenew`, timed by this browser's clock, never the token's, so a computer
+      clock set wrong cannot stop it), one at a time, and retries a failed one after 30 seconds. So a token outlives the
+      last action by 10 minutes at most, and an abandoned or copied token stops working by itself, whatever a tampered
+      page does.
+    - **A refused token now signs out to the landing page:** any 401 without a code or a field error (a token that ran
+      out, for one) calls `endSession(null)` (`api/client.js`); `App.jsx` opens the landing page when there is no
+      message, and Sign in with the message otherwise (Business Rule 32's PASSWORD_CHANGED, unchanged). Before, such a
+      401 only cleared the stored session and left the portal open.
+    - Tested in `SessionRenewalIT` (ten-minute tokens; a nine-minute-old token renewed to ten minutes from now; an
+      eleven-minute-old one refused everywhere; suspended refused; a must-change account allowed) and
+      `idleSession.test.js`; `AccountSettingsIT`'s "older tokens" case now uses a nine-minute-old token.
+    - **Known limits:** a token can outlive the last action by up to 10 minutes on the server (renewals are a minute
+      apart); an open notification socket is not closed when its token runs out (it carries notifications only, and the
+      page signs itself out); a person reading a long page without touching anything is signed out; the 10 minutes is
+      two settings that must agree, `bloodlink.jwt.expiration-ms` and `IDLE_LIMIT_MS`.
+
 ## Pending documentation updates (dissertation chapters — not acted on here)
 
 The code and this file are the source of truth; these are the places the written chapters have
@@ -2690,6 +2725,8 @@ listed so nothing is forgotten when the chapters are next revised.
   `recovery_key_hash` and `recovery_key_created_at`; registration now ends with the donor saving a recovery key; new donor
   use cases "reset my password with my recovery key" and "make a new recovery key"; `audit_log` gains
   PASSWORD_RESET_WITH_RECOVERY_KEY; the security narrative: only a hash stored, wrong keys counted as failed sign-ins.
+- **Chapters 3, 4 and 5 — security narrative for idle sign-out (Business Rule 47).** Ten minutes without activity signs
+  out; tokens last 10 minutes and are renewed while active (no longer 24 hours); Remember me only bridges those minutes.
 
 ## Actors (roles) and what each can do
 
@@ -2698,7 +2735,7 @@ listed so nothing is forgotten when the chapters are next revised.
 - **Blood Bank/Lab Staff** — change their own sign-in phone number with their current password (Business Rule 16), manage own bank's inventory, batch by batch (each batch with its own expiry date; view their own bank's batches and each batch's history, and write units off a batch with a reason — Business Rule 24; every stock change — adding, writing off, recording donations, contributing — is theirs alone, Business Rule 8), contribute units to incoming requests or decline them (Business Rule 20), look back over the finished requests their bank contributed to or declined on Request history (Business Rule 36), send donation appeals and be told when a donor accepts one (Business Rule 25), be told daily of their bank's batches 7 days from expiry and of expired batches still to write off (Business Rule 26), view the roster of donors who have given at their own bank and each one's donation history there (Business Rule 21), set or correct any donor's blood group from a test — when recording a donation or by hand with a note (Business Rule 28), see their bank's upcoming booked donation visits and be told when one is booked or cancelled (Business Rule 29), view their own bank's stock, requests, donations and donors reports with CSV export (Business Rule 37); see on their dashboard their bank's usable stock per group with its alerts and appeal states, open requests, units issued to hospitals in all, donations, booked visits and donors, what needs attention, and twelve months of donations, units supplied, stock in and out and how they answered requests, answering requests and seeing visits on Requests & Visits (Business Rule 44)
 - **Administrator** — create staff and administrator accounts (Business Rule 14), add new blood banks and
   hospitals (Business Rule 19), manage all user accounts (search, filter, sort and page through them — Business Rule 22 — edit another account's phone and facility, change their own sign-in phone number with their current password — Business Rule 16, reset another account's password to a temporary one — Business Rule 31 — activate/suspend, remove an unsuitable profile photo — Business Rule 41 — all from one Manage box per account), handle "Forgot password?" requests: call back the registered number, then reset or mark done (Business Rule 33), view every bank's stock and batches read-only — an administrator cannot add a batch, write one off, record a donation or contribute units to a request, though they may still decline a request on a named bank's behalf (Business Rules 8, 20, 24), view the audit log of administrator actions, stock write-offs, donor blood group changes, sign-in locks and request cancellations (Business Rules 17, 28, 34, 35), view aggregate reports (on the Dashboard: citywide usable stock per group, stock alerts, totals, 2026 donor and donation trends, donors by blood group and request outcomes — Business Rule 39; the Reports page's stock, requests, donations and donors summaries with CSV export — Business Rule 23)
-- **Every role** — edit own name, email and password from Profile Settings (Business Rule 16; any new password meets Business Rule 30); an account an administrator created (or the first administrator), or whose password an administrator reset (Business Rule 31), must set its own password at its next sign-in before anything else (Business Rule 27); a password change or reset signs out every earlier session, while the device that made the change stays signed in (Business Rule 32); anyone who forgot their password can ask from the Sign in page for an administrator to call back (Business Rule 33); repeated failed sign-ins lock a number for 15 minutes, and sign-in, "Forgot password?" and registration are limited per internet address (Business Rule 34); add, change or remove their own profile photo from the account menu or Profile Settings, seen only by themselves and administrators (Business Rule 41)
+- **Every role** — edit own name, email and password from Profile Settings (Business Rule 16; any new password meets Business Rule 30); an account an administrator created (or the first administrator), or whose password an administrator reset (Business Rule 31), must set its own password at its next sign-in before anything else (Business Rule 27); a password change or reset signs out every earlier session, while the device that made the change stays signed in (Business Rule 32); anyone who forgot their password can ask from the Sign in page for an administrator to call back (Business Rule 33); repeated failed sign-ins lock a number for 15 minutes, and sign-in, "Forgot password?" and registration are limited per internet address (Business Rule 34); add, change or remove their own profile photo from the account menu or Profile Settings, seen only by themselves and administrators (Business Rule 41); signed out after 10 minutes without activity, to the landing page (Business Rule 47)
 
 ## Conventions
 
@@ -2734,7 +2771,7 @@ listed so nothing is forgotten when the chapters are next revised.
     `DonorOptionalEmailIT`, `AdminFacilityCreationIT`, `PartialFulfilmentIT`, `DonorRosterIT`,
     `AdminUserSearchIT`, `ReportsIT`, `BatchStockSchemaIT`, `BatchStockCutoverIT`, `InventoryApiContractIT`,
     `BatchWriteOffIT`, `AdminStockLockoutIT`, `BatchExpiryNotificationIT`, `NotificationRecipientsIT`,
-    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`, `HospitalStockTrendIT`, `BankDashboardIT`, `BankStockTrendIT`, `RegistrationValidationIT`, `RecoveryKeyIT`),
+    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`, `HospitalStockTrendIT`, `BankDashboardIT`, `BankStockTrendIT`, `RegistrationValidationIT`, `RecoveryKeyIT`, `SessionRenewalIT`),
     every one of which is `@Transactional` and rolls back everything it writes,
     so re-running them never leaves residue to clean up.
     Create it once with `createdb bloodlink_test`; Flyway builds the schema on first use like anywhere else.

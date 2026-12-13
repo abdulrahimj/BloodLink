@@ -36,10 +36,10 @@ spring.jpa.properties.hibernate.jdbc.time_zone=UTC
 # large warning even then. Do not change the placeholder text without changing
 # JwtSecretPolicy.PUBLIC_PLACEHOLDER too (JwtSecretPolicyTest fails if they differ).
 bloodlink.jwt.secret=${BLOODLINK_JWT_SECRET:local-dev-only-change-me-0123456789abcdef}
-# Token lifetime, in milliseconds. 24 hours: long enough for a full shift at a
-# facility without re-authenticating, short enough that a revoked role takes effect
-# within a day (tokens are stateless and cannot be individually revoked).
-bloodlink.jwt.expiration-ms=${BLOODLINK_JWT_EXPIRATION_MS:86400000}
+# Token lifetime, in milliseconds: 10 minutes, the idle sign-out (Business Rule 47). While someone is active the page
+# trades its token for a fresh one (POST /api/users/me/session), so a token stops working 10 minutes after the last
+# action at most; an abandoned or copied one dies by itself. Keep it equal to the browser's IDLE_LIMIT_MS.
+bloodlink.jwt.expiration-ms=${BLOODLINK_JWT_EXPIRATION_MS:600000}
 
 # --- Browser origins allowed to call the API and open a WebSocket ---
 # One list, read by both SecurityConfig (CORS for REST) and WebSocketConfig (the

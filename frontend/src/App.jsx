@@ -11,6 +11,7 @@ import { SESSION_ENDED_EVENT, clearSession, getUser, isSignedIn, updateSessionUs
 import { mustChangePassword } from './lib/passwordChange.js';
 import { getMyAccount } from './api/account.js';
 import { avatarCache } from './api/avatars.js';
+import { useIdleSession } from './lib/useIdleSession.js';
 
 /* BloodLink — app shell: hash-routed landing page, login/register, and each role's portal once signed in
    (ADMIN goes to the Admin Console). No router dependency for a handful of screens. The landing page shows whenever
@@ -41,6 +42,10 @@ export default function App() {
   // Why the server ended the last session, shown on Sign in until the next sign-in (Business Rule 32).
   const [signInNotice, setSignInNotice] = useState(null);
 
+  // Business Rule 47: 10 minutes without activity signs out, for every role, straight to the landing page with no
+  // message (the project owner's choice: whoever comes back just signs in again).
+  useIdleSession({ signedIn: Boolean(user), onIdle: () => signOutTo('') });
+
   // Keeps the view in step with the browser's back/forward buttons and with the
   // in-page "Create one" / "Sign in" links, which only change the hash.
   useEffect(() => {
@@ -49,13 +54,16 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  // The session is already cleared when this fires (auth/session.js endSession); close the portal and say why.
+  // The session is already cleared when this fires (auth/session.js endSession); close the portal and, when there is
+  // something to say (a password changed, Business Rule 32), open Sign in saying it. With nothing to say (a token that
+  // ran out, Business Rule 47) it opens the landing page, as the idle sign-out does.
   useEffect(() => {
     const onSessionEnded = (event) => {
+      const message = event.detail?.message ?? null;
       avatarCache.clear();
       setUser(null);
-      setSignInNotice(event.detail?.message ?? null);
-      window.location.hash = '#login';
+      setSignInNotice(message);
+      window.location.hash = message ? '#login' : '';
     };
     window.addEventListener(SESSION_ENDED_EVENT, onSessionEnded);
     return () => window.removeEventListener(SESSION_ENDED_EVENT, onSessionEnded);

@@ -1,7 +1,7 @@
 /* BloodLink — API client: where the API lives, how the JWT is attached,
    and how a failed response becomes an error a form can show. */
 
-import { clearSession, endSession, getToken } from '../auth/session.js';
+import { endSession, getToken } from '../auth/session.js';
 import { apiBaseUrlFrom } from '../lib/apiBaseUrl.js';
 import { parseRetryAfter } from '../lib/rateLimitCountdown.js';
 import { PASSWORD_CHANGED_MESSAGE, sessionEndFor } from '../lib/sessionEnd.js';
@@ -132,7 +132,9 @@ function throwIfFailed(response, payload, sentToken) {
     // Signed in before the password changed (Business Rule 32): back to Sign in, saying why.
     endSession(PASSWORD_CHANGED_MESSAGE);
   } else if (ending === 'expired') {
-    clearSession();
+    // The token ran out or is no longer accepted, for instance after 10 minutes without activity (Business Rule 47):
+    // signed out with nothing to say, so the app shell closes the portal and opens the landing page.
+    endSession(null);
   }
 
   if (!response.ok) {

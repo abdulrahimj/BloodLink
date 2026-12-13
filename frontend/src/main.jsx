@@ -7,6 +7,7 @@ import './summaryCards.css';
 import './avatars.css';
 import './donorDashboard.css';
 import './donationHistory.css';
+import { dropSessionIfIdle } from './auth/session.js';
 import { landingAddress, navigationTypeOf } from './lib/startRoute.js';
 
 // Opening BloodLink afresh always starts on the landing page, even when the address bar filled in an old screen such
@@ -16,6 +17,10 @@ import { landingAddress, navigationTypeOf } from './lib/startRoute.js';
 const { pathname, search, hash } = window.location;
 const startAt = landingAddress({ navigationType: navigationTypeOf(), pathname, search, hash });
 if (startAt !== null) window.history.replaceState(window.history.state, '', startAt);
+
+// A remembered session whose last activity is 10 minutes old or more is discarded before anything opens (Business
+// Rule 47): coming back after that means signing in again.
+dropSessionIfIdle();
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>

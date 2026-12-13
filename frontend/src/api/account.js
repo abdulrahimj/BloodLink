@@ -26,6 +26,16 @@ export function changeMyPhone({ phone, currentPassword }) {
 }
 
 /**
+ * POST /api/users/me/session (Business Rule 47): trades the still-valid token for a fresh one, called only while the
+ * person is active (lib/useIdleSession.js). The new token is stored at once; answers like sign-in.
+ */
+export async function renewMySession() {
+  const auth = await apiRequest('/api/users/me/session', { method: 'POST' });
+  replaceSessionToken(auth?.token);
+  return auth;
+}
+
+/**
  * POST /api/users/me/recovery-key (Business Rule 46, donors only): a new recovery key, replacing any earlier one; the
  * current password is required (a wrong one is a 401 on currentPassword that keeps the session). { recoveryKey, createdAt }.
  */

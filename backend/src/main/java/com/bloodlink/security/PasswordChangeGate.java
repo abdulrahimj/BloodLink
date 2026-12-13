@@ -27,6 +27,8 @@ public final class PasswordChangeGate {
         String method = request.getMethod();
         return ("GET".equals(method) && "/api/users/me".equals(path))
             || ("PATCH".equals(method) && "/api/users/me/password".equals(path))
+            // Business Rule 47: the "Set your own password" screen is kept alive while the person is active.
+            || ("POST".equals(method) && "/api/users/me/session".equals(path))
             || "OPTIONS".equals(method)
             || PUBLIC_PATHS.contains(path);
     }

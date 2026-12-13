@@ -70,7 +70,7 @@ class AuthServiceTest {
             return saved;
         });
         when(jwtService.issueToken(any(User.class))).thenReturn("signed-token");
-        when(jwtService.getExpirySeconds()).thenReturn(86_400L);
+        when(jwtService.getExpirySeconds()).thenReturn(600L);
 
         return new AuthService(userRepository, donorRepository, passwordEncoder, authenticationManager, jwtService, CLOCK);
     }
