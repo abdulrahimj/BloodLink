@@ -145,7 +145,8 @@ export default function App() {
 
   return route === 'register'
     ? <Register onSignedIn={handleSignedIn} />
-    : <Login onSignedIn={handleSignedIn} notice={signInNotice} mode={route === 'forgot' || route === 'recover' ? route : 'signin'} />;
+    // A fresh key per screen: coming back to Sign in (from "Forgot password?", for one) starts it empty again.
+    : <Login key={route} onSignedIn={handleSignedIn} notice={signInNotice} mode={route === 'forgot' || route === 'recover' ? route : 'signin'} />;
 }
 
 /**

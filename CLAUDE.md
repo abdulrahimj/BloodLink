@@ -1854,7 +1854,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       again.", then green "You can try again now." at 0:00, cleared by the next attempt. Submit is disabled meanwhile:
       Sign in only while the box holds the locked number (the same number typed either way counts, `phoneIdentity`), the other two
       for the whole wait. The end time (never the seconds left) is kept in sessionStorage, per form and per number for
-      Sign in, so a refresh continues it, and Sign in refills the box with the locked number; the value is cleared when
+      Sign in, so a refresh continues it once that number is typed again (since December 2026 the box is no longer refilled
+      with it: Sign in always opens empty, see Conventions); the value is cleared when
       the wait ends, and every Sign in value on a successful sign-in. **Sign in alone (the one per-number limit) shows a link
       under the banner while a wait runs: "Did an administrator reset your password? Try now."**, because an administrator's
       reset clears the lock on the server (Business Rule 31) and the browser cannot see that. It forgets that number's wait in
@@ -2765,6 +2766,10 @@ listed so nothing is forgotten when the chapters are next revised.
   old screen such as `/#login` (`main.jsx` drops the hash before the first render, rule in `lib/startRoute.js`, tested).
   A refresh and the back / forward buttons keep the screen. A signed-in person sees "My dashboard" / "Go to my
   dashboard" (`#dashboard`) and Sign out there; the portal is `#dashboard` after sign-in, so a refresh keeps it.
+- **Sign in always opens with empty boxes** (December 2026, the project owner's request): `App.jsx` gives the page a fresh
+  key per screen, so returning from "Forgot password?" empties it too; a locked number is not put back (Business Rule 34);
+  and the phone and password boxes stay read-only until clicked, tapped or tabbed into, because a browser never fills a
+  read-only box by itself (a saved login is still offered once the box is touched). The boxes' icons let clicks through.
 - **Comment all non-trivial code**, especially service-layer methods and business logic (eligibility checks, threshold calculations, request status transitions, WebSocket event triggers). A short comment above each method explaining *what it does and why*, not just what the code says. This matters for two people maintaining this together, and for explaining the implementation later.
 - Configuration file: `application.properties` (not `.yml`) — chosen for this project, keep consistent across all phases
 - REST endpoints: `/api/<resource>`, plural nouns, standard verbs (GET/POST/PATCH)

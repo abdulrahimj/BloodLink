@@ -13,7 +13,6 @@ import {
   SIGN_IN_FORM,
   clearSignInCountdowns,
   countdownKey,
-  lockedSignInPhone,
 } from "../lib/rateLimitCountdown.js";
 import { useRateLimitCountdown } from "../lib/useRateLimitCountdown.js";
 
@@ -23,9 +22,15 @@ import { useRateLimitCountdown } from "../lib/useRateLimitCountdown.js";
 const ICON = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 
 export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
-  // A refresh empties the box, so a running lock's number is put back and its countdown carries on.
-  const [phone, setPhone] = useState(() => lockedSignInPhone(Date.now()) ?? "");
+  // Both boxes start empty every time Sign in appears (the project owner's request, December 2026): App.jsx gives this
+  // page a fresh key on each visit, and a locked number is no longer put back (its wait reappears once it is typed).
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  // The browser fills a saved phone and password into the boxes by itself as the page opens; it never fills a
+  // read-only box, so both stay read-only until the person clicks, taps or tabs into one. Its saved login is then
+  // still offered to choose from, so password managers keep working.
+  const [boxesUnlocked, setBoxesUnlocked] = useState(false);
+  const unlockBoxes = () => setBoxesUnlocked(true);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [remember, setRemember] = useState(true);
 
@@ -174,6 +179,9 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
         .au-label { font-size: clamp(10px, 1.42vh, 12.5px); font-weight: 600; color: #3D3D3D; }
         .au-inwrap { position: relative; display: flex; align-items: center; }
         .au-inwrap svg { position: absolute; left: 13px; width: clamp(14px, 2vh, 17px); height: clamp(14px, 2vh, 17px); color: #9AA0A6; }
+        /* A click on a box's icon reaches the box (it used to stop on the icon, leaving the box unfocused and, since the
+           Sign in boxes stay read-only until touched, locked). Not the password eye, which is a button of its own. */
+        .au-inwrap > svg { pointer-events: none; }
         .au-password-toggle {
           position: absolute; right: 8px; z-index: 1; display: grid; place-items: center;
           padding: 5px; border: 0; background: transparent; color: #7A8188; cursor: pointer;
@@ -376,6 +384,9 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
                 autoComplete="tel"
                 maxLength={20}
                 value={phone}
+                readOnly={!boxesUnlocked}
+                onPointerDown={unlockBoxes}
+                onFocus={unlockBoxes}
                 aria-invalid={Boolean(phoneError)}
                 aria-describedby={phoneError ? "au-phone-err" : undefined}
                 onChange={(e) => { setPhone(e.target.value); clearServerError("phone"); }}
@@ -397,6 +408,9 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
                 placeholder="Enter your password"
                 autoComplete="current-password"
                 value={password}
+                readOnly={!boxesUnlocked}
+                onPointerDown={unlockBoxes}
+                onFocus={unlockBoxes}
                 aria-invalid={Boolean(passwordError)}
                 aria-describedby={passwordError ? "au-pass-err" : undefined}
                 onChange={(e) => { setPassword(e.target.value); clearServerError("password"); }}
