@@ -494,7 +494,12 @@ function PasswordSection({ account }) {
         <div className="ps-actions">
           <FooterStatus
             error={error}
-            ok={changed ? "Password changed. You stay signed in here; other devices must sign in again." : null}
+            ok={changed
+              // A donor is signed out here too once their new recovery key is saved (Business Rule 46).
+              ? (isDonor
+                ? "Password changed. Save your new recovery key, then sign in again with your new password."
+                : "Password changed. You stay signed in here; other devices must sign in again.")
+              : null}
             note=""
           />
           <button type="submit" className="ps-btn" disabled={saving || !meetsPasswordRule(newPassword)}>
