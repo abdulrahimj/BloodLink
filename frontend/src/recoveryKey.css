@@ -56,6 +56,9 @@
 }
 .rk-error { font-size: 13px; color: #B42318; }
 
+/* The "password changed" message after the key is saved: a green tick in place of the key icon. */
+.rk-icon--done { background: #E8F5EE; color: #1E7F45; }
+
 /* Profile Settings' new key: what to do before Save. */
 .rk-kept { margin: 0; padding: 9px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.4; background: #FFF6E5; color: #8A5300; }
 .rk-kept--done { background: #E8F5EE; color: #1E7F45; }

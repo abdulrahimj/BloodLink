@@ -82,10 +82,7 @@ export default function ProfileSettings({ onUserUpdated }) {
               onUserUpdated?.({ phone: saved.phone });
             }}
           />
-          <PasswordSection
-            account={account}
-            onRecoveryKeyMade={(createdAt) => setAccount((current) => ({ ...current, recoveryKeyCreatedAt: createdAt }))}
-          />
+          <PasswordSection account={account} />
         </div>
       )}
     </div>
@@ -386,10 +383,9 @@ function CurrentPhone({ phone }) {
  * For a donor, a changed password also brings a new recovery key (Business Rule 46): shown in a box straight away,
  * saved only once it is copied or downloaded.
  */
-function PasswordSection({ account, onRecoveryKeyMade }) {
-  // Business Rule 46: the new key waiting in its box ({ recoveryKey, expiresAt, proof }), and whether it was saved.
+function PasswordSection({ account }) {
+  // Business Rule 46: the new key waiting in its box ({ recoveryKey, expiresAt, proof }); saving it ends in a sign-out.
   const [keyDraft, setKeyDraft] = useState(null);
-  const [keySaved, setKeySaved] = useState(false);
   const isDonor = account?.role === "DONOR";
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -415,7 +411,6 @@ function PasswordSection({ account, onRecoveryKeyMade }) {
     if (saving) return;
 
     setChanged(false);
-    setKeySaved(false);
     const errors = localErrors();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -499,11 +494,7 @@ function PasswordSection({ account, onRecoveryKeyMade }) {
         <div className="ps-actions">
           <FooterStatus
             error={error}
-            ok={changed
-              ? (keySaved
-                ? "Password changed and new recovery key saved. Other devices must sign in again."
-                : "Password changed. You stay signed in here; other devices must sign in again.")
-              : null}
+            ok={changed ? "Password changed. You stay signed in here; other devices must sign in again." : null}
             note=""
           />
           <button type="submit" className="ps-btn" disabled={saving || !meetsPasswordRule(newPassword)}>
@@ -512,11 +503,7 @@ function PasswordSection({ account, onRecoveryKeyMade }) {
         </div>
       </form>
       {keyDraft && (
-        <RecoveryKeyDialog
-          draft={keyDraft}
-          hadKey={Boolean(account.recoveryKeyCreatedAt)}
-          onSaved={(createdAt) => { onRecoveryKeyMade(createdAt); setKeySaved(true); setKeyDraft(null); }}
-        />
+        <RecoveryKeyDialog draft={keyDraft} hadKey={Boolean(account.recoveryKeyCreatedAt)} />
       )}
     </Section>
   );

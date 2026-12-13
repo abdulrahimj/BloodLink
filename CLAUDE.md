@@ -2611,8 +2611,9 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       recovery key stays disabled until the key is copied with Copy or downloaded** (`lib/recoveryKey.js` `canSaveNewKey`,
       `keptKeyLine`: "Copy or download your new key first. Save unlocks after that.", then "Copied. …" or "Downloaded. …", and
       "Your browser didn't let us copy it. Use Download instead…" where copying is refused). **No Cancel**, and Escape and
-      the backdrop do not close it: the box closes only through Save. Saved, the footer reads "Password changed and new
-      recovery key saved. Other devices must sign in again." If the key cannot be made, the password stays changed and the
+      the backdrop do not close it. Saved, the box says "Your password has been changed" ("You will now be signed out on
+      all your devices. Use your new password the next time you sign in.") with OK, which signs this device out too
+      (`endSession(null)`, the landing page; the project owner's choice), so the next sign-in uses the new password. If the key cannot be made, the password stays changed and the
       footer says the old key still works. Staff and administrators change their password as before, with no key. The Audit Log labels the action "Reset with key" (amber). Sign in's form side now
       scrolls when a form is taller than the window, rather than cutting it off.
     - Tested in `RecoveryKeysTest`, `RecoveryKeyDraftsTest`, `RecoveryKeyIT` and `RateLimitIT`
