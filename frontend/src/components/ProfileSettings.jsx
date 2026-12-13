@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { changeMyPassword, changeMyPhone, getMyAccount, updateMyDetails } from "../api/account.js";
+import { changeMyPassword, changeMyPhone, draftMyRecoveryKey, getMyAccount, updateMyDetails } from "../api/account.js";
 import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
 import { optionalEmailProblem, requiredEmailProblem } from "../lib/emailAddress.js";
 import { nameProblem } from "../lib/personName.js";
@@ -12,7 +12,6 @@ import { livePhoneState } from "../lib/phoneNumber.js";
 import PasswordChecklist from "./PasswordChecklist.jsx";
 import RecoveryKeyDialog from "./RecoveryKeyDialog.jsx";
 import { useBlankUntilTouched } from "../lib/useBlankUntilTouched.js";
-import { recoveryKeyStatusLine } from "../lib/recoveryKey.js";
 import Avatar from "./Avatar.jsx";
 import PhotoEditorDialog from "./PhotoEditorDialog.jsx";
 import { onPhotoChange } from "../api/avatars.js";
@@ -384,11 +383,12 @@ function CurrentPhone({ phone }) {
 /**
  * Change password: current password first (so an open session can't lock the owner out), then the new one twice.
  * A wrong current password is a field 401 that keeps the session; the confirm field is checked only here.
+ * For a donor, a changed password also brings a new recovery key (Business Rule 46): shown in a box straight away,
+ * saved only once it is copied or downloaded.
  */
 function PasswordSection({ account, onRecoveryKeyMade }) {
-  // Business Rule 46: a donor's recovery key, made again here (lost, or never made before keys existed).
-  const [keyDialogOpen, setKeyDialogOpen] = useState(false);
-  // A new key was just saved from the box: said in the footer until the next password change.
+  // Business Rule 46: the new key waiting in its box ({ recoveryKey, expiresAt, proof }), and whether it was saved.
+  const [keyDraft, setKeyDraft] = useState(null);
   const [keySaved, setKeySaved] = useState(false);
   const isDonor = account?.role === "DONOR";
   const [currentPassword, setCurrentPassword] = useState("");
@@ -415,6 +415,7 @@ function PasswordSection({ account, onRecoveryKeyMade }) {
     if (saving) return;
 
     setChanged(false);
+    setKeySaved(false);
     const errors = localErrors();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -428,12 +429,22 @@ function PasswordSection({ account, onRecoveryKeyMade }) {
     try {
       // Stores the fresh token it answers with, so this device stays signed in (Business Rule 32).
       await changeMyPassword({ currentPassword, newPassword });
+      const chosenPassword = newPassword;
       // Cleared on success: three passwords sitting in form state, or in the
       // browser's view of the page, serve nobody once the change is made.
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
       setChanged(true);
+      if (isDonor) {
+        // A donor's new recovery key, asked for with the password just chosen (now the current one); nothing is
+        // saved until they copy or download it and press Save in the box. The password stays changed either way.
+        try {
+          setKeyDraft(await draftMyRecoveryKey({ currentPassword: chosenPassword }));
+        } catch {
+          setError("Your password was changed, but a new recovery key couldn't be made. Your old key still works.");
+        }
+      }
     } catch (err) {
       setError(bannerFor(err, ["currentPassword", "newPassword", "confirmPassword"]));
       setFieldErrors(err.fieldErrors ?? {});
@@ -489,36 +500,22 @@ function PasswordSection({ account, onRecoveryKeyMade }) {
           <FooterStatus
             error={error}
             ok={changed
-              ? (isDonor ? (
-                // Right after a password change is when a donor may want a fresh recovery key, so the link stays.
-                <span className="rk-status">
-                  Password changed. Other devices must sign in again.
-                  <button type="button" className="rk-status-link" onClick={() => setKeyDialogOpen(true)}>
-                    Make a new recovery key
-                  </button>
-                </span>
-              ) : "Password changed. You stay signed in here; other devices must sign in again.")
-              : keySaved ? "New recovery key saved. Your old one no longer works." : null}
-            note={isDonor ? (
-              // In the footer's quiet space, so the page keeps its height (it fits 1100×720 without scrolling).
-              <span className="rk-status">
-                {recoveryKeyStatusLine(account.recoveryKeyCreatedAt)}
-                <button type="button" className="rk-status-link" onClick={() => setKeyDialogOpen(true)}>
-                  {account.recoveryKeyCreatedAt ? "Make a new key" : "Make one"}
-                </button>
-              </span>
-            ) : ""}
+              ? (keySaved
+                ? "Password changed and new recovery key saved. Other devices must sign in again."
+                : "Password changed. You stay signed in here; other devices must sign in again.")
+              : null}
+            note=""
           />
           <button type="submit" className="ps-btn" disabled={saving || !meetsPasswordRule(newPassword)}>
             {saving ? "Updating…" : "Update password"}
           </button>
         </div>
       </form>
-      {keyDialogOpen && (
+      {keyDraft && (
         <RecoveryKeyDialog
+          draft={keyDraft}
           hadKey={Boolean(account.recoveryKeyCreatedAt)}
-          onMade={(createdAt) => { onRecoveryKeyMade(createdAt); setChanged(false); setKeySaved(true); }}
-          onClose={() => setKeyDialogOpen(false)}
+          onSaved={(createdAt) => { onRecoveryKeyMade(createdAt); setKeySaved(true); setKeyDraft(null); }}
         />
       )}
     </Section>

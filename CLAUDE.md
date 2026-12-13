@@ -2581,9 +2581,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       replaces the used one** and is returned once as `{ recoveryKey, createdAt }` (no-store), and the reset is audited as
       **PASSWORD_RESET_WITH_RECOVERY_KEY** with the donor as actor and subject ("Password reset with the account's recovery
       key from the Sign in page. The key was used up and a new one issued."). Nobody is signed in: they sign in next.
-    - **A new key from Profile Settings, in two steps: shown first, saved only once kept** (December 2026, the project
-      owner's request). For a lost key, or a donor who registered before V42. DONOR only on both (403 for any other role,
-      before anything is read). (1) **`POST /api/users/me/recovery-key/draft` `{ currentPassword }`** → `{ recoveryKey,
+    - **A new key comes with every password change in Profile Settings: shown first, saved only once kept** (December
+      2026, the project owner's request). A donor who registered before V42 gets their first key this way. DONOR only on
+      both steps (403 for any other role, before anything is read). (1) **`POST /api/users/me/recovery-key/draft`
+      `{ currentPassword }`**, which the page calls right after the password change succeeds, with the password just chosen, → `{ recoveryKey,
       expiresAt, proof }` (no-store): a wrong current password is a 401 on `currentPassword` that keeps the session (Business
       Rule 16); **nothing is written**, so the earlier key keeps working. (2) **`POST /api/users/me/recovery-key`
       `{ recoveryKey, expiresAt, proof }`** → `{ createdAt }` (no-store), storing the key's hash and replacing the earlier
@@ -2604,14 +2605,15 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       filled in (`lib/recoveryKey.js`, tested: a look-alike such as O or 1 is pointed out at once), Set new password
       disabled until the form would be accepted, the sign-in countdown shared (`countdownKey(SIGN_IN_FORM, phone)`). After
       success the panel shows the new key ("Your new password is set"), then Go to sign in. **Profile Settings** (donors):
-      the Password section's footer reads "Recovery key made on 12 Dec 2026." or "You don't have a recovery key yet." with
-      Make a new key / Make one (and, after a password change, "Make a new recovery key" beside "Password changed."), opening
-      `components/RecoveryKeyDialog.jsx`: the current password; then the panel in its `requireCopy` mode, where **Save
+      **after Update password succeeds, a box opens at once with the new key** (`components/RecoveryKeyDialog.jsx`; the
+      Password section has no recovery key line or link of its own, the project owner's choice): the panel in its
+      `requireCopy` mode, where **Save
       recovery key stays disabled until the key is copied with Copy or downloaded** (`lib/recoveryKey.js` `canSaveNewKey`,
       `keptKeyLine`: "Copy or download your new key first. Save unlocks after that.", then "Copied. …" or "Downloaded. …", and
-      "Your browser didn't let us copy it. Use Download instead…" where copying is refused), with Cancel, which keeps the old
-      key; Escape and the backdrop no longer close the box once a key shows. Saved, the box closes and the footer reads "New
-      recovery key saved. Your old one no longer works." The Audit Log labels the action "Reset with key" (amber). Sign in's form side now
+      "Your browser didn't let us copy it. Use Download instead…" where copying is refused). **No Cancel**, and Escape and
+      the backdrop do not close it: the box closes only through Save. Saved, the footer reads "Password changed and new
+      recovery key saved. Other devices must sign in again." If the key cannot be made, the password stays changed and the
+      footer says the old key still works. Staff and administrators change their password as before, with no key. The Audit Log labels the action "Reset with key" (amber). Sign in's form side now
       scrolls when a form is taller than the window, rather than cutting it off.
     - Tested in `RecoveryKeysTest`, `RecoveryKeyDraftsTest`, `RecoveryKeyIT` and `RateLimitIT`
       (`wrongRecoveryKeysAndWrongPasswordsShareTheNumbersThreeTries`); the browser in `recoveryKey.test.js`.
