@@ -13,18 +13,22 @@ import { getMyAccount } from './api/account.js';
 import { avatarCache } from './api/avatars.js';
 
 /* BloodLink — app shell: hash-routed landing page, login/register, and each role's portal once signed in
-   (ADMIN goes to the Admin Console). No router dependency for a handful of screens. */
+   (ADMIN goes to the Admin Console). No router dependency for a handful of screens. The landing page shows whenever
+   the address has no screen, signed in or not, and a fresh visit always starts there (main.jsx, lib/startRoute.js);
+   a signed-in person goes on with "Go to my dashboard" (#dashboard). */
 
 /**
  * Reads the current screen from the hash: empty is the landing page, '#register' register, '#forgot' the
- * "Forgot password?" form (Business Rule 33), '#recover' the recovery key form (Business Rule 46), anything else login.
+ * "Forgot password?" form (Business Rule 33), '#recover' the recovery key form (Business Rule 46), '#dashboard' the
+ * signed-in portal, anything else login (a signed-in person sees their portal on any screen but the landing page).
  */
 function readRoute() {
   if (window.location.hash === '#register') return 'register';
   if (window.location.hash === '#forgot') return 'forgot';
   // Business Rule 46: a donor setting a new password with their recovery key.
   if (window.location.hash === '#recover') return 'recover';
-  if (window.location.hash === '') return 'landing';
+  if (window.location.hash === '' || window.location.hash === '#') return 'landing';
+  if (window.location.hash === '#dashboard') return 'dashboard';
   return 'login';
 }
 
@@ -61,15 +65,26 @@ export default function App() {
   function handleSignedIn(auth) {
     setSignInNotice(null);
     setUser(auth.user);
+    // The address names the portal, so a refresh keeps it open (a refresh never returns to the landing page).
+    window.location.hash = '#dashboard';
   }
 
+  /**
+   * Signs out, then shows Sign in, or the landing page when signing out from there. Takes no argument: the Logout
+   * buttons pass their click event straight in, which must never become the address.
+   */
   function handleSignOut() {
+    signOutTo('#login');
+  }
+
+  /** The sign-out itself, then the screen `next` names ('' is the landing page). */
+  function signOutTo(next) {
     clearSession();
     // Photos seen in this session are not kept for whoever signs in next on this browser (Business Rule 41).
     avatarCache.clear();
     setSignInNotice(null);
     setUser(null);
-    window.location.hash = '#login';
+    window.location.hash = next;
   }
 
   /**
@@ -83,7 +98,7 @@ export default function App() {
 
   // Once a portal opens, reads the account once so a photo, name or email changed elsewhere (another device, or an
   // administrator removing the photo, Business Rule 41) shows here; the stored session only has the sign-in copy.
-  const portalOpen = Boolean(user) && !mustChangePassword(user);
+  const portalOpen = Boolean(user) && !mustChangePassword(user) && route !== 'landing';
   useEffect(() => {
     if (!portalOpen) return undefined;
     let live = true;
@@ -94,6 +109,11 @@ export default function App() {
       .catch(() => {});
     return () => { live = false; };
   }, [portalOpen, user?.id]);
+
+  // The landing page first, for everyone: a signed-in person sees "Go to my dashboard" and Sign out there.
+  if (route === 'landing') {
+    return <BloodLinkLanding signedInUser={user} onSignOut={() => signOutTo('')} />;
+  }
 
   // Business Rule 27: a temporary password must be replaced before any portal opens (the server refuses the rest).
   if (user && mustChangePassword(user)) {
@@ -121,10 +141,6 @@ export default function App() {
       return <AdminConsole {...portalProps} />;
     }
     return <SignedInPlaceholder user={user} onSignOut={handleSignOut} />;
-  }
-
-  if (route === 'landing') {
-    return <BloodLinkLanding />;
   }
 
   return route === 'register'

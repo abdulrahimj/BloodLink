@@ -1,9 +1,11 @@
 import React from "react";
 
 /* BloodLink — Public Landing Page: fits the screen without scrolling, all artwork inline SVG.
-   The root route for signed-out visitors; Login/Register are links to #login and #register. */
+   The root route, where every fresh visit starts (lib/startRoute.js); Login/Register are links to #login and
+   #register. For someone already signed in they become Sign out and "Go to my dashboard" (#dashboard), and so does
+   the hero's Register button. */
 
-export default function BloodLinkLanding() {
+export default function BloodLinkLanding({ signedInUser = null, onSignOut }) {
   return (
     <div className="bl-root">
       <style>{`
@@ -228,12 +230,25 @@ export default function BloodLinkLanding() {
           <span>Contact</span>
         </nav>
         <div className="bl-actions">
-          <a href="#login" className="bl-btn bl-btn--ghost">
-            <UserIcon /> Login
-          </a>
-          <a href="#register" className="bl-btn bl-btn--solid">
-            <UserIcon /> Register
-          </a>
+          {signedInUser ? (
+            <>
+              <button type="button" className="bl-btn bl-btn--ghost" onClick={onSignOut}>
+                <UserIcon /> Sign out
+              </button>
+              <a href="#dashboard" className="bl-btn bl-btn--solid">
+                <UserIcon /> My dashboard
+              </a>
+            </>
+          ) : (
+            <>
+              <a href="#login" className="bl-btn bl-btn--ghost">
+                <UserIcon /> Login
+              </a>
+              <a href="#register" className="bl-btn bl-btn--solid">
+                <UserIcon /> Register
+              </a>
+            </>
+          )}
         </div>
       </header>
 
@@ -245,9 +260,15 @@ export default function BloodLinkLanding() {
               <span>Your Blood.</span>
               <span className="accent">Someone&rsquo;s Hope.</span>
             </h1>
-            <a href="#register" className="bl-cta">
-              <DropletIcon color="#FFFFFF" /> Register
-            </a>
+            {signedInUser ? (
+              <a href="#dashboard" className="bl-cta">
+                <DropletIcon color="#FFFFFF" /> Go to my dashboard
+              </a>
+            ) : (
+              <a href="#register" className="bl-cta">
+                <DropletIcon color="#FFFFFF" /> Register
+              </a>
+            )}
           </div>
 
           <div className="bl-art">
