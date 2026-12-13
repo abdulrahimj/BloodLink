@@ -2807,6 +2807,10 @@ listed so nothing is forgotten when the chapters are next revised.
   key per screen, so returning from "Forgot password?" empties it too; a locked number is not put back (Business Rule 34);
   and the phone and password boxes stay read-only until clicked, tapped or tabbed into, because a browser never fills a
   read-only box by itself (a saved login is still offered once the box is touched). The boxes' icons let clicks through.
+  **The same holds for Profile Settings** (the new phone number and its current password, and the Password section's
+  three boxes; the new number is also `autoComplete="off"`, being a new one) and the "Make a new recovery key" box:
+  one helper, `lib/useBlankUntilTouched.js`, spread on each such box (`{...blank}`), so a browser's saved sign-in
+  number and password never appear in them. Any new box asking for a password or a phone number should use it.
 - **Comment all non-trivial code**, especially service-layer methods and business logic (eligibility checks, threshold calculations, request status transitions, WebSocket event triggers). A short comment above each method explaining *what it does and why*, not just what the code says. This matters for two people maintaining this together, and for explaining the implementation later.
 - Configuration file: `application.properties` (not `.yml`) — chosen for this project, keep consistent across all phases
 - REST endpoints: `/api/<resource>`, plural nouns, standard verbs (GET/POST/PATCH)

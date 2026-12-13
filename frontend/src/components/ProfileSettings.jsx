@@ -11,6 +11,7 @@ import {
 import { livePhoneState } from "../lib/phoneNumber.js";
 import PasswordChecklist from "./PasswordChecklist.jsx";
 import RecoveryKeyDialog from "./RecoveryKeyDialog.jsx";
+import { useBlankUntilTouched } from "../lib/useBlankUntilTouched.js";
 import { recoveryKeyStatusLine } from "../lib/recoveryKey.js";
 import Avatar from "./Avatar.jsx";
 import PhotoEditorDialog from "./PhotoEditorDialog.jsx";
@@ -260,6 +261,8 @@ function PhotoButton({ account, onSaved }) {
 function PhoneSection({ account, onSaved }) {
   const [phone, setPhone] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
+  // Empty on every visit: the browser would otherwise fill the saved sign-in number and password in here.
+  const blank = useBlankUntilTouched();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -339,7 +342,8 @@ function PhoneSection({ account, onSaved }) {
             label="New phone number" htmlFor="ps-new-phone" error={phoneError} ok={phoneError ? null : phoneNote}
           >
             <input
-              id="ps-new-phone" className={inputClass(phoneError)} type="tel" autoComplete="tel" maxLength={20}
+              {...blank}
+              id="ps-new-phone" className={inputClass(phoneError)} type="tel" autoComplete="off" maxLength={20}
               placeholder="076 900 005 or +232 76 900 005" aria-invalid={Boolean(phoneError)}
               value={phone}
               onChange={(e) => { setPhone(e.target.value); setSavedMessage(null); clearServerError("phone"); }}
@@ -348,6 +352,7 @@ function PhoneSection({ account, onSaved }) {
           </Field>
           <Field label="Current password" htmlFor="ps-phone-password" error={passwordError}>
             <input
+              {...blank}
               id="ps-phone-password" className={inputClass(passwordError)} type="password"
               autoComplete="current-password" aria-invalid={Boolean(passwordError)}
               value={currentPassword}
@@ -386,6 +391,8 @@ function PasswordSection({ account, onRecoveryKeyMade }) {
   const isDonor = account?.role === "DONOR";
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  // Empty on every visit, as the phone change's boxes are.
+  const blank = useBlankUntilTouched();
   const [confirmPassword, setConfirmPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -453,6 +460,7 @@ function PasswordSection({ account, onRecoveryKeyMade }) {
         <div className="ps-card-body ps-fields ps-fields--three">
             <Field label="Current password" htmlFor="ps-current" error={fieldErrors.currentPassword}>
               <input
+                {...blank}
                 id="ps-current" className={inputClass(fieldErrors.currentPassword)} type="password"
                 autoComplete="current-password"
                 value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)}
@@ -460,6 +468,7 @@ function PasswordSection({ account, onRecoveryKeyMade }) {
             </Field>
             <Field label="New password" htmlFor="ps-new" error={fieldErrors.newPassword}>
               <input
+                {...blank}
                 id="ps-new" className={inputClass(fieldErrors.newPassword)} type="password"
                 autoComplete="new-password" aria-describedby="ps-new-rules"
                 value={newPassword} onChange={(e) => { setNewPassword(e.target.value); setChanged(false); }}
@@ -467,6 +476,7 @@ function PasswordSection({ account, onRecoveryKeyMade }) {
             </Field>
             <Field label="Confirm new password" htmlFor="ps-confirm" error={fieldErrors.confirmPassword}>
               <input
+                {...blank}
                 id="ps-confirm" className={inputClass(fieldErrors.confirmPassword)} type="password"
                 autoComplete="new-password"
                 value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}

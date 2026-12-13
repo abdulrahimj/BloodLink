@@ -4,6 +4,7 @@ import PasswordChecklist from "../components/PasswordChecklist.jsx";
 import PasswordVisibilityToggle from "../components/PasswordVisibilityToggle.jsx";
 import RateLimitNotice from "../components/RateLimitNotice.jsx";
 import RecoveryKeyCard from "../components/RecoveryKeyCard.jsx";
+import { useBlankUntilTouched } from "../lib/useBlankUntilTouched.js";
 import { liveRecoveryKeyProblem, recoveryResetProblems } from "../lib/recoveryKey.js";
 import { REQUEST_SENT_MESSAGE, phoneFieldProblem, telHref } from "../lib/passwordRequests.js";
 import { livePhoneState } from "../lib/phoneNumber.js";
@@ -26,11 +27,9 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
   // page a fresh key on each visit, and a locked number is no longer put back (its wait reappears once it is typed).
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  // The browser fills a saved phone and password into the boxes by itself as the page opens; it never fills a
-  // read-only box, so both stay read-only until the person clicks, taps or tabs into one. Its saved login is then
-  // still offered to choose from, so password managers keep working.
-  const [boxesUnlocked, setBoxesUnlocked] = useState(false);
-  const unlockBoxes = () => setBoxesUnlocked(true);
+  // The browser fills a saved phone and password into the boxes by itself as the page opens; both stay read-only until
+  // the person clicks, taps or tabs into one (lib/useBlankUntilTouched.js).
+  const blank = useBlankUntilTouched();
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [remember, setRemember] = useState(true);
 
@@ -384,9 +383,7 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
                 autoComplete="tel"
                 maxLength={20}
                 value={phone}
-                readOnly={!boxesUnlocked}
-                onPointerDown={unlockBoxes}
-                onFocus={unlockBoxes}
+                {...blank}
                 aria-invalid={Boolean(phoneError)}
                 aria-describedby={phoneError ? "au-phone-err" : undefined}
                 onChange={(e) => { setPhone(e.target.value); clearServerError("phone"); }}
@@ -408,9 +405,7 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
                 placeholder="Enter your password"
                 autoComplete="current-password"
                 value={password}
-                readOnly={!boxesUnlocked}
-                onPointerDown={unlockBoxes}
-                onFocus={unlockBoxes}
+                {...blank}
                 aria-invalid={Boolean(passwordError)}
                 aria-describedby={passwordError ? "au-pass-err" : undefined}
                 onChange={(e) => { setPassword(e.target.value); clearServerError("password"); }}

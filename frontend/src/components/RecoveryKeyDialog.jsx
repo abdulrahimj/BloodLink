@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { createMyRecoveryKey } from "../api/account.js";
 import RecoveryKeyCard from "./RecoveryKeyCard.jsx";
+import { useBlankUntilTouched } from "../lib/useBlankUntilTouched.js";
 
 /**
  * Profile Settings' "Make a new recovery key" box (Business Rule 46, donors only): the current password first, since
@@ -16,6 +17,8 @@ export default function RecoveryKeyDialog({ hadKey, onClose, onMade }) {
   const [made, setMade] = useState(null);
   const boxRef = useRef(null);
   const passwordRef = useRef(null);
+  // Empty when the box opens, never the browser's saved password; it unlocks as it takes the focus below.
+  const blank = useBlankUntilTouched();
 
   useEffect(() => { passwordRef.current?.focus(); }, []);
 
@@ -78,6 +81,7 @@ export default function RecoveryKeyDialog({ hadKey, onClose, onMade }) {
             </p>
             <label className="rk-field-label" htmlFor="rk-current">Current password</label>
             <input
+              {...blank}
               id="rk-current" ref={passwordRef} type="password" autoComplete="current-password"
               className={`rk-input${error ? " rk-input--bad" : ""}`} value={currentPassword}
               aria-invalid={Boolean(error)} aria-describedby={error ? "rk-current-err" : undefined}
