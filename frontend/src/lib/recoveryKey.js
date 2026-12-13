@@ -83,11 +83,6 @@ export function formatKeyDate(createdAt) {
   return new Date(createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-/** Profile Settings' line: "Recovery key made on 12 Dec 2026." or, with none, that they have none yet. */
-export function recoveryKeyStatusLine(createdAt) {
-  return createdAt ? `Recovery key made on ${formatKeyDate(createdAt)}.` : "You don't have a recovery key yet.";
-}
-
 /**
  * The text file Download saves. The phone number is left out on purpose: a lost file then holds only half of what a
  * reset needs.

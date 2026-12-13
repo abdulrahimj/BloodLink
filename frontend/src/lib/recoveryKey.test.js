@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   RECOVERY_KEY_FORMAT_MESSAGE as FORMAT, RECOVERY_KEY_LOOKALIKE_MESSAGE as LOOKALIKE, RECOVERY_MESSAGES as M,
-  liveRecoveryKeyProblem, normalizeRecoveryKey, recoveryKeyFileText, recoveryKeyStatusLine, recoveryResetProblems,
+  liveRecoveryKeyProblem, normalizeRecoveryKey, recoveryKeyFileText, recoveryResetProblems,
 } from './recoveryKey.js';
 import { PHONE_MESSAGE } from './phoneNumber.js';
 
@@ -45,10 +45,6 @@ test('the reset form needs a well-formed number, a key, a password meeting the r
   assert.equal(recoveryResetProblems({ ...good, confirmPassword: 'Fresh-start-2028' }).confirmPassword, M.confirmMismatch);
 });
 
-test('Profile Settings says when the key was made, or that there is none', () => {
-  assert.equal(recoveryKeyStatusLine('2026-12-12T09:30:00Z'), 'Recovery key made on 12 Dec 2026.');
-  assert.equal(recoveryKeyStatusLine(null), "You don't have a recovery key yet.");
-});
 
 test('the saved file holds the key and how to use it, but never the phone number', () => {
   const text = recoveryKeyFileText('K7MP-4QXD-9WRT', '2026-12-12T09:30:00Z');

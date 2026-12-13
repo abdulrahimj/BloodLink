@@ -54,31 +54,11 @@
   width: 100%; max-width: 480px; margin: auto; padding: clamp(18px, 3vw, 28px);
   border-radius: 20px; background: #FFFFFF; box-shadow: 0 24px 60px rgba(16, 24, 40, .25);
 }
-.rk-dialog-form { display: flex; flex-direction: column; gap: 10px; }
-.rk-field-label { margin-top: 4px; font-size: 13.5px; font-weight: 600; color: #344054; }
-.rk-input {
-  font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 8px; border: 1px solid #D0D5DD;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
-}
-.rk-input:focus { outline: none; border-color: #1C3A5E; box-shadow: 0 0 0 3px rgba(28, 58, 94, .18); }
-.rk-input--bad { border-color: #C8102E; }
 .rk-error { font-size: 13px; color: #B42318; }
-.rk-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
-.rk-continue--inline { padding: 9px 18px; font-size: 14px; border-radius: 10px; }
 
-/* Profile Settings' footer line for donors. */
-.rk-status { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: #475467; }
-.rk-status-link {
-  font: inherit; font-weight: 700; color: #C8102E; background: none; border: 0; padding: 0; cursor: pointer;
-}
-.rk-status-link:hover { text-decoration: underline; }
-.rk-status-link:focus-visible { outline: 3px solid rgba(28, 58, 94, .35); outline-offset: 2px; border-radius: 4px; }
-
-/* Profile Settings' new key: what to do before Save, and Cancel beside it. */
+/* Profile Settings' new key: what to do before Save. */
 .rk-kept { margin: 0; padding: 9px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.4; background: #FFF6E5; color: #8A5300; }
 .rk-kept--done { background: #E8F5EE; color: #1E7F45; }
 .rk-actions { display: flex; gap: 10px; }
 .rk-actions .rk-continue { flex: 1 1 auto; }
-.rk-cancel { border-radius: 12px; padding: 0 18px; }
-.rk-tool:disabled { opacity: .6; cursor: not-allowed; }
 .rk-card > .rk-error { margin: 0; }

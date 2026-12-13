@@ -8,13 +8,12 @@ import "../recoveryKey.css";
  * for keeping it. Two ways to go on:
  *  - after Create account and after a reset with a key (the key is already saved): a box to tick before Continue;
  *  - in Profile Settings (`requireCopy`, the key not saved yet): Save unlocks only once the key was copied with the
- *    Copy button or downloaded, a line under the key saying which, with `busy` / `error` from the caller's save and
- *    an optional Cancel.
+ *    Copy button or downloaded, a line under the key saying which, with `busy` / `error` from the caller's save.
  * The key lives only in the caller's state: nothing here stores it.
  */
 export default function RecoveryKeyCard({
   recoveryKey, createdAt, title, intro, continueLabel = "Continue", onContinue,
-  requireCopy = false, busy = false, error = null, cancelLabel = "Cancel", onCancel,
+  requireCopy = false, busy = false, error = null,
 }) {
   const [ticked, setTicked] = useState(false);
   // How the key was kept: "copied" or "downloaded" (Profile Settings' Save waits for either).
@@ -86,9 +85,6 @@ export default function RecoveryKeyCard({
       {error && <p className="rk-error" role="alert">{error}</p>}
 
       <div className="rk-actions">
-        {onCancel && (
-          <button type="button" className="rk-tool rk-cancel" onClick={onCancel} disabled={busy}>{cancelLabel}</button>
-        )}
         <button type="button" className="rk-continue" disabled={!ready || busy} aria-busy={busy} onClick={onContinue}>
           {busy ? "Saving…" : continueLabel}
         </button>
