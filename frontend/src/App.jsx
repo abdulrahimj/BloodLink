@@ -16,7 +16,7 @@ import { useIdleSession } from './lib/useIdleSession.js';
 /* BloodLink — app shell: hash-routed landing page, login/register, and each role's portal once signed in
    (ADMIN goes to the Admin Console). No router dependency for a handful of screens. The landing page shows whenever
    the address has no screen, signed in or not, and a fresh visit always starts there (main.jsx, lib/startRoute.js);
-   a signed-in person goes on with "Go to my dashboard" (#dashboard). */
+   it looks the same for everyone, and a signed-in person who clicks Login or Register goes on to their portal. */
 
 /**
  * Reads the current screen from the hash: empty is the landing page, '#register' register, '#forgot' the
@@ -118,9 +118,10 @@ export default function App() {
     return () => { live = false; };
   }, [portalOpen, user?.id]);
 
-  // The landing page first, for everyone: a signed-in person sees "Go to my dashboard" and Sign out there.
+  // The landing page first, the same for everyone (the project owner's choice): Login and Register, which open a
+  // signed-in person's portal, since every screen but this one does.
   if (route === 'landing') {
-    return <BloodLinkLanding signedInUser={user} onSignOut={() => signOutTo('')} />;
+    return <BloodLinkLanding />;
   }
 
   // Business Rule 27: a temporary password must be replaced before any portal opens (the server refuses the rest).

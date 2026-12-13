@@ -2814,8 +2814,10 @@ listed so nothing is forgotten when the chapters are next revised.
 - **Every fresh visit starts on the landing page** (December 2026, the project owner's request): opening BloodLink by
   typing its address, a bookmark or a link shows the landing page, signed in or not, even when the browser fills in an
   old screen such as `/#login` (`main.jsx` drops the hash before the first render, rule in `lib/startRoute.js`, tested).
-  A refresh and the back / forward buttons keep the screen. A signed-in person sees "My dashboard" / "Go to my
-  dashboard" (`#dashboard`) and Sign out there; the portal is `#dashboard` after sign-in, so a refresh keeps it.
+  A refresh and the back / forward buttons keep the screen. **The landing page looks the same for everyone** (Login and
+  Register; the project owner's choice, December 2026, after a signed-in version with "My dashboard" and Sign out was
+  tried and removed): a signed-in person who clicks either goes straight to their portal, since every screen but the
+  landing page opens it. The portal is `#dashboard` after sign-in, so a refresh keeps it.
 - **Sign in always opens with empty boxes** (December 2026, the project owner's request): `App.jsx` gives the page a fresh
   key per screen, so returning from "Forgot password?" empties it too; a locked number is not put back (Business Rule 34);
   and the phone and password boxes stay read-only until clicked, tapped or tabbed into, because a browser never fills a
