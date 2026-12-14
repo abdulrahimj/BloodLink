@@ -49,7 +49,7 @@ client→server messages (a donor's acceptance of an appeal is a REST call, Busi
 |---|---|---|
 | LOW_STOCK_ALERT | that bank's BLOOD_BANK_STAFF | a stock change drops a group into Low or Critical |
 | DONATION_APPEAL | **eligible** donors (Business Rule 2) whose `Donor.blood_type` matches | a blood bank sends an appeal (Business Rule 1) |
-| DONATION_APPEAL_ACCEPTED | BLOOD_BANK_STAFF of the bank that sent the appeal | a donor accepts that appeal (Business Rule 25) |
+| DONATION_APPEAL_ACCEPTED | BLOOD_BANK_STAFF of the bank that sent the appeal | a donor accepts that appeal, or answers it either way with a note (Business Rules 25 and 40) |
 | NEW_REQUEST | BLOOD_BANK_STAFF at every bank holding at least 1 usable unit of the group, worded "supply all of it" or "contribute part"; every bank if none holds any (Business Rule 20) | a hospital submits a request |
 | REQUEST_STATUS_CHANGE | the raising hospital's HOSPITAL_STAFF | units arrive against a request, it is fulfilled, or it closes |
 | REQUEST_PROGRESS | BLOOD_BANK_STAFF at every other bank still watching it | a bank contributes, changing the units outstanding (Business Rule 20) |
@@ -322,6 +322,8 @@ reach to clear it. See Business Rule 12.
 | source_blood_bank_id | UUID, FK -> BloodBank, nullable — added in V21; set on DONATION_APPEAL rows (the bank that sent the appeal) and on BATCH_EXPIRY_REMINDER / BATCH_EXPIRED rows (the bank the batches belong to, Business Rule 26), and on the three booking types (the booked bank, Business Rule 29) |
 | blood_type | enum (as above), nullable — added in V21; set on DONATION_APPEAL rows only: the group appealed for |
 | acceptance_alert_sent | boolean, default false — added in V22; true once the sending bank's staff have been told of this row's acceptance |
+| appeal_response | varchar(16), nullable — added in V36; the donor's answer to a DONATION_APPEAL: `ACCEPTED` or `DECLINED`, null while unanswered. V36 set it to `ACCEPTED` on rows already `accepted`. Sent as `NotificationResponse.response` (Business Rule 40) |
+| appeal_response_reason | varchar(500), nullable — added in V36; the donor's note with that answer (5–500 characters when given through `/respond`). Sent as `NotificationResponse.responseReason` |
 
 V21 back-filled `source_blood_bank_id` / `blood_type` on appeals sent before it by parsing the fixed
 message template ("<bank> needs <group> donors. …"); later appeals are stamped when sent. Index
@@ -1418,6 +1420,16 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       twice; a retry also repairs an acceptance recorded before alerts existed (what V22 did in bulk).
       An appeal with no `source_blood_bank_id` (one V21 could not attribute) is still accepted, but alerts
       nobody.
+    - **Answering either way with a note: `POST /api/notifications/{id}/respond` `{ decision, reason }`** (V36, the
+      route the Donor Appeals page uses since Business Rule 40; `/accept` above is kept). DONOR only (SecurityConfig, as
+      `/accept`). `decision` is `ACCEPTED` or `DECLINED` (any case), `reason` 5–500 characters after trimming; otherwise a
+      400. Accepting still needs an eligible donor (409); declining does not. `NotificationService.respondToAppeal`
+      locks the row as `/accept` does and records the answer only once: an appeal already answered (or already
+      accepted through `/accept`) is returned unchanged, nothing sent again. A first answer stores `appeal_response` and
+      `appeal_response_reason`, sets `accepted` to whether it was a yes, marks the row read and, when the appeal carries
+      its bank and group, sends the bank's active staff **DONATION_APPEAL_ACCEPTED for either answer** ("<donor name>
+      accepted your appeal for O+. Reason: …" or "… declined your appeal for O+. Reason: …"). A decline leaves
+      `appealAccepted` below false, so the Inventory row's "Donor Responded" still means a yes.
     - **The Inventory row shows "Donor Responded".** `InventoryItemResponse.appealAccepted` (appended after
       `batchCount`, so the contract fields Business Rule 24 pins are unchanged) is true when the group has a
       running cooldown (Business Rule 12) and a donor accepted an appeal sent at or after that cooldown's
@@ -2437,7 +2449,7 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       declined by every bank (REJECTED). Batches received in the last weeks keep their units, so current usable stock rose
       (Makeni Regional 143 to 225, Holy Spirit 116 to 172 on the owner's database). No notification is written. It checks
       the stock identity of every new batch before it finishes. Backup taken first:
-      `C:UsersabdulDesktopMyFileRealProjectsloodlink-backupsloodlink_dev-before-V38-2026-12-11.dump`.
+      `C:\Users\abdul\Desktop\MyFile\RealProjects\BloodLink-backups\bloodlink_dev-before-V38-2026-12-11.dump`.
       **`V39`** (same rules, the owner asked for bars that rise and fall rather than climb with the donations) adds Add
       New Batch deliveries in January to August, most of each issued to the hospitals in the same month through new FULFILLED
       requests and the rest written off when it expires, so February, March and June outrank October; current stock is
@@ -2686,7 +2698,8 @@ listed so nothing is forgotten when the chapters are next revised.
   visit" and "cancel it" for the donor, "view upcoming visits" for bank staff; the daily job now also closes and reminds.
 - **Chapters 3, 4 and 5 — ERD, use cases and narrative for appeal acceptance (Business Rule 25, V20–V22).**
   `Notification` gains `accepted`, `source_blood_bank_id` (BloodBank 1–N Notification), `blood_type` and
-  `acceptance_alert_sent`; the donor's "respond to donation appeals" use case now has a real flow.
+  `acceptance_alert_sent`; the donor's "respond to donation appeals" use case now has a real flow. Since V36 it has
+  two answers, "I can donate" and "I can't this time", each with a note (`appeal_response`, `appeal_response_reason`).
 - **Chapters 3, 4 and 5 — ERD and narrative for facilities.** Blood banks and hospitals are no
   longer purely seeded: an administrator creates them (Business Rule 19, V14), names are unique per
   type, and `audit_log` gained `target_blood_bank_id` / `target_hospital_id` with two new actions.

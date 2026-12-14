@@ -133,7 +133,8 @@ under a second, so you will barely notice it.
 
    Do **not** set `PORT` (Render sets it, 10000; the prod profile listens on it) or `JAVA_TOOL_OPTIONS`
    (the Dockerfile sets it; see [Memory and CPU settings](#memory-and-cpu-settings)). Optional, with
-   their defaults: `BLOODLINK_JWT_EXPIRATION_MS` (24 hours), `BLOODLINK_EXPIRY_NOTIFICATIONS_CRON`
+   their defaults: `BLOODLINK_JWT_EXPIRATION_MS` (`600000`, 10 minutes, renewed while the person is active; leave it,
+   since the browser's own 10-minute idle sign-out must agree with it), `BLOODLINK_EXPIRY_NOTIFICATIONS_CRON`
    (`0 0 6 * * *`, 06:00 UTC daily) and `BLOODLINK_EXPIRY_NOTIFICATIONS_ENABLED` (`true`).
 
    Render also passes these variables to the image build, but the Dockerfile reads none of them there, so
@@ -237,7 +238,7 @@ To try one, add its address to that variable, separated by a comma.
 
 ## Demo passwords
 
-The demo data (`db/demo-seed`, V900–V906) gives all its fictional accounts the password `BloodLink@2026`,
+The demo data (`db/demo-seed`, V900–V909) gives all its fictional accounts the password `BloodLink@2026`,
 which anyone can read in this repository. That is fine on your own machine and unacceptable on a public
 site. So when the demo runs with any non-local profile (`demo,prod`), the backend:
 
