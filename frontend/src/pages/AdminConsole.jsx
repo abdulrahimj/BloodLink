@@ -1248,6 +1248,8 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           padding: clamp(9px, 1.3vh, 13px) 12px; display: flex; flex-direction: column; gap: 8px;
         }
         .ad-manage-confirm .ad-dialog-actions { flex-wrap: wrap; }
+        /* "Copy the password to continue." beside the locked button on the Account created box. */
+        .ad-dialog-actions .ad-hint { align-self: center; margin-right: auto; }
         .ad-cred-value--big { font-size: clamp(18px, 2.8vh, 24px); }
         @media (max-width: 520px) {
           .ad-scrim { padding: 8px; }
@@ -2881,25 +2883,35 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
 /**
  * The one-time credentials screen: only the hash is stored, so the password can never be shown again.
  * No scrim-click or Escape dismissal; the administrator relays it in person.
+ * "I have saved the password" stays disabled until the password has been copied (the project owner's request,
+ * December 2026), so the box cannot be closed by a reflex click before the password is kept anywhere. Copying it by
+ * hand (selecting it and pressing Ctrl+C) counts too, and so does Copy failing, since the box then asks for exactly
+ * that and would otherwise never close.
  */
 function NewAccountCredentials({ result, onDone }) {
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
-  const doneRef = useRef(null);
+  // Whether the password has been copied at least once; unlike `copied`, never turns back.
+  const [kept, setKept] = useState(false);
+  const copyRef = useRef(null);
 
-  useEffect(() => { doneRef.current?.focus(); }, []);
+  // Focus starts on Copy, the one step needed before the box can be closed.
+  useEffect(() => { copyRef.current?.focus(); }, []);
 
   async function copyPassword() {
     try {
       await navigator.clipboard.writeText(result.temporaryPassword);
       setCopied(true);
+      setKept(true);
       setCopyFailed(false);
       // Reverts to "Copy" so the button can be used again — the password is still
       // on screen, and a confirmation that never resets reads as stuck.
       setTimeout(() => setCopied(false), 2500);
     } catch {
-      // Clipboard access can be refused, so say so rather than silently failing; the password is still visible.
+      // Clipboard access can be refused, so say so rather than silently failing; the password is still visible, and
+      // the administrator is asked to copy it by hand, so the button is unlocked rather than leaving the box stuck open.
       setCopyFailed(true);
+      setKept(true);
     }
   }
 
@@ -2927,9 +2939,9 @@ function NewAccountCredentials({ result, onDone }) {
         <div className="ad-cred">
           <div className="ad-cred-label">Temporary password</div>
           <div className="ad-cred-row">
-            <span className="ad-cred-value">{result.temporaryPassword}</span>
+            <span className="ad-cred-value" onCopy={() => setKept(true)}>{result.temporaryPassword}</span>
             <button
-              type="button"
+              type="button" ref={copyRef}
               className={`ad-copy${copied ? " ad-copy--done" : ""}`}
               onClick={copyPassword}
             >
@@ -2948,7 +2960,11 @@ function NewAccountCredentials({ result, onDone }) {
         </div>
 
         <div className="ad-dialog-actions">
-          <button type="button" className="ad-dialog-confirm ad-dialog-confirm--go" ref={doneRef} onClick={onDone}>
+          {!kept && <span className="ad-hint" id="ad-cred-copy-first">Copy the password to continue.</span>}
+          <button
+            type="button" className="ad-dialog-confirm ad-dialog-confirm--go" onClick={onDone} disabled={!kept}
+            aria-describedby={kept ? undefined : "ad-cred-copy-first"}
+          >
             I have saved the password
           </button>
         </div>

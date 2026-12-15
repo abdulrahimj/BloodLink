@@ -659,7 +659,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       response and then it is gone — no endpoint can return it again, and nothing stores or logs it.
       The Admin Console's confirmation screen says so plainly because it is true of the system, not
       because the interface is being cautious: **if the password is lost, the account must be
-      created again.** An administrator relays it directly; BloodLink sends no email or SMS.
+      created again.** An administrator relays it directly; BloodLink sends no email or SMS. Its "I have saved the
+      password" button stays disabled, with "Copy the password to continue." beside it, until the password is copied
+      (Copy, or selecting it and copying by hand; a refused Copy also unlocks it, since the box then asks for a hand copy
+      and would otherwise never close) — December 2026, the project owner's request (`AdminConsole.jsx` `NewAccountCredentials`).
     - **The shown password is temporary (Business Rule 27).** The administrator has seen it, so the
       account is created with `must_change_password` set, and at its first sign-in it can do nothing
       but set its own password (Profile Settings' change-password endpoint, the temporary password as
