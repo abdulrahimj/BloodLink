@@ -2520,11 +2520,12 @@ function ManageFacilityDialog({ kind, facility, onClose, onSaved, onViewStaff })
           <h3 className="ad-manage-h" id="ad-mf-staff">Staff</h3>
           <div className="ad-manage-photo">
             <div className="ad-hint ad-manage-hint">
-              The staff accounts assigned to {facility.name} are listed in User Accounts.
+              {/* Named as the sidebar names the page. */}
+              The staff accounts assigned to {facility.name} are listed in Manage Users.
             </div>
             <button
               type="button" className="ad-dt-btn" onClick={onViewStaff} disabled={saving}
-              title={`Open User Accounts showing the staff of ${facility.name}`}
+              title={`Open Manage Users showing the staff of ${facility.name}`}
             >
               View staff <ChevronIcon direction="right" />
             </button>
