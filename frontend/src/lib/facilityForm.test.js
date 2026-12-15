@@ -5,7 +5,7 @@ import { LOCATION_MESSAGES as L, locationProblem } from './areaName.js';
 import {
   FACILITY_NAME_MESSAGES as N, FACILITY_PHONE_MESSAGES as P,
   facilityFormProblems, facilityNameProblem, facilityPayload, facilityPhoneProblem,
-  facilityEditChanged, facilityEditForm, facilityEditProblems,
+  facilityEditChanged, facilityEditForm, facilityEditProblems, facilitySavedChanges,
 } from './facilityForm.js';
 import { PHONE_MESSAGE } from './phoneNumber.js';
 
@@ -113,4 +113,15 @@ test('a stored phone typed another way is no change, and a capitals-only rename 
   const bank = { id: 'b2', name: 'Holy Spirit Blood Bank', location: 'Makeni', contactPhone: '+23276111222' };
   assert.equal(facilityEditChanged(bank, { ...facilityEditForm(bank), contactPhone: '076 111 222' }), false);
   assert.equal(facilityEditChanged(bank, { ...facilityEditForm(bank), name: 'HOLY SPIRIT BLOOD BANK' }), true);
+});
+
+test('the "Changes saved" popup lists what really changed, worded as the Audit Log entry', () => {
+  const before = { id: 'b1', name: 'TEst', location: 'Test', contactPhone: '07451236' };
+  assert.deepEqual(facilitySavedChanges(before, { ...before, name: 'Test Blood Bank' }),
+    ['Name changed from TEst to Test Blood Bank.']);
+  assert.deepEqual(facilitySavedChanges(before, { ...before, location: 'Wusum, Makeni', contactPhone: '+23276111222' }), [
+    'Location changed from Test to Wusum, Makeni.',
+    'Contact phone changed from 07451236 to +232 76 111 222.',
+  ]);
+  assert.deepEqual(facilitySavedChanges(before, { ...before }), []);
 });

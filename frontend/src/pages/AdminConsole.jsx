@@ -18,6 +18,7 @@ import { nameProblem } from "../lib/personName.js";
 import { livePhoneState, phoneProblem } from "../lib/phoneNumber.js";
 import {
   FACILITY_NAME_MAX_LENGTH, facilityFormProblems, facilityPayload, facilityEditProblems, facilityEditChanged, facilityEditForm,
+  facilitySavedChanges,
 } from "../lib/facilityForm.js";
 import { AREA_MAX_LENGTH } from "../lib/areaName.js";
 import { tidyTypedText } from "../lib/typedText.js";
@@ -1059,6 +1060,16 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         }
         .ad-fac-icon svg { width: 15px; height: 15px; }
         /* The facility's icon at the head of its Manage box, sized like the account box's photo. */
+        /* The "Changes saved" popup over a facility's Manage box: a green tick, the title and what changed. */
+        .ad-saved { width: min(420px, 100%); text-align: left; }
+        .ad-saved-icon {
+          display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+          background: #E7F2EB; color: var(--green);
+        }
+        .ad-saved-icon svg { width: 24px; height: 24px; }
+        .ad-saved-lead { margin: 0; }
+        .ad-saved-list { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: #475467; overflow-wrap: anywhere; }
+        .ad-saved-list li + li { margin-top: 3px; }
         .ad-manage-head .ad-manage-fac-icon { display: grid; width: 48px; height: 48px; border-radius: 12px; }
         .ad-manage-fac-icon svg { width: 22px; height: 22px; }
         .ad-fac .ad-dt-table td { padding-top: clamp(7px, 1.1vh, 11px); padding-bottom: clamp(7px, 1.1vh, 11px); }
@@ -2465,26 +2476,51 @@ function FacilitiesView({ kind, facilities, setFacilities, onViewStaff }) {
  * name, location and contact phone to edit (FacilityDetailsForm), and Staff, whose "View staff" opens User Accounts
  * filtered to it. No delete: the Audit Log, append-only, points at every facility it records. Escape or a click outside
  * closes it (never while a save is running), and Tab stays inside, as in the account Manage box.
+ * A successful save opens a small "Changes saved" popup over the box (the project owner's request, December 2026),
+ * listing what changed (lib/facilityForm.js facilitySavedChanges); its OK, Escape or a click outside it closes only the
+ * popup, leaving the Manage box open on the facility as it now stands.
  */
 function ManageFacilityDialog({ kind, facility, onClose, onSaved, onViewStaff }) {
   const [saving, setSaving] = useState(false);
+  // The "Changes saved" popup: the facility's new name and the lines of what changed, or null while it is closed.
+  const [savedNotice, setSavedNotice] = useState(null);
   const dialogRef = useRef(null);
+  const noticeRef = useRef(null);
+  const okRef = useRef(null);
+  const closeRef = useRef(null);
   const { Icon } = kind;
 
   function close() {
     if (!saving) onClose();
   }
 
+  /** A save went through: the list updated (onSaved), then the popup saying so, worded from what was really stored. */
+  function handleSaved(updated) {
+    const changes = facilitySavedChanges(facility, updated);
+    onSaved(updated);
+    setSavedNotice({ name: updated.name, changes });
+  }
+
+  /** Closes the popup only; focus goes back into the Manage box, on its close button. */
+  function closeNotice() {
+    setSavedNotice(null);
+    closeRef.current?.focus();
+  }
+
   useEffect(() => {
     focusables(dialogRef.current)[0]?.focus();
   }, []);
   useEffect(() => {
+    if (savedNotice) okRef.current?.focus();
+  }, [savedNotice]);
+  useEffect(() => {
     function onKeyDown(event) {
+      // While the popup is open, Escape and Tab belong to it, never to the box underneath.
       if (event.key === "Escape") {
         event.preventDefault();
-        close();
+        if (savedNotice) closeNotice(); else close();
       } else if (event.key === "Tab") {
-        trapTab(event, dialogRef.current);
+        trapTab(event, savedNotice ? noticeRef.current : dialogRef.current);
       }
     }
     document.addEventListener("keydown", onKeyDown);
@@ -2492,10 +2528,11 @@ function ManageFacilityDialog({ kind, facility, onClose, onSaved, onViewStaff })
   });
 
   return (
+    <>
     <div className="ad-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
       <div
         ref={dialogRef} className="ad-dialog ad-dialog--form ad-manage" role="dialog" aria-modal="true"
-        aria-labelledby="ad-mf-title"
+        aria-labelledby="ad-mf-title" aria-hidden={savedNotice ? true : undefined}
       >
         <div className="ad-manage-head">
           <span className="ad-fac-icon ad-manage-fac-icon" aria-hidden="true"><Icon /></span>
@@ -2505,7 +2542,7 @@ function ManageFacilityDialog({ kind, facility, onClose, onSaved, onViewStaff })
           </div>
           <button
             type="button" className="ad-manage-x" aria-label={`Close Manage ${facility.name}`} onClick={close}
-            disabled={saving}
+            disabled={saving} ref={closeRef}
           >
             ×
           </button>
@@ -2513,7 +2550,7 @@ function ManageFacilityDialog({ kind, facility, onClose, onSaved, onViewStaff })
 
         <section className="ad-manage-section" aria-labelledby="ad-mf-details">
           <h3 className="ad-manage-h" id="ad-mf-details">Details</h3>
-          <FacilityDetailsForm kind={kind} facility={facility} onSaved={onSaved} onSavingChange={setSaving} />
+          <FacilityDetailsForm kind={kind} facility={facility} onSaved={handleSaved} onSavingChange={setSaving} />
         </section>
 
         <section className="ad-manage-section" aria-labelledby="ad-mf-staff">
@@ -2533,6 +2570,34 @@ function ManageFacilityDialog({ kind, facility, onClose, onSaved, onViewStaff })
         </section>
       </div>
     </div>
+
+    {savedNotice && (
+      <div className="ad-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) closeNotice(); }}>
+        <div
+          ref={noticeRef} className="ad-dialog ad-saved" role="dialog" aria-modal="true"
+          aria-labelledby="ad-mf-saved-title" aria-describedby="ad-mf-saved-body"
+        >
+          <span className="ad-saved-icon" aria-hidden="true"><CheckCircleIcon /></span>
+          <div className="ad-dialog-title" id="ad-mf-saved-title">Changes saved</div>
+          <div className="ad-dialog-body" id="ad-mf-saved-body">
+            <p className="ad-saved-lead">
+              The details of <b>{savedNotice.name}</b> have been updated and recorded in the Audit Log.
+            </p>
+            {savedNotice.changes.length > 0 && (
+              <ul className="ad-saved-list">
+                {savedNotice.changes.map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            )}
+          </div>
+          <div className="ad-dialog-actions">
+            <button type="button" ref={okRef} className="ad-dialog-confirm ad-dialog-confirm--go" onClick={closeNotice}>
+              OK
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }
 
@@ -2546,7 +2611,6 @@ function ManageFacilityDialog({ kind, facility, onClose, onSaved, onViewStaff })
 function FacilityDetailsForm({ kind, facility, onSaved, onSavingChange }) {
   const [form, setForm] = useState(() => facilityEditForm(facility));
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [touched, setTouched] = useState({});
@@ -2558,7 +2622,6 @@ function FacilityDetailsForm({ kind, facility, onSaved, onSavingChange }) {
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
-    setSaved(false);
     setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
   }
 
@@ -2587,7 +2650,6 @@ function FacilityDetailsForm({ kind, facility, onSaved, onSavingChange }) {
 
     setSaving(true);
     onSavingChange(true);
-    setSaved(false);
     setError(null);
     setFieldErrors({});
     try {
@@ -2595,7 +2657,7 @@ function FacilityDetailsForm({ kind, facility, onSaved, onSavingChange }) {
       setForm(facilityEditForm(updated));
       setTouched({});
       setSubmitted(false);
-      setSaved(true);
+      // The parent shows the "Changes saved" popup.
       onSaved(updated);
     } catch (err) {
       // A name another facility of this kind uses (409), or a field the server refused (400, keyed to it).
@@ -2619,7 +2681,6 @@ function FacilityDetailsForm({ kind, facility, onSaved, onSavingChange }) {
         Changes show across BloodLink straight away. Every change is recorded in the Audit Log under your name.
       </div>
       {error && <div className="ad-form-alert" role="alert">{error}</div>}
-      {saved && !changed && <div className="ad-fac-done" role="status">Changes saved.</div>}
 
       {fields.map(({ field, id, label, type, maxLength }) => (
         <div className="ad-field" key={field}>

@@ -7,6 +7,7 @@
 import { tidyTypedText } from "./typedText.js";
 import { locationProblem } from "./areaName.js";
 import { PHONE_MESSAGE, normalizePhone } from "./phoneNumber.js";
+import { formatPhoneForDisplay } from "./phoneDisplay.js";
 
 export const FACILITY_NAME_MAX_LENGTH = 100;
 
@@ -144,4 +145,20 @@ export function facilityEditChanged(facility, form) {
 /** The edit form's starting values: the facility as stored. */
 export function facilityEditForm(facility) {
   return { name: facility.name ?? "", location: facility.location ?? "", contactPhone: facility.contactPhone ?? "" };
+}
+
+/**
+ * The lines of the "Changes saved" popup after an edit: each field that changed, from what to what, worded as the Audit
+ * Log entry is (AdminFacilityService.planEdit), the phone grouped for reading. Compares the facility as it was with the
+ * row the server sent back, so it shows what was really stored.
+ */
+export function facilitySavedChanges(before, after) {
+  const lines = [];
+  if (before.name !== after.name) lines.push(`Name changed from ${before.name} to ${after.name}.`);
+  if (before.location !== after.location) lines.push(`Location changed from ${before.location} to ${after.location}.`);
+  if (before.contactPhone !== after.contactPhone) {
+    lines.push(`Contact phone changed from ${formatPhoneForDisplay(before.contactPhone)} to `
+      + `${formatPhoneForDisplay(after.contactPhone)}.`);
+  }
+  return lines;
 }
