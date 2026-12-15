@@ -27,7 +27,7 @@ class AuthRateLimitsTest {
     private final SlidingWindowLimitTest.MovableClock clock = new SlidingWindowLimitTest.MovableClock();
     private final SignInLockAudit audit = mock(SignInLockAudit.class);
     private final AuthRateLimits limits = new AuthRateLimits(
-        new RateLimitSettings(3, 15, 15, 5, 15, 15, 2, 60, 2, 60, 1_000), clock, audit);
+        new RateLimitSettings(3, 15, 15, 5, 15, 15, 2, 60, 1_000), clock, audit);
 
     private void fail(String phone, String address) {
         try (SignInAttempt attempt = limits.beginSignIn(phone, address)) {
@@ -141,18 +141,5 @@ class AuthRateLimitsTest {
 
         assertThatThrownBy(() -> limits.beginRegistration(ADDRESS)).isInstanceOf(RateLimitedException.class);
         limits.beginRegistration("197.215.0.1").close();
-    }
-
-    @Test
-    void everyPasswordResetRequestCountsAndTheWaitSlides() {
-        limits.countPasswordResetRequest(ADDRESS);
-        limits.countPasswordResetRequest(ADDRESS);
-
-        assertThatThrownBy(() -> limits.countPasswordResetRequest(ADDRESS))
-            .isInstanceOf(RateLimitedException.class)
-            .satisfies(ex -> assertThat(((RateLimitedException) ex).getRetryAfterSeconds()).isEqualTo(3_600));
-
-        clock.advance(Duration.ofHours(1));
-        limits.countPasswordResetRequest(ADDRESS);
     }
 }

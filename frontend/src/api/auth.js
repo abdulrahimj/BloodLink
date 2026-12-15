@@ -18,7 +18,7 @@ export async function registerDonor(payload) {
 }
 
 /**
- * POST /api/auth/recovery-key-reset (Business Rule 46), no token: sets a new password with the donor's recovery key.
+ * POST /api/auth/recovery-key-reset (Business Rule 46), no token: sets a new password with the account's recovery key.
  * Answers { recoveryKey, createdAt }, the NEW key (the used one stops working). Signs nobody in: they sign in next.
  */
 export function resetWithRecoveryKey({ phone, recoveryKey, newPassword }) {
@@ -40,15 +40,7 @@ export async function login(phone, password, remember = true) {
   return auth;
 }
 
-/**
- * POST /api/auth/password-reset-requests ("Forgot password?", Business Rule 33), no token: the answer is the same
- * whether or not the number is registered; a malformed number is a 400 on phone, as at sign-in.
- */
-export function requestPasswordReset(phone) {
-  return apiRequest('/api/auth/password-reset-requests', { method: 'POST', body: { phone }, auth: false });
-}
-
-/** GET /api/auth/support-contact, no token: { phone } to show under the answer, or null when none is set. */
+/** GET /api/auth/support-contact, no token: { phone } to show under "Forgot password?", or null when none is set. */
 export function getSupportContact() {
   return apiRequest('/api/auth/support-contact', { auth: false });
 }

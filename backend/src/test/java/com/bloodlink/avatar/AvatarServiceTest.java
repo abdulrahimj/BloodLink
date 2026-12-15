@@ -14,6 +14,7 @@ import com.bloodlink.audit.AuditLogService;
 import com.bloodlink.notification.NotificationService;
 import com.bloodlink.repository.UserAvatarRepository;
 import com.bloodlink.repository.UserRepository;
+import com.bloodlink.security.RecoveryKeyPolicy;
 import com.bloodlink.web.error.ConflictException;
 
 /** The upload switch (Business Rule 41): with uploads turned off, nothing is read or written. */
@@ -24,7 +25,7 @@ class AvatarServiceTest {
         UserRepository users = mock(UserRepository.class);
         UserAvatarRepository avatars = mock(UserAvatarRepository.class);
         AvatarService service = new AvatarService(users, avatars, mock(AuditLogService.class),
-            mock(NotificationService.class), Clock.systemUTC(), false);
+            mock(NotificationService.class), Clock.systemUTC(), false, new RecoveryKeyPolicy(true));
 
         assertThatThrownBy(() -> service.uploadMine(UUID.randomUUID(), AvatarTestImages.png(300, 300, Color.RED)))
             .isInstanceOf(ConflictException.class)

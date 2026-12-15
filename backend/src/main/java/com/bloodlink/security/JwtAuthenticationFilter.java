@@ -27,7 +27,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Turns a Bearer token into an authenticated SecurityContext for one request, rebuilding the principal from claims.
- * Checks the account every time: suspended or older than the last password change is a 401, must-change-password a 403.
+ * Checks the account every time: suspended or older than the last password change is a 401, must-change-password a 403,
+ * and, once the password is the holder's own, no recovery key yet a 403 of its own (Business Rule 46).
  */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -38,11 +39,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
+    private final RecoveryKeyPolicy recoveryKeyPolicy;
 
-    JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository, ObjectMapper objectMapper) {
+    JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository, ObjectMapper objectMapper,
+                            RecoveryKeyPolicy recoveryKeyPolicy) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
         this.objectMapper = objectMapper;
+        this.recoveryKeyPolicy = recoveryKeyPolicy;
     }
 
     @Override
@@ -54,6 +58,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = extractBearerToken(request);
         boolean passwordChangeRequired = false;
+        boolean recoveryKeyRequired = false;
 
         // Skip if there is no token, or if something earlier in the chain already
         // authenticated this request — never overwrite an existing authentication.
@@ -81,6 +86,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authentication);
                     passwordChangeRequired = access.mustChangePassword() && !PasswordChangeGate.allows(request);
+                    // Judged only once the password is the holder's own: the temporary one is replaced first.
+                    recoveryKeyRequired = !access.mustChangePassword()
+                        && recoveryKeyPolicy.isRequiredFor(access) && !RecoveryKeyGate.allows(request);
                 }
                 // Suspended or missing account: leave the context empty, exactly as for a bad signature.
 
@@ -94,19 +102,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (passwordChangeRequired) {
             // Answered here, before any rule or controller runs, so nothing else is reachable (Business Rule 27).
             SecurityContextHolder.clearContext();
-            refusePasswordChangeRequired(response);
+            refuse(response, PasswordChangeGate.ERROR_CODE, PasswordChangeGate.MESSAGE);
+            return;
+        }
+        if (recoveryKeyRequired) {
+            // The same for an account with no recovery key yet (Business Rule 46).
+            SecurityContextHolder.clearContext();
+            refuse(response, RecoveryKeyGate.ERROR_CODE, RecoveryKeyGate.MESSAGE);
             return;
         }
 
         filterChain.doFilter(request, response);
     }
 
-    /** The 403 a flagged account gets everywhere but the gate's few addresses, with its distinct code. */
-    private void refusePasswordChangeRequired(HttpServletResponse response) throws IOException {
+    /** The 403 a gated account gets everywhere but its gate's few addresses, with the gate's distinct code. */
+    private void refuse(HttpServletResponse response, String code, String message) throws IOException {
         response.setStatus(HttpStatus.FORBIDDEN.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         objectMapper.writeValue(response.getOutputStream(), ApiError.withCode(
-            HttpStatus.FORBIDDEN.value(), "Forbidden", PasswordChangeGate.ERROR_CODE, PasswordChangeGate.MESSAGE
+            HttpStatus.FORBIDDEN.value(), "Forbidden", code, message
         ));
     }
 

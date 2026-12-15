@@ -43,7 +43,7 @@ class JwtAuthenticationFilterTest {
     private JwtAuthenticationFilter filter;
 
     private void setUp() {
-        filter = new JwtAuthenticationFilter(jwtService, userRepository, new ObjectMapper());
+        filter = new JwtAuthenticationFilter(jwtService, userRepository, new ObjectMapper(), new RecoveryKeyPolicy(true));
 
         Claims claims = mock(Claims.class);
         when(jwtService.parseClaims(TOKEN)).thenReturn(claims);
@@ -102,7 +102,7 @@ class JwtAuthenticationFilterTest {
 
     @Test
     void aRequestWithNoTokenIsUntouched() throws Exception {
-        filter = new JwtAuthenticationFilter(jwtService, userRepository, new ObjectMapper());
+        filter = new JwtAuthenticationFilter(jwtService, userRepository, new ObjectMapper(), new RecoveryKeyPolicy(true));
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
         MockFilterChain chain = new MockFilterChain();
@@ -169,13 +169,82 @@ class JwtAuthenticationFilterTest {
         assertThat(chain.getRequest()).isNotNull();
     }
 
+    // ---------- Business Rule 46: an account with no recovery key yet ----------
+
+    /** Runs the filter for an active account with no key (must-change as given), with the rule on or off. */
+    private MockHttpServletResponse runKeylessRequest(String method, String path, boolean mustChange, boolean ruleOn,
+                                                      MockFilterChain chain) throws Exception {
+        setUp();
+        filter = new JwtAuthenticationFilter(jwtService, userRepository, new ObjectMapper(), new RecoveryKeyPolicy(ruleOn));
+        when(userRepository.findAccessById(USER_ID))
+            .thenReturn(Optional.of(new AccountAccess(AccountStatus.ACTIVE, mustChange, null, true)));
+        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
+        request.addHeader("Authorization", "Bearer " + TOKEN);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(request, response, chain);
+        return response;
+    }
+
+    @Test
+    void anAccountWithNoRecoveryKeyIsRefusedEverywhereElseWithItsOwnCode() throws Exception {
+        for (String[] call : new String[][] {
+            { "GET", "/api/notifications" }, { "GET", "/api/admin/users" }, { "PATCH", "/api/users/me" },
+            { "PATCH", "/api/users/me/password" },
+        }) {
+            SecurityContextHolder.clearContext();
+            MockFilterChain chain = new MockFilterChain();
+            MockHttpServletResponse response = runKeylessRequest(call[0], call[1], false, true, chain);
+
+            assertThat(response.getStatus()).as(call[0] + " " + call[1]).isEqualTo(403);
+            assertThat(response.getContentAsString()).contains("\"code\":\"RECOVERY_KEY_REQUIRED\"");
+            assertThat(chain.getRequest()).isNull();
+            assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        }
+    }
+
+    @Test
+    void anAccountWithNoRecoveryKeyMayReadItsAccountMakeAndSaveAKeyAndRenewItsSession() throws Exception {
+        for (String[] call : new String[][] {
+            { "GET", "/api/users/me" }, { "POST", "/api/users/me/recovery-key/draft" },
+            { "POST", "/api/users/me/recovery-key" }, { "POST", "/api/users/me/session" },
+        }) {
+            SecurityContextHolder.clearContext();
+            MockFilterChain chain = new MockFilterChain();
+            MockHttpServletResponse response = runKeylessRequest(call[0], call[1], false, true, chain);
+
+            assertThat(response.getStatus()).as(call[0] + " " + call[1]).isEqualTo(200);
+            assertThat(chain.getRequest()).isNotNull();
+        }
+    }
+
+    @Test
+    void aTemporaryPasswordIsReplacedBeforeAKeyIsAskedFor() throws Exception {
+        // Both missing: the password gate answers, and its own address stays open.
+        MockFilterChain refused = new MockFilterChain();
+        assertThat(runKeylessRequest("GET", "/api/notifications", true, true, refused).getContentAsString())
+            .contains("\"code\":\"PASSWORD_CHANGE_REQUIRED\"");
+        SecurityContextHolder.clearContext();
+        MockFilterChain allowed = new MockFilterChain();
+        assertThat(runKeylessRequest("PATCH", "/api/users/me/password", true, true, allowed).getStatus()).isEqualTo(200);
+        assertThat(allowed.getRequest()).isNotNull();
+    }
+
+    @Test
+    void withTheRuleSwitchedOffAnAccountWithNoKeyIsNotHeld() throws Exception {
+        MockFilterChain chain = new MockFilterChain();
+        MockHttpServletResponse response = runKeylessRequest("GET", "/api/notifications", false, false, chain);
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(chain.getRequest()).isNotNull();
+    }
+
     // ---------- Business Rule 32: a token from before the last password change ----------
 
     private static final Instant CHANGED_AT = Instant.parse("2026-10-31T12:00:00.700Z");
 
     /** Runs the filter for an active account whose password changed at CHANGED_AT (or never), with a token of that age. */
     private MockHttpServletRequest runWithTokenIssuedAt(String issuedAt, Instant passwordChangedAt) throws Exception {
-        filter = new JwtAuthenticationFilter(jwtService, userRepository, new ObjectMapper());
+        filter = new JwtAuthenticationFilter(jwtService, userRepository, new ObjectMapper(), new RecoveryKeyPolicy(true));
         Claims claims = mock(Claims.class);
         when(jwtService.parseClaims(TOKEN)).thenReturn(claims);
         when(jwtService.extractUserId(claims)).thenReturn(USER_ID);

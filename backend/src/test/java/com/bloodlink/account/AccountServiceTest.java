@@ -40,6 +40,7 @@ import com.bloodlink.domain.User;
 import com.bloodlink.domain.enums.Role;
 import com.bloodlink.repository.UserRepository;
 import com.bloodlink.security.JwtService;
+import com.bloodlink.security.RecoveryKeyPolicy;
 import com.bloodlink.security.PasswordChangedEvent;
 import com.bloodlink.web.error.ConflictException;
 import com.bloodlink.web.error.IncorrectCurrentPasswordException;
@@ -69,7 +70,8 @@ class AccountServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AccountService(userRepository, passwordEncoder, jwtService, eventPublisher, auditLogService, true);
+        service = new AccountService(userRepository, passwordEncoder, jwtService, eventPublisher, auditLogService, true,
+            new RecoveryKeyPolicy(true));
 
         account = new User();
         account.setId(UUID.randomUUID());

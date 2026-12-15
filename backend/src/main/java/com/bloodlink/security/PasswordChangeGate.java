@@ -15,8 +15,9 @@ public final class PasswordChangeGate {
     public static final String MESSAGE =
         "You must set your own password before you can use BloodLink. Change your temporary password to continue.";
 
+    /** The endpoints that never read a token; shared with RecoveryKeyGate so the two lists cannot drift apart. */
     private static final Set<String> PUBLIC_PATHS = Set.of("/api/auth/login", "/api/auth/register", "/api/health",
-        "/api/auth/password-reset-requests", "/api/auth/support-contact", "/api/auth/recovery-key-reset");
+        "/api/auth/support-contact", "/api/auth/recovery-key-reset");
 
     private PasswordChangeGate() {
     }
@@ -30,6 +31,11 @@ public final class PasswordChangeGate {
             // Business Rule 47: the "Set your own password" screen is kept alive while the person is active.
             || ("POST".equals(method) && "/api/users/me/session".equals(path))
             || "OPTIONS".equals(method)
-            || PUBLIC_PATHS.contains(path);
+            || isPublic(path);
+    }
+
+    /** True for an endpoint that needs no sign-in. */
+    static boolean isPublic(String path) {
+        return PUBLIC_PATHS.contains(path);
     }
 }

@@ -10,8 +10,8 @@ import org.springframework.stereotype.Component;
 import com.bloodlink.web.error.RateLimitedException;
 
 /**
- * The four limits of Business Rule 34, held in server memory: sign-in per phone and per address, "Forgot password?"
- * and registration per address. Nothing here reads the database, so a refusal is the same for any number.
+ * The three limits of Business Rule 34, held in server memory: sign-in per phone and per address (a reset with a
+ * recovery key counts as a sign-in), and registration per address. Nothing here reads the database, so a refusal is the same for any number.
  */
 @Component
 public class AuthRateLimits {
@@ -20,7 +20,6 @@ public class AuthRateLimits {
 
     private final SlidingWindowLimit signInByPhone;
     private final SlidingWindowLimit signInByAddress;
-    private final SlidingWindowLimit passwordResetByAddress;
     private final SlidingWindowLimit registrationByAddress;
     private final int phoneMaxFailures;
     private final SignInLockAudit lockAudit;
@@ -31,8 +30,6 @@ public class AuthRateLimits {
             Duration.ofMinutes(settings.phoneWindowMinutes), Duration.ofMinutes(settings.phoneLockMinutes), entries, clock);
         this.signInByAddress = new SlidingWindowLimit(settings.addressMaxFailures,
             Duration.ofMinutes(settings.addressWindowMinutes), Duration.ofMinutes(settings.addressWaitMinutes), entries, clock);
-        this.passwordResetByAddress = new SlidingWindowLimit(settings.passwordResetMaxRequests,
-            Duration.ofMinutes(settings.passwordResetWindowMinutes), Duration.ZERO, entries, clock);
         this.registrationByAddress = new SlidingWindowLimit(settings.registrationMaxAccounts,
             Duration.ofMinutes(settings.registrationWindowMinutes), Duration.ZERO, entries, clock);
         this.phoneMaxFailures = settings.phoneMaxFailures;
@@ -51,12 +48,6 @@ public class AuthRateLimits {
             refuseIfWaiting(phoneWait);
         }
         return new SignInAttempt(normalisedPhone, address);
-    }
-
-    /** Counts one "Forgot password?" request from this address, or throws the 429. */
-    public void countPasswordResetRequest(String address) {
-        refuseIfWaiting(passwordResetByAddress.reserve(address));
-        passwordResetByAddress.commit(address);
     }
 
     /** Claims a place for a new account from this address, or throws the 429. Only a created account counts. */

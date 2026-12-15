@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { createSafeStorage } from "./safeStorage.js";
 import {
   ADMIN_RESET_LINK,
-  FORGOT_PASSWORD_FORM,
   REGISTER_FORM,
   SIGN_IN_FORM,
   cancelWait,
@@ -104,7 +103,7 @@ test("only a 429 starts a countdown", () => {
 });
 
 test("each form has its own key, and Sign in has one per number", () => {
-  assert.notEqual(countdownKey(REGISTER_FORM), countdownKey(FORGOT_PASSWORD_FORM));
+  assert.notEqual(countdownKey(REGISTER_FORM), countdownKey(SIGN_IN_FORM));
   assert.notEqual(signInKey("+23276900005"), signInKey("+23276900006"));
   assert.equal(signInKey(""), null);
   assert.equal(signInKey("   "), null);
@@ -139,7 +138,7 @@ test("Sign in stops being blocked when the box holds a different number, and res
 
 test("a finished or garbled end time is removed", () => {
   const storage = memoryStorage();
-  const key = countdownKey(FORGOT_PASSWORD_FORM);
+  const key = countdownKey(REGISTER_FORM);
 
   saveEndTime(key, NOW, storage);
   assert.equal(readEndTime(key, NOW, storage), null);

@@ -20,14 +20,14 @@ import org.springframework.stereotype.Component;
 import com.bloodlink.web.error.InvalidFieldException;
 
 /**
- * A new recovery key shown in Profile Settings before it is saved (Business Rule 46): the donor sees it, copies or
+ * A new recovery key shown in Profile Settings before it is saved (Business Rule 46): the holder sees it, copies or
  * downloads it, and only then saves it, so the key they hold is always the one that works. Nothing is stored while
  * it waits. Instead the server stamps the draft with a proof, an HMAC-SHA256 (a keyed fingerprint only this server can
  * make) over the account, the key and the time the draft runs out, and Save sends all three back. A key the server did
  * not make, made for another account, or past its 15 minutes, cannot be saved.
  *
  * The HMAC secret is drawn at random when the server starts and kept only in memory, so a restart simply makes open
- * drafts unsaveable (the donor makes another). One server, as the notification socket registry assumes.
+ * drafts unsaveable (the holder makes another). One server, as the notification socket registry assumes.
  */
 @Component
 public class RecoveryKeyDrafts {

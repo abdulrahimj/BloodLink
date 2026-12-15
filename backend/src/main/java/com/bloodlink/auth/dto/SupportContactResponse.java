@@ -1,4 +1,4 @@
-package com.bloodlink.passwordreset.dto;
+package com.bloodlink.auth.dto;
 
 /**
  * The support phone number shown on the Sign in page (BLOODLINK_SUPPORT_PHONE), or null when none is set.

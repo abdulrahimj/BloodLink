@@ -32,9 +32,13 @@ export function manageAccountOptions(account, { currentUserId } = {}) {
   };
 }
 
-/** "Reset the password for Aminata Sesay (+23276900005)? Their current password will stop working." */
+/**
+ * "Reset the password for Aminata Sesay (+23276900005)? Their current password and recovery key will stop working."
+ * The key goes too (Business Rule 46): one someone else may hold must not set a password after the reset.
+ */
 export function resetConfirmationText(account) {
-  return `Reset the password for ${account.fullName} (${account.phone})? Their current password will stop working.`;
+  return `Reset the password for ${account.fullName} (${account.phone})? `
+    + "Their current password and recovery key will stop working.";
 }
 
 /**

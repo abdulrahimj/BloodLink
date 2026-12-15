@@ -23,7 +23,7 @@ import com.bloodlink.web.error.RecoveryKeyMismatchException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
-/** Business Rule 46's two endpoints: the public reset with a recovery key, and a donor making a new key. */
+/** Business Rule 46's two endpoints: the public reset with a recovery key, and any signed-in account making a new key. */
 @RestController
 public class RecoveryKeyController {
 
@@ -39,7 +39,7 @@ public class RecoveryKeyController {
     }
 
     /**
-     * Public: phone, key and new password → 200 with the donor's NEW key, no-store. A malformed number (sign-in's 400 on
+     * Public: phone, key and new password → 200 with the holder's NEW key, no-store. A malformed number (sign-in's 400 on
      * phone), a key of the wrong shape (400 on recoveryKey) or a new password breaking Business Rule 30 (400 on
      * newPassword) counts as nothing. Otherwise the attempt is judged by sign-in's limits (Business Rule 34): a wrong key
      * is a failed sign-in for that number, so three wrong tries, keys or passwords, lock it for 15 minutes, and a
@@ -65,7 +65,7 @@ public class RecoveryKeyController {
         }
     }
 
-    /** A new key for the signed-in donor to see, not yet saved; current password required. 200, no-store. */
+    /** A new key for the signed-in account to see, not yet saved; current password required. 200, no-store. */
     @PostMapping("/api/users/me/recovery-key/draft")
     public ResponseEntity<RecoveryKeyDraftResponse> draftNewKey(@Valid @RequestBody CreateRecoveryKeyPayload payload,
                                                                 @AuthenticationPrincipal AuthenticatedUser principal) {

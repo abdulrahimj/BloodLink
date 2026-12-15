@@ -30,6 +30,7 @@ import com.bloodlink.repository.DonorRepository;
 import com.bloodlink.repository.UserRepository;
 import com.bloodlink.security.AuthenticatedUser;
 import com.bloodlink.security.JwtService;
+import com.bloodlink.security.RecoveryKeyPolicy;
 import com.bloodlink.web.error.AccountSuspendedException;
 import com.bloodlink.web.error.ConflictException;
 import com.bloodlink.web.error.InvalidCredentialsException;
@@ -49,6 +50,8 @@ public class AuthService {
     private final JwtService jwtService;
     /** UTC (TimeConfig): "today" for the donor's age and the date the terms were accepted (Business Rule 45). */
     private final Clock clock;
+    /** Whether a signed-in account must still make a recovery key (Business Rule 46), told on the sign-in answer. */
+    private final RecoveryKeyPolicy recoveryKeyPolicy;
 
     AuthService(
         UserRepository userRepository,
@@ -56,8 +59,10 @@ public class AuthService {
         PasswordEncoder passwordEncoder,
         AuthenticationManager authenticationManager,
         JwtService jwtService,
-        Clock clock
+        Clock clock,
+        RecoveryKeyPolicy recoveryKeyPolicy
     ) {
+        this.recoveryKeyPolicy = recoveryKeyPolicy;
         this.userRepository = userRepository;
         this.donorRepository = donorRepository;
         this.passwordEncoder = passwordEncoder;
@@ -127,7 +132,7 @@ public class AuthService {
         donorRepository.save(donor);
 
         return RegistrationResponse.of(
-            AuthResponse.of(jwtService.issueToken(user), jwtService.getExpirySeconds(), user), recoveryKey);
+            AuthResponse.of(jwtService.issueToken(user), jwtService.getExpirySeconds(), user, recoveryKeyPolicy.isRequiredFor(user)), recoveryKey);
     }
 
     /**
@@ -155,7 +160,7 @@ public class AuthService {
                 );
             }
 
-            return AuthResponse.of(jwtService.issueToken(user), jwtService.getExpirySeconds(), user);
+            return AuthResponse.of(jwtService.issueToken(user), jwtService.getExpirySeconds(), user, recoveryKeyPolicy.isRequiredFor(user));
 
         } catch (AuthenticationException ex) {
             // One message for both "unknown phone" and "wrong password", so the response

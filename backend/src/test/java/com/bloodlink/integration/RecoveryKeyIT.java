@@ -42,7 +42,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Business Rule 46 end to end: the recovery key given at registration, the public reset with it, and a donor making a
+ * Business Rule 46 end to end: the recovery key given at registration, the public reset with it, and any account making a
  * new key in Profile Settings. Every refusal writes nothing. Rolled back, on bloodlink_test. (The sign-in lock a wrong
  * key counts towards is proven in RateLimitIT, where the limits are real.)
  */
@@ -118,7 +118,7 @@ class RecoveryKeyIT {
     }
 
     @Test
-    void anUnknownNumberAStaffNumberAndAWrongKeyAllGetTheSameAnswerAndChangeNothing() throws Exception {
+    void anUnknownNumberANumberWithNoKeyAndAWrongKeyAllGetTheSameAnswerAndChangeNothing() throws Exception {
         String phone = uniquePhone();
         registerAndGetKey(phone);
         User staff = seed(Role.HOSPITAL_STAFF, AccountStatus.ACTIVE);
@@ -221,12 +221,23 @@ class RecoveryKeyIT {
     }
 
     @Test
-    void onlyDonorsHaveARecoveryKey() throws Exception {
-        User staff = seed(Role.HOSPITAL_STAFF, AccountStatus.ACTIVE);
-        String token = loginToken(staff.getPhone(), PASSWORD);
-        draft(token, PASSWORD).andExpect(status().isForbidden());
-        save(token, "K7MP-4QXD-9WRT", "2026-12-13T09:15:00Z", "proof").andExpect(status().isForbidden());
-        assertThat(userRepository.findById(staff.getId()).orElseThrow().getRecoveryKeyHash()).isNull();
+    void staffAndAdministratorsMakeSaveAndUseAKeyAsDonorsDo() throws Exception {
+        // Business Rule 46, widened: every role has a key and resets its own password with it.
+        for (Role role : List.of(Role.HOSPITAL_STAFF, Role.BLOOD_BANK_STAFF, Role.ADMIN)) {
+            User account = seed(role, AccountStatus.ACTIVE);
+            String token = loginToken(account.getPhone(), PASSWORD);
+
+            JsonNode draft = objectMapper.readTree(draft(token, PASSWORD)
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            String key = draft.get("recoveryKey").asString();
+            save(token, key, draft.get("expiresAt").asString(), draft.get("proof").asString())
+                .andExpect(status().isOk());
+
+            reset(account.getPhone(), key, NEW_PASSWORD).andExpect(status().isOk());
+            login(account.getPhone(), NEW_PASSWORD).andExpect(status().isOk());
+            List<AuditLog> entries = auditLogRepository.findByTargetIdOldestFirst(account.getId());
+            assertThat(entries).extracting(AuditLog::getAction).containsExactly(AuditAction.PASSWORD_RESET_WITH_RECOVERY_KEY);
+        }
     }
 
     // ---------- helpers ----------

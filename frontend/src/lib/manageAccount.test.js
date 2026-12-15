@@ -56,7 +56,7 @@ test('a suspended account can be reset and reactivated, never "suspended" again'
 
 test('the confirmations name the account and say what happens', () => {
   assert.equal(resetConfirmationText(account()),
-    'Reset the password for Aminata Sesay (+23276900005)? Their current password will stop working.');
+    'Reset the password for Aminata Sesay (+23276900005)? Their current password and recovery key will stop working.');
   assert.match(suspendConfirmationText(account()), /^Suspend Aminata Sesay \(\+23276900005\)\? They will be signed out/);
 });
 

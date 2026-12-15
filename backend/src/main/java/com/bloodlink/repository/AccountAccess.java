@@ -7,13 +7,20 @@ import com.bloodlink.domain.enums.AccountStatus;
 
 /**
  * What every authenticated request and socket connection is judged on, in one lookup by primary key: ACTIVE or not,
- * must still replace a temporary password (Business Rule 27), and when the password last changed (Business Rule 32).
+ * must still replace a temporary password (Business Rule 27), when the password last changed (Business Rule 32), and
+ * whether the account still has no recovery key (Business Rule 46).
  */
-public record AccountAccess(AccountStatus status, boolean mustChangePassword, Instant passwordChangedAt) {
+public record AccountAccess(AccountStatus status, boolean mustChangePassword, Instant passwordChangedAt,
+                            boolean recoveryKeyMissing) {
 
-    /** For callers that do not care about the password-change time (null: no restriction). */
+    /** For callers that do not care about the password-change time (null: no restriction) or the recovery key. */
     public AccountAccess(AccountStatus status, boolean mustChangePassword) {
-        this(status, mustChangePassword, null);
+        this(status, mustChangePassword, null, false);
+    }
+
+    /** For callers that do not care about the recovery key. */
+    public AccountAccess(AccountStatus status, boolean mustChangePassword, Instant passwordChangedAt) {
+        this(status, mustChangePassword, passwordChangedAt, false);
     }
 
     public boolean isActive() {

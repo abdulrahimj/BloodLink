@@ -4,7 +4,6 @@
 import { safeSessionStorage } from "./safeStorage.js";
 
 export const SIGN_IN_FORM = "signin";
-export const FORGOT_PASSWORD_FORM = "forgot";
 export const REGISTER_FORM = "register";
 
 export const TRY_AGAIN_MESSAGE = "You can try again now.";

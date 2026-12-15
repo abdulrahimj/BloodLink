@@ -77,13 +77,14 @@ bloodlink.bootstrap-admin.password=${BLOODLINK_BOOTSTRAP_ADMIN_PASSWORD:}
 # says uploads are turned off. Set false on the public demo, where anyone can sign in. Default true.
 bloodlink.avatars.uploads-enabled=${BLOODLINK_AVATAR_UPLOADS_ENABLED:true}
 
-# --- "Forgot password?" (Business Rule 33) ---
-# Optional. A phone number the Sign in page shows under the "Forgot password?" answer
-# ("Or call BloodLink on ..."), shown as entered. Empty (the default) shows nothing.
+# --- Recovery keys and "Forgot password?" (Business Rule 46) ---
+# Optional. A phone number the Sign in page's "Forgot password?" shows under the recovery key
+# form, for someone who has lost their key ("Or call BloodLink on ..."), shown as entered.
+# Empty (the default) shows no number.
 bloodlink.support-phone=${BLOODLINK_SUPPORT_PHONE:}
-# The request form always answers after at least this many milliseconds, so a registered
-# number cannot be told from an unknown one by how fast the answer comes. Default 500.
-bloodlink.password-reset-requests.min-response-ms=${BLOODLINK_PASSWORD_RESET_MIN_RESPONSE_MS:500}
+# Every account must hold a recovery key: one without is asked to make one at sign-in and can
+# do nothing else until it does. Default true; leave it. Only the integration tests turn it off.
+bloodlink.recovery-keys.required=${BLOODLINK_RECOVERY_KEYS_REQUIRED:true}
 
 # --- Rate limits (Business Rule 34) ---
 # Counted in server memory, so a restart forgets them. Sign-in, per phone number: this many
@@ -95,9 +96,6 @@ bloodlink.rate-limit.sign-in.phone.lock-minutes=${BLOODLINK_RATE_LIMIT_PHONE_LOC
 bloodlink.rate-limit.sign-in.address.max-failures=${BLOODLINK_RATE_LIMIT_ADDRESS_MAX_FAILURES:30}
 bloodlink.rate-limit.sign-in.address.window-minutes=${BLOODLINK_RATE_LIMIT_ADDRESS_WINDOW_MINUTES:15}
 bloodlink.rate-limit.sign-in.address.wait-minutes=${BLOODLINK_RATE_LIMIT_ADDRESS_WAIT_MINUTES:15}
-# "Forgot password?" requests per internet address, within the window.
-bloodlink.rate-limit.password-reset.max-requests=${BLOODLINK_RATE_LIMIT_PASSWORD_RESET_MAX_REQUESTS:10}
-bloodlink.rate-limit.password-reset.window-minutes=${BLOODLINK_RATE_LIMIT_PASSWORD_RESET_WINDOW_MINUTES:60}
 # New accounts per internet address, within the window. Only accounts actually created count.
 bloodlink.rate-limit.registration.max-accounts=${BLOODLINK_RATE_LIMIT_REGISTRATION_MAX_ACCOUNTS:10}
 bloodlink.rate-limit.registration.window-minutes=${BLOODLINK_RATE_LIMIT_REGISTRATION_WINDOW_MINUTES:60}

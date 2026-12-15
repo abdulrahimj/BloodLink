@@ -41,7 +41,8 @@ class StompAuthChannelInterceptorTest {
     private StompAuthChannelInterceptor interceptor;
 
     private Claims stubToken() {
-        interceptor = new StompAuthChannelInterceptor(jwtService, userRepository, new NotificationSocketRegistry());
+        interceptor = new StompAuthChannelInterceptor(jwtService, userRepository, new NotificationSocketRegistry(),
+            new RecoveryKeyPolicy(true));
 
         Claims claims = mock(Claims.class);
         when(jwtService.parseClaims(TOKEN)).thenReturn(claims);
@@ -98,6 +99,18 @@ class StompAuthChannelInterceptorTest {
         assertThatThrownBy(() -> interceptor.preSend(connectFrameWithBearerToken(), null))
             .isInstanceOf(StompAuthenticationException.class)
             .hasMessageContaining("set your own password");
+    }
+
+    @Test
+    void anAccountWithNoRecoveryKeyCannotOpenASession() {
+        stubToken();
+        when(userRepository.findAccessById(USER_ID))
+            .thenReturn(Optional.of(new AccountAccess(AccountStatus.ACTIVE, false, null, true)));
+
+        // Business Rule 46: no notifications until a recovery key is saved.
+        assertThatThrownBy(() -> interceptor.preSend(connectFrameWithBearerToken(), null))
+            .isInstanceOf(StompAuthenticationException.class)
+            .hasMessageContaining("recovery key");
     }
 
     // ---------- Business Rule 32: a token from before the last password change ----------

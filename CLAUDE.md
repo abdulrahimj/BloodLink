@@ -59,7 +59,7 @@ client→server messages (a donor's acceptance of an appeal is a REST call, Busi
 | DONATION_BOOKING_CANCELLED | the booked bank's **active** BLOOD_BANK_STAFF | the donor cancels, a donation at a different bank cancels it automatically, or an administrator suspends the donor (Business Rule 29) |
 | DONATION_BOOKING_REMINDER | the **active** donor who booked | the daily job: the day before the visit, or on the day if that one was never sent; once per booking (Business Rule 29) |
 | PASSWORD_RESET_BY_ADMIN | the account holder, if **active** | an administrator resets their password (Business Rule 31) |
-| PASSWORD_RESET_REQUESTED | every **active** ADMIN except the one asking | someone asks for help from the Sign in page's "Forgot password?" (Business Rule 33) |
+| PASSWORD_RESET_REQUESTED | every **active** ADMIN except the one asking | no longer sent: it was raised by the call-back request Business Rule 33 retired; kept so older notices still read |
 | REQUEST_CANCELLED | BLOOD_BANK_STAFF at every bank that had not declined the request | a hospital cancels its request (Business Rule 35) |
 | AVATAR_REMOVED_BY_ADMIN | the account holder, if **active** | an administrator removes their profile photo (Business Rule 41) |
 
@@ -113,7 +113,7 @@ implement this system — reuse and wire them, don't rebuild from scratch.**
 | must_change_password | boolean, not null, default false — added in V25 (Business Rule 27). True while the password is one someone else set (an administrator's creation, or the first-administrator bootstrap); the account can then only read its own account and change its password. Cleared by that change. Existing accounts and self-registered donors are false. |
 | password_changed_at | timestamp, nullable — added in V29 (Business Rule 32). When the password was last set or changed; a token issued in an earlier second is refused. NULL (every account untouched since V29) means no restriction. |
 | avatar_updated_at | timestamp, nullable — added in V37 (Business Rule 41). When the profile photo last changed, and its version; NULL exactly when there is no photo. |
-| recovery_key_hash | varchar(100), nullable — added in V42 (Business Rule 46). The BCrypt hash of the donor's recovery key; never the key. DONOR only (DB check `users_recovery_key_donor_only`); NULL for donors who registered before V42 and have not made one |
+| recovery_key_hash | varchar(100), nullable — added in V42 (Business Rule 46). The BCrypt hash of the account's recovery key; never the key. Any role since V43 dropped the donor-only check (`users_recovery_key_donor_only`); NULL until the account makes one (every staff and administrator account made before V43, and older donors), which holds it at "Make your recovery key" (Business Rule 46), and again after an administrator's reset removes it (Business Rule 31) |
 | recovery_key_created_at | timestamp, nullable — added in V42. When the current key was made; set exactly when `recovery_key_hash` is (DB check `users_recovery_key_both_or_neither`) |
 
 ### Donor
@@ -366,7 +366,8 @@ V18 extended it so a STOCK_WRITTEN_OFF entry points at its batch and at nothing 
 
 Table `password_reset_requests` (V30, Business Rule 33). **At most one WAITING row per account**
 (`uq_password_reset_requests_one_waiting_per_user`, a partial unique index), plus `idx_password_reset_requests_status_requested
-(status, requested_at desc)` for the list. Foreign keys NO ACTION. A request never changes a password.
+(status, requested_at desc)` for the list. Foreign keys NO ACTION. A request never changes a password. **History only since December 2026:**
+nothing writes or reads it any more (Business Rule 33, retired); it is kept, rows and all, rather than dropped.
 
 ### UserAvatar
 | field | type |
@@ -1535,10 +1536,11 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Lifting it:** Business Rule 16's password change, unchanged — current (temporary) password required
       (401 on `currentPassword` if wrong), new one meeting Business Rule 30 and different (400) — now also clears the flag. Since
       Business Rule 32 the token used for the change stops working with it, and the answer carries **a fresh token that works
-      everywhere straight after**.
+      everywhere straight after** (except where Business Rule 46's recovery key gate still holds an account with no key).
     - **Frontend:** `App.jsx` shows only `pages/SetOwnPassword.jsx` while `user.mustChangePassword` is true — no
       portal, so no socket either — with a Sign out button; on success it updates the stored session and opens
-      the normal portal. A reload keeps the gate (the flag is in the stored user). Checks in
+      "Make your recovery key" when the account has no key (Business Rule 46, the password just chosen handed over in memory
+      so it is not asked again), otherwise the normal portal. A reload keeps the gate (the flag is in the stored user). Checks in
       `lib/passwordChange.js` (tested), mirroring the server's.
     - **Known limits:** an account created before V25 with an administrator-shown password is not flagged; a
       flagged account whose temporary password is lost must be recreated (as Business Rule 14 already says).
@@ -1670,8 +1672,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       Register's password boxes also have a show/hide button (`components/PasswordVisibilityToggle.jsx`), display only.
 31. **An administrator can reset another account's password to a temporary one, which that account must replace at
     its next sign-in.** The project owner's decisions, final. Before it there was no way back into an account whose
-    password was forgotten. Schema: `V28` (the audit action and the notification type only; no column). A public
-    "Forgot password?" request is a separate, later step and does not exist yet.
+    password was forgotten. Schema: `V28` (the audit action and the notification type only; no column). Since recovery
+    keys reached every role (Business Rule 46) it is the fallback for someone who lost their key, not advertised but kept.
     - **`POST /api/admin/users/{id}/password-reset`**, ADMIN only (SecurityConfig's `/api/admin/**`: any other role
       403, no token 401), `AdminUserService.resetPassword`. It generates a password with Business Rule 14's
       `TemporaryPasswordGenerator` (always meeting Business Rule 30), stores only its BCrypt hash, so the old password
@@ -1685,14 +1687,16 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       An unknown id is a 404.
     - **Audited** as `ADMIN_PASSWORD_RESET` in the same transaction (actor the administrator, subject the account,
       `AuditAction.isAccountAction`), details "Password reset to a temporary one; they must choose a new password at
-      their next sign-in." plus " The account stays suspended." when it is. The Audit Log labels it "Password reset" (amber).
+      their next sign-in." plus " Their recovery key was removed; they make a new one after choosing their password." when
+      it had one, and " The account stays suspended." when it is. The Audit Log labels it "Password reset" (amber).
     - **The holder is notified** with `PASSWORD_RESET_BY_ADMIN` ("Your password was reset by an administrator. If you
       did not ask for this, contact your blood bank or BloodLink administrator."), a row first then a push, to an
       **active** account only (a suspended one gets nothing). They read it once they have set their own password,
       since the gate (Business Rule 27) holds back everything else. Bell dot red.
-    - **A waiting "Forgot password?" request for the account is closed by the reset** (Business Rule 33), from the Password
-      requests page or from Manage alike: DONE, RESET, handled by that administrator, in the reset's transaction, and the
-      audit entry's details add " Their waiting password reset request is closed."
+    - **The reset removes the account's recovery key** (Business Rule 46, December 2026, `RecoveryKeys.clear`): a key someone
+      else may hold must not set a password after it. The holder, having set their own password, is asked for a new key
+      next (`RECOVERY_KEY_REQUIRED`). The confirmation says so: "Their current password and recovery key will stop working."
+      (Before December 2026 the reset also closed a waiting "Forgot password?" request, Business Rule 33, now retired.)
     - **The reset also clears that number's sign-in lock and failed count** (Business Rule 34), so a lock never stands
       between the holder and their temporary password.
     - **Sign-ins made before the reset stop working at once** (Business Rule 32): every token the holder had is
@@ -1749,73 +1753,31 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       fractions); sockets on another server would not be closed if BloodLink ever runs on more than one (their CONNECT
       would still be refused on reconnect, and the 30-second REST poll signs the tab out); suspension and other account
       changes do not use this mechanism (suspension is already checked on every request).
-33. **Someone who forgot their password asks for help from the Sign in page; active administrators are alerted, call back the
-    number saved in BloodLink, check who they are, and reset the password themselves (Business Rule 31).** The project owner's
-    decisions, final. **The server never resets a password from this form.** Schema: `V30` (`password_reset_requests`, one
-    notification type, one audit action). Package `com.bloodlink.passwordreset`.
-    - **`POST /api/auth/password-reset-requests` `{ phone }`, public** (SecurityConfig, and `PasswordChangeGate`'s public list).
-      The phone goes through `PhoneNumber.normalize`, exactly as sign-in: a malformed number is sign-in's own 400 on `phone`
-      (Business Rule 13 — it describes what was typed, so it reveals nothing). Over 10 requests from one internet address in an
-      hour is a 429 (Business Rule 34), whatever the number. **Every well-formed number otherwise gets the same
-      202 with `{ "message": "If this number is registered, an administrator will contact you." }`** and `Cache-Control:
-      no-store`, whether it is unknown, suspended, already waiting or new, and even if recording it failed (logged, type
-      only). **No faster for an unknown number:** the controller answers no sooner than
-      `bloodlink.password-reset-requests.min-response-ms` (default 500, `BLOODLINK_PASSWORD_RESET_MIN_RESPONSE_MS`; 150 in
-      tests), measured from after the format check.
-    - **What it records** (`PasswordResetRequestService.request`): an unknown or suspended number, nothing and nobody told. An
-      ACTIVE account of any role (one that must change its password included), with its row locked first so two asks take
-      turns: a WAITING request asked less than an hour ago → nothing more; one an hour old or more → `requested_at` moved to
-      now and the administrators alerted again; none → a new WAITING request and an alert. "Now" is the injected `Clock`.
-    - **The alert:** PASSWORD_RESET_REQUESTED to every ACTIVE ADMIN except the one asking, "Password reset requested for
-      +23276900005 (Aminata Kamara). Call back the registered number." — a row first, pushed after commit, like every notice.
-    - **Admin endpoints** (`AdminPasswordResetRequestController`, `/api/admin/**`, ADMIN only: other roles 403, no token 401):
-      `GET /api/admin/password-reset-requests?status=WAITING|DONE&page&size` (default WAITING, page 0, size 20, max 100; a bad
-      value a 400) in the usual `{ content, page, size, totalElements, totalPages }` envelope — waiting newest asked first,
-      done most recently handled first, id breaking ties; each item carries the account in `AdminUserResponse`'s shape (so
-      Reset password opens the Manage box) plus `requestedAt`, `status`, `resolution`, `handledById`, `handledByName`,
-      `handledAt`, `note`. `GET .../count` → `{ waiting }`. `POST .../{id}/close` `{ note? }` ("Mark done") → DONE, CLOSED, the
-      note trimmed (blank is none, more than 200 characters a 400 on `note`), audited as **PASSWORD_REQUEST_CLOSED** (actor the
-      administrator, subject the account; "Password reset request closed without a reset. Note: …"); already done a 409, an
-      unknown id a 404. The request row is locked, and so is a reset's (`lockWaitingForUser`), so the two cannot both close it.
-    - **Every administrator reset closes the account's waiting request** (Business Rule 31's `resetPassword` →
-      `closeOnReset`, `Propagation.MANDATORY`): DONE, RESET, `handled_by` that administrator, `handled_at` the reset's instant.
-    - **Support phone:** `bloodlink.support-phone` (`BLOODLINK_SUPPORT_PHONE`, empty by default), display only and shown as
-      entered, read by the public `GET /api/auth/support-contact` → `{ phone }` (null when empty). Documented in
-      `application.properties.example`, `backend/.env.example` and DEPLOYMENT.md.
-    - **Frontend.** Sign in's "Forgot password?" link (`#forgot`) swaps the form panel for `ForgotPasswordForm` (`Login.jsx`):
-      phone (checked as it is typed by the sign-in phone rule since Business Rule 45, `lib/passwordRequests.js` `phoneFieldProblem`
-      with `lib/phoneNumber.js`: wrong characters and extra digits at once, an unfinished number once the box is left, Send
-      request disabled until it is a whole number; it judges only what was typed, so it reveals no more than the server's
-      own 400, and a mistyped number never spends one of the address's ten requests) and Send request; afterwards always "If this
-      number is registered, an administrator will contact you. Keep your phone nearby.", then "Or call BloodLink on <number>"
-      (a tel: link) only when the support phone is set, and Back to sign in. The Admin Console gains a **Password requests**
-      menu item with a red count badge after the words, on the same line (December 2026: the label never wraps; the admin
-      sidebar is 210px at its narrowest, where other portals' are 190px, to make room), refreshed by `useNotifications`' 30-second poll (`onPoll`) and by any new request
-      notice; the User Accounts page shows "<n> password reset request(s) waiting. View requests →" while any wait (a red link in the table's header row, not a banner above it, so the 13 rows still fit); the page
-      lists Waiting (default) or Done — User, Phone (registered), Role, Requested (relative time), then Call (tel:), Reset
-      password (the Manage box opened at its Password section; after the reset the row leaves Waiting) and Mark done (inline,
-      optional note with a 200 counter). On your own request Reset password is hidden, with "This is your own request. Another
-      administrator must reset your password." Done rows read "Password reset" or "Closed" by whom and when, and the note.
-      The table shares User Accounts' look (`ad-dt` styles; no header sorting, the server's order is fixed): the "call the
-      registered number" instruction is a callout box, Call is green, Reset password the filled main action, Mark done plain;
-      under a 900px-wide table Role steps aside, and on a phone each request is a small card. As on User Accounts, every column but User
-      is centred, heading and contents alike (the buttons and a done row's outcome too; the Mark done note form stays left), and Phone is 164px.
-      The console now has the shared notification bell (it had a static icon, no type being addressed to administrators
-      before); this notice has an amber dot and opens the page. Logic and wording in `lib/passwordRequests.js` (tested).
-    - **Known limits:** someone with many internet addresses can still send requests for many different numbers (each real
-      one alerts the administrators at most once an hour); the minimum answer time holds a server thread for that long; a request stays
-      waiting if the holder later remembers and changes their password themselves (an administrator marks it done).
+33. **Retired (December 2026, the project owner's decision): "Forgot password?" no longer asks an administrator to call back;
+    everyone resets their own password with their recovery key (Business Rule 46, widened to every role).** It used to record
+    a request (`POST /api/auth/password-reset-requests`), alert every active administrator (PASSWORD_RESET_REQUESTED), and
+    list the requests on the Admin Console's Password requests page, where an administrator called the registered number,
+    checked who it was and reset the password (Business Rule 31) or marked it done (PASSWORD_REQUEST_CLOSED). All of that is
+    gone: the `com.bloodlink.passwordreset` package, its two controllers and the admin routes, the per-address "Forgot
+    password?" rate limit (Business Rule 34), its minimum answer time setting, the Password requests page with its menu badge
+    and User Accounts link, and `lib/passwordRequests.js`. **Kept on purpose:** the `password_reset_requests` table and its
+    rows (history; no migration drops anything), and the values PASSWORD_RESET_REQUESTED (older notices still read, amber
+    dot) and PASSWORD_REQUEST_CLOSED (older audit entries, "Request closed"). **Also kept:** the support phone,
+    `bloodlink.support-phone` (`BLOODLINK_SUPPORT_PHONE`, empty by default, display only), read by the public
+    `GET /api/auth/support-contact` → `{ phone }` (now `auth/SupportContactController`), which "Forgot password?" shows
+    under the recovery key form for someone who lost their key (Business Rule 46). The administrator's Reset password in
+    Manage (Business Rule 31) stays, unadvertised, for that case.
 
-34. **Sign-in, "Forgot password?" and registration are rate limited, in server memory, to stop password guessing,
+34. **Sign-in (and a reset with a recovery key, which counts as one) and registration are rate limited, in server memory, to stop password guessing,
     leaked-password-list attacks and flooding of the one small server.** The project owner's decisions, final. Schema: `V31`
     (the audit action and a nullable actor only; the counts are not stored). Package `com.bloodlink.ratelimit`. Every number is
     a setting (`RateLimitSettings`, with its default in code because a local `application.properties` may predate it), listed
     in `application.properties.example`, `backend/.env.example` and DEPLOYMENT.md, "Rate limits".
     - **The limits** (`AuthRateLimits`): (1) sign-in per phone number, 3 FAILED attempts within 15 minutes lock that number for
       15 minutes, from every address; (2) sign-in per internet address, 30 FAILED attempts within 15 minutes mean a 15-minute
-      wait for that address; (3) "Forgot password?" per address, 10 requests per hour; (4) registration per address, 10
-      accounts actually created per hour (a refused one, such as a 409, is not counted). Business Rule 33's one alert per
-      account per hour is separate and unchanged.
+      wait for that address; (3) registration per address, 10 accounts actually created per hour (a refused one, such as a
+      409, is not counted). A fourth, "Forgot password?" requests per address, went with Business Rule 33 (December 2026):
+      "Forgot password?" is now the recovery key form, whose wrong keys count as failed sign-ins (Business Rule 46).
     - **While locked or waiting, every attempt is refused before any password is read**, even the correct one. A refusal
       neither counts nor extends the wait. A block ends cleanly: the next failure is the first of a new count.
     - **What counts as a failure:** only `InvalidCredentialsException`, the wrong phone-and-password answer. A malformed number
@@ -1828,9 +1790,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       wipe the address count between guesses. **An administrator's reset (Business Rule 31) clears the number's lock and count**
       (`AdminUserService.resetPassword`, last in the method: a commit failing after it only forgets a count).
     - **Over a limit: HTTP 429, `Retry-After` in seconds and "Too many attempts. Please wait 15 minutes and try again."**,
-      the real time left rounded up to whole minutes ("1 minute" singular). The same words for all four limits. The address
-      check runs first, so a blocked address adds no phone entry; a limit on `POST /api/auth/password-reset-requests` answers at
-      once, without Business Rule 33's minimum wait, since it is about the address and never the number.
+      the real time left rounded up to whole minutes ("1 minute" singular). The same words for all three limits. The address
+      check runs first, so a blocked address adds no phone entry.
     - **Parallel guessing is stopped by claiming a place before the password is checked** (`SlidingWindowLimit.reserve`, then
       `commit` or `cancel`, atomic per key through Caffeine's `compute`). BCrypt takes long enough that twenty parallel guesses
       would otherwise all pass a "fewer than 3 failures?" check. When attempts still being checked hold the last places, a
@@ -1859,14 +1820,14 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Tests:** `application-test.properties` sets the limits out of reach, because every integration test signs in from one
       address and counters outlive a test; `RateLimitIT` names the real numbers, with a `MutableClock`, and its own numbers and
       addresses per test. No test sleeps.
-    - **Frontend: a live countdown from the `Retry-After` header**, on Sign in, "Forgot password?" and Register. The page
+    - **Frontend: a live countdown from the `Retry-After` header**, on Sign in, "Forgot password?" (the recovery key form, which shares Sign in's per-number wait) and Register. The page
       and the API are on different addresses, so SecurityConfig's CORS exposes `Retry-After` (otherwise the browser hides it);
       this changes no limit, status or message. `ApiError.retryAfterSeconds` carries it, and `lib/rateLimitCountdown.js`
       (tested) holds the wording, sums and storage; `lib/useRateLimitCountdown.js` is the one hook and
       `components/RateLimitNotice.jsx` the one banner. The banner reads "Too many attempts. Please wait 14:32 before trying
       again.", then green "You can try again now." at 0:00, cleared by the next attempt. Submit is disabled meanwhile:
-      Sign in only while the box holds the locked number (the same number typed either way counts, `phoneIdentity`), the other two
-      for the whole wait. The end time (never the seconds left) is kept in sessionStorage, per form and per number for
+      Sign in only while the box holds the locked number (the same number typed either way counts, `phoneIdentity`), and so does
+      the recovery key form; Register for the whole wait. The end time (never the seconds left) is kept in sessionStorage, per form and per number for
       Sign in, so a refresh continues it once that number is typed again (since December 2026 the box is no longer refilled
       with it: Sign in always opens empty, see Conventions); the value is cleared when
       the wait ends, and every Sign in value on a successful sign-in. **Sign in alone (the one per-number limit) shows a link
@@ -2564,78 +2525,102 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       existing names, areas, emails, facility names, locations and phones that break these rules stay as they are (a
       facility cannot be edited at all, Business Rule 19).
 
-46. **A donor gets a recovery key when they create their account, and with it can set a new password from the Sign in
-    page without staff or an administrator.** Added December 2026, the project owner's decision (chosen over security
-    questions, whose answers are often guessable or findable). Schema: `V42` (`users.recovery_key_hash`,
-    `users.recovery_key_created_at`, one audit action). Package `com.bloodlink.recovery` (`RecoveryKeys`,
-    `RecoveryKeyService`, `RecoveryKeyController`). **Donors only:** staff and administrators keep Business Rules 31
-    and 33 (an administrator's reset), and email or SMS recovery is later work.
+46. **Every account holds a recovery key, and with it anyone can set a new password from the Sign in page without staff
+    or an administrator.** Added December 2026 for donors, the project owner's decision (chosen over security questions,
+    whose answers are often guessable or findable), and **widened to every role the same month** (the owner's decisions:
+    every role, an account without a key must make one at its next sign-in, the recovery key only and no SMS, and the
+    administrator's reset kept). Schema: `V42` (`users.recovery_key_hash`, `users.recovery_key_created_at`, one audit
+    action) and `V43` (drops V42's donor-only check; no row changed). Package `com.bloodlink.recovery` (`RecoveryKeys`,
+    `RecoveryKeyService`, `RecoveryKeyController`, `RecoveryKeyDrafts`), the gate in `com.bloodlink.security`
+    (`RecoveryKeyPolicy`, `RecoveryKeyGate`). "Forgot password?" no longer asks an administrator to call back (Business
+    Rule 33, retired); the administrator's reset (Business Rule 31) stays for someone who lost their key.
     - **The key:** 12 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no O or 0, no I, L or 1, since it is copied by
       hand), drawn from a `SecureRandom`, shown `K7MP-4QXD-9WRT`. Typed back, spaces, hyphens and small letters are
       ignored (`RecoveryKeys.normalize`); anything else is a 400 on `recoveryKey` ("Enter your 12-character recovery key,
       like K7MP-4QXD-9WRT. Letters and numbers only."). **Only its BCrypt hash is stored**; the key itself is readable once,
       in the answer that made it (`Cache-Control: no-store`), and appears in no log, audit entry or notification.
-    - **Made at registration:** `POST /api/auth/register` answers `RegistrationResponse`, the sign-in shape plus
+    - **Made at registration** for a donor: `POST /api/auth/register` answers `RegistrationResponse`, the sign-in shape plus
       `recoveryKey` (no-store). `AccountResponse.recoveryKeyCreatedAt` (on `GET /api/users/me`) says when the current key
-      was made, null when there is none.
-    - **Reset with the key: `POST /api/auth/recovery-key-reset` `{ phone, recoveryKey, newPassword }`, public**
+      was made, null when there is none. Staff and administrators make theirs at their first sign-in (the gate below).
+    - **The gate: an account with no key must make one before anything else** (server-enforced, like Business Rule 27's).
+      `UserRepository.findAccessById` reads `recoveryKeyMissing` in the same one query per request (`AccountAccess`), and
+      `JwtAuthenticationFilter` answers every other request with a **403 `code: "RECOVERY_KEY_REQUIRED"`** ("Make your
+      recovery key before you use BloodLink. …"). Allowed meanwhile (`RecoveryKeyGate`): `GET /api/users/me`,
+      `POST /api/users/me/recovery-key/draft`, `POST /api/users/me/recovery-key`, `POST /api/users/me/session` (Business
+      Rule 47), OPTIONS and the public endpoints. The STOMP CONNECT is refused too. **A temporary password is replaced
+      first**: the must-change gate answers before this one, and the password change itself is not held by it.
+      `AuthResponse.user.recoveryKeyRequired` and `AccountResponse.recoveryKeyRequired` tell the page. The setting
+      `bloodlink.recovery-keys.required` (`BLOODLINK_RECOVERY_KEYS_REQUIRED`, default true; leave it) is false only in
+      `application-test.properties`, since most integration tests build accounts without keys; `RecoveryKeyGateIT` turns it
+      on. Who has no key: every staff and administrator account made before V43, a donor who registered before V42 and has
+      not made one, and any account an administrator has reset (Business Rule 31 removes the key).
+    - **Reset with the key: `POST /api/auth/recovery-key-reset` `{ phone, recoveryKey, newPassword }`, public, any role**
       (SecurityConfig and `PasswordChangeGate`'s public list). The phone through `PhoneNumber.normalize` (sign-in's 400;
       not the mobile prefix list, so an older number still recovers), the key's shape, and the new password by Business
       Rule 30, are checked first and count nothing. Then **it counts as a sign-in attempt for that number and address**
       (`AuthRateLimits.beginSignIn`, Business Rule 34): a wrong key is a failed sign-in, so three wrong keys or passwords
       in any mix lock the number for 15 minutes (a 429 with Retry-After), and a success clears the number's count. In one
       transaction, the account row locked: the key is compared, **always with one BCrypt comparison** (a stand-in hash for
-      an unknown number, a non-donor or a donor with no key), and any of those is the same **401 with a field error on
-      `recoveryKey`**, "That phone number and recovery key don't match. Check both and try again.", so nothing tells a
-      registered number from an unregistered one; a suspended account with the right key is sign-in's 403. Then the
-      password is replaced (`User.replacePassword`, so every earlier session stops working, Business Rule 32, through
-      `PasswordChangedEvent`), a forced change is lifted (Business Rule 27: they chose this password), **a new key
-      replaces the used one** and is returned once as `{ recoveryKey, createdAt }` (no-store), and the reset is audited as
-      **PASSWORD_RESET_WITH_RECOVERY_KEY** with the donor as actor and subject ("Password reset with the account's recovery
-      key from the Sign in page. The key was used up and a new one issued."). Nobody is signed in: they sign in next.
-    - **A new key comes with every password change in Profile Settings: shown first, saved only once kept** (December
-      2026, the project owner's request). A donor who registered before V42 gets their first key this way. DONOR only on
-      both steps (403 for any other role, before anything is read). (1) **`POST /api/users/me/recovery-key/draft`
-      `{ currentPassword }`**, which the page calls right after the password change succeeds, with the password just chosen, → `{ recoveryKey,
-      expiresAt, proof }` (no-store): a wrong current password is a 401 on `currentPassword` that keeps the session (Business
-      Rule 16); **nothing is written**, so the earlier key keeps working. (2) **`POST /api/users/me/recovery-key`
-      `{ recoveryKey, expiresAt, proof }`** → `{ createdAt }` (no-store), storing the key's hash and replacing the earlier
-      key, which stops working only then. The draft is not stored anywhere: `RecoveryKeyDrafts` stamps it with a proof, an
-      HMAC-SHA256 (a keyed fingerprint only this server can make) over the account, the key and `expiresAt`, 15 minutes
-      ahead (`LIFETIME`), with a secret drawn at random at each start and held only in memory; Save checks it in constant
-      time. A key altered, made for another account or by another server (or before a restart) is a 400 on `recoveryKey`
-      ("This recovery key couldn't be saved. Close this box and make a new one."), and one past its 15 minutes a 400 saying it
-      wasn't saved in time; nothing is written either way.
+      an unknown number or an account with no key), and either is the same **401 with a field error on `recoveryKey`**,
+      "That phone number and recovery key don't match. Check both and try again.", so nothing tells a registered number
+      from an unregistered one; a suspended account with the right key is sign-in's 403. Then the password is replaced
+      (`User.replacePassword`, so every earlier session stops working, Business Rule 32, through `PasswordChangedEvent`), a
+      forced change is lifted (Business Rule 27: they chose this password), **a new key replaces the used one** and is
+      returned once as `{ recoveryKey, createdAt }` (no-store), and the reset is audited as
+      **PASSWORD_RESET_WITH_RECOVERY_KEY** with the account holder as actor and subject ("Password reset with the account's
+      recovery key from the Sign in page. The key was used up and a new one issued."). Nobody is signed in: they sign in next.
+    - **A new key, shown first and saved only once kept**, every role, in two steps, for any signed-in account.
+      (1) **`POST /api/users/me/recovery-key/draft` `{ currentPassword }`** → `{ recoveryKey, expiresAt, proof }` (no-store):
+      a wrong current password is a 401 on `currentPassword` that keeps the session (Business Rule 16); **nothing is
+      written**, so the earlier key keeps working. (2) **`POST /api/users/me/recovery-key` `{ recoveryKey, expiresAt, proof }`**
+      → `{ createdAt }` (no-store), storing the key's hash and replacing the earlier key, which stops working only then.
+      The draft is not stored anywhere: `RecoveryKeyDrafts` stamps it with a proof, an HMAC-SHA256 (a keyed fingerprint
+      only this server can make) over the account, the key and `expiresAt`, 15 minutes ahead (`LIFETIME`), with a secret
+      drawn at random at each start and held only in memory; Save checks it in constant time. A key altered, made for
+      another account or by another server (or before a restart) is a 400 on `recoveryKey` ("This recovery key couldn't be
+      saved. Close this box and make a new one."), and one past its 15 minutes a 400 saying it wasn't saved in time;
+      nothing is written either way. Used by the gate's screen and after every password change in Profile Settings.
+    - **The demo:** demo seed `V910` gives every demo account without a key one hash of 48 random bytes made once and
+      thrown away, so demo visitors sign straight in and nobody knows a demo key (a typed key is 12 characters, so nothing
+      typed matches it); a demo account gets a real key by changing its password in Profile Settings.
     - **Frontend.** One panel shows a key wherever one is made, `components/RecoveryKeyCard.jsx` (styles
       `recoveryKey.css`): the key large in a monospace face, Copy, Download (a .txt with the key and how to use it, never the
-      phone number), three plain rules (write it down, keep it private, it works once) and "I have written down or saved my
-      recovery key", which must be ticked before Continue. **Register** shows it in place of the form after Create account
-      ("Your account is ready"; Continue to my dashboard opens the portal); `api/auth.js` `registerDonor` takes the key out
-      of the answer before the session is stored, so it never reaches browser storage. **Sign in:** the "Forgot password?"
-      page offers "Have a recovery key? Set a new password yourself", opening `#recover` (`Login.jsx`
-      `RecoverWithKeyForm`): phone, key, new password with the checklist, and the password again; each box checked as it is
-      filled in (`lib/recoveryKey.js`, tested: a look-alike such as O or 1 is pointed out at once), Set new password
-      disabled until the form would be accepted, the sign-in countdown shared (`countdownKey(SIGN_IN_FORM, phone)`). After
-      success the panel shows the new key ("Your new password is set"), then Go to sign in. **Profile Settings** (donors):
-      **after Update password succeeds, a box opens at once with the new key** (`components/RecoveryKeyDialog.jsx`; the
-      Password section has no recovery key line or link of its own, the project owner's choice): the panel in its
-      `requireCopy` mode, where **Save
-      recovery key stays disabled until the key is copied with Copy or downloaded** (`lib/recoveryKey.js` `canSaveNewKey`,
-      `keptKeyLine`: "Copy or download your new key first. Save unlocks after that.", then "Copied. …" or "Downloaded. …", and
-      "Your browser didn't let us copy it. Use Download instead…" where copying is refused). **No Cancel**, and Escape and
-      the backdrop do not close it. Saved, the box says "Your password has been changed" ("You will now be signed out on
-      all your devices. Use your new password the next time you sign in.") with OK, which signs this device out too
-      (`endSession(null)`, the landing page; the project owner's choice), so the next sign-in uses the new password. If the key cannot be made, the password stays changed and the
-      footer says the old key still works. Staff and administrators change their password as before, with no key. The Audit Log labels the action "Reset with key" (amber). Sign in's form side now
-      scrolls when a form is taller than the window, rather than cutting it off.
-    - Tested in `RecoveryKeysTest`, `RecoveryKeyDraftsTest`, `RecoveryKeyIT` and `RateLimitIT`
-      (`wrongRecoveryKeysAndWrongPasswordsShareTheNumbersThreeTries`); the browser in `recoveryKey.test.js`.
+      phone number), three plain rules (write it down, keep it private, it works once) and either "I have written down or
+      saved my recovery key", ticked before Continue, or (`requireCopy`, for a key not yet saved) Save unlocked only once the
+      key is copied with Copy or downloaded (`lib/recoveryKey.js` `canSaveNewKey`, `keptKeyLine`).
+      - **Register** shows it in place of the form after Create account ("Your account is ready"; Continue to my dashboard
+        opens the portal); `api/auth.js` `registerDonor` takes the key out of the answer before the session is stored, so
+        it never reaches browser storage.
+      - **Make your recovery key** (`pages/MakeRecoveryKey.jsx`, wording `lib/recoveryKeyGate.js`, tested), opened by
+        `App.jsx` after sign-in while `user.recoveryKeyRequired` is true, before any portal: the account's password (a
+        `useBlankUntilTouched` box), then the key in `requireCopy` mode with "Save and continue", then the portal; Sign out
+        at the foot; a key not saved in time offers "Make a new key". The screens' order is `gateScreen`: "Set your own
+        password" first, then this, then the portal. Straight after "Set your own password" the password just chosen is
+        handed over in memory only, so the password box is skipped. A session stored before the gate learns the flag from
+        the portal's account re-read.
+      - **Sign in's "Forgot password?"** (`#forgot`, and `#recover` for older links) is the recovery key form
+        (`Login.jsx` `RecoverWithKeyForm`), "Forgot your password?": phone, key, new password with the checklist, and the
+        password again; each box checked as it is filled in (a look-alike such as O or 1 is pointed out at once), Set new
+        password disabled until the form would be accepted, the sign-in countdown shared (`countdownKey(SIGN_IN_FORM,
+        phone)`). Under it one line, "Lost your recovery key? A BloodLink administrator can reset your password." and,
+        when the support phone is set, "Or call BloodLink on <number>." (`lib/supportContact.js`). After success the panel
+        shows the new key ("Your new password is set"), then Go to sign in.
+      - **Profile Settings, every role:** **after Update password succeeds, a box opens at once with the new key**
+        (`components/RecoveryKeyDialog.jsx`, `requireCopy`, "Save recovery key"). **No Cancel**, and Escape and the
+        backdrop do not close it. Saved, the box says "Your password has been changed" ("You will now be signed out on all
+        your devices. Use your new password the next time you sign in.") with OK, which signs this device out too
+        (`endSession(null)`, the landing page; the project owner's choice). If the key cannot be made, the password stays
+        changed and the footer says the old key still works. The Audit Log labels the action "Reset with key" (amber).
+        Sign in's form side scrolls when a form is taller than the window, rather than cutting it off.
+    - Tested in `RecoveryKeysTest`, `RecoveryKeyDraftsTest`, `JwtAuthenticationFilterTest`, `StompAuthChannelInterceptorTest`,
+      `RecoveryKeyIT` (every role makes, saves and uses a key), `RecoveryKeyGateIT`, `AdminPasswordResetIT` (the reset
+      removes the key) and `RateLimitIT` (`wrongRecoveryKeysAndWrongPasswordsShareTheNumbersThreeTries`); the browser in
+      `recoveryKey.test.js`, `recoveryKeyGate.test.js` and `supportContact.test.js`.
     - **Known limits:** someone holding both the phone number and the key can set a new password, which is the point, so
-      the key must be kept private; a donor who loses the key and forgets the password falls back to Business Rule 33's
-      administrator call-back; leaving or reloading the key screen loses that key (a new one can be made in Profile
-      Settings); the current-password check for a new key is not rate limited (as Business Rule 16's is not); SIGN_IN_LOCKED's
-      "after 3 failed attempts" now includes wrong keys; a waiting "Forgot password?" request is not closed by a reset with the
-      key (an administrator marks it done, as Business Rule 33 already says of a password changed by its holder).
+      the key must be kept private; someone who loses the key and forgets the password needs an administrator's reset
+      (Business Rule 31), arranged outside BloodLink (the support phone helps); leaving or reloading a key screen loses that
+      key (a new one is made at the next sign-in, or with a password change); the current-password check for a new key is
+      not rate limited (as Business Rule 16's is not); SIGN_IN_LOCKED's "after 3 failed attempts" includes wrong keys.
 
 47. **Ten minutes without activity signs anyone out, and the server enforces it.** The project owner's decisions,
     December 2026: counted from the last action, for every role, Remember me or not, a screen left open on purpose
@@ -2754,17 +2739,20 @@ listed so nothing is forgotten when the chapters are next revised.
   `recovery_key_hash` and `recovery_key_created_at`; registration now ends with the donor saving a recovery key; new donor
   use cases "reset my password with my recovery key" and "make a new recovery key"; `audit_log` gains
   PASSWORD_RESET_WITH_RECOVERY_KEY; the security narrative: only a hash stored, wrong keys counted as failed sign-ins.
+  **Widened (V43):** every role holds a key, an account without one makes it at its next sign-in, the administrator
+  call-back of Business Rule 33 is retired (its entity `PasswordResetRequest` stays on the ERD as history only), and an
+  administrator's reset removes the key.
 - **Chapters 3, 4 and 5 — security narrative for idle sign-out (Business Rule 47).** Ten minutes without activity signs
   out; tokens last 10 minutes and are renewed while active (no longer 24 hours); Remember me only bridges those minutes.
 
 ## Actors (roles) and what each can do
 
-- **Donor** — view own profile/history/eligibility (the blood group as a blood bank recorded it, Business Rule 28), change their own sign-in phone number with their current password (Business Rule 16), accept donation appeals while eligible (Business Rule 25), book one donation visit at a time while eligible and cancel it (Business Rule 29), see every appeal they were sent on Donation Appeals with an unread count, and print a five-donation milestone certificate (Business Rule 40); save a recovery key when they register and use it to set a new password themselves, or make a new one in Profile Settings (Business Rule 46); see on their dashboard their recovery countdown and booked visit, appeals waiting, donations by year and highlights, donation trend, where they gave, how they answered appeals, and how much of their own blood group Makeni holds, citywide (Business Rule 42)
+- **Donor** — view own profile/history/eligibility (the blood group as a blood bank recorded it, Business Rule 28), change their own sign-in phone number with their current password (Business Rule 16), accept donation appeals while eligible (Business Rule 25), book one donation visit at a time while eligible and cancel it (Business Rule 29), see every appeal they were sent on Donation Appeals with an unread count, and print a five-donation milestone certificate (Business Rule 40); save a recovery key when they register (Business Rule 46); see on their dashboard their recovery countdown and booked visit, appeals waiting, donations by year and highlights, donation trend, where they gave, how they answered appeals, and how much of their own blood group Makeni holds, citywide (Business Rule 42)
 - **Hospital Staff** — change their own sign-in phone number with their current password (Business Rule 16), submit blood requests, track their hospital's requests including how many units have arrived and from which banks (Business Rule 20), cancel their hospital's open requests with a reason (Business Rule 35), look back over its finished requests on Request history (Business Rule 36), view live inventory across blood banks (read-only; per bank and group on Blood Availability), view a report of its own requests over a date range (Business Rule 38)
 - **Blood Bank/Lab Staff** — change their own sign-in phone number with their current password (Business Rule 16), manage own bank's inventory, batch by batch (each batch with its own expiry date; view their own bank's batches and each batch's history, and write units off a batch with a reason — Business Rule 24; every stock change — adding, writing off, recording donations, contributing — is theirs alone, Business Rule 8), contribute units to incoming requests or decline them (Business Rule 20), look back over the finished requests their bank contributed to or declined on Request history (Business Rule 36), send donation appeals and be told when a donor accepts one (Business Rule 25), be told daily of their bank's batches 7 days from expiry and of expired batches still to write off (Business Rule 26), view the roster of donors who have given at their own bank and each one's donation history there (Business Rule 21), set or correct any donor's blood group from a test — when recording a donation or by hand with a note (Business Rule 28), see their bank's upcoming booked donation visits and be told when one is booked or cancelled (Business Rule 29), view their own bank's stock, requests, donations and donors reports with CSV export (Business Rule 37); see on their dashboard their bank's usable stock per group with its alerts and appeal states, open requests, units issued to hospitals in all, donations, booked visits and donors, what needs attention, and twelve months of donations, units supplied, stock in and out and how they answered requests, answering requests and seeing visits on Requests & Visits (Business Rule 44)
 - **Administrator** — create staff and administrator accounts (Business Rule 14), add new blood banks and
-  hospitals (Business Rule 19), manage all user accounts (search, filter, sort and page through them — Business Rule 22 — edit another account's phone and facility, change their own sign-in phone number with their current password — Business Rule 16, reset another account's password to a temporary one — Business Rule 31 — activate/suspend, remove an unsuitable profile photo — Business Rule 41 — all from one Manage box per account), handle "Forgot password?" requests: call back the registered number, then reset or mark done (Business Rule 33), view every bank's stock and batches read-only — an administrator cannot add a batch, write one off, record a donation or contribute units to a request, though they may still decline a request on a named bank's behalf (Business Rules 8, 20, 24), view the audit log of administrator actions, stock write-offs, donor blood group changes, sign-in locks and request cancellations (Business Rules 17, 28, 34, 35), view aggregate reports (on the Dashboard: citywide usable stock per group, stock alerts, totals, 2026 donor and donation trends, donors by blood group and request outcomes — Business Rule 39; the Reports page's stock, requests, donations and donors summaries with CSV export — Business Rule 23)
-- **Every role** — edit own name, email and password from Profile Settings (Business Rule 16; any new password meets Business Rule 30); an account an administrator created (or the first administrator), or whose password an administrator reset (Business Rule 31), must set its own password at its next sign-in before anything else (Business Rule 27); a password change or reset signs out every earlier session, while the device that made the change stays signed in (Business Rule 32); anyone who forgot their password can ask from the Sign in page for an administrator to call back (Business Rule 33); repeated failed sign-ins lock a number for 15 minutes, and sign-in, "Forgot password?" and registration are limited per internet address (Business Rule 34); add, change or remove their own profile photo from the account menu or Profile Settings, seen only by themselves and administrators (Business Rule 41); signed out after 10 minutes without activity, to the landing page (Business Rule 47)
+  hospitals (Business Rule 19), manage all user accounts (search, filter, sort and page through them — Business Rule 22 — edit another account's phone and facility, change their own sign-in phone number with their current password — Business Rule 16, reset another account's password to a temporary one — Business Rule 31 — activate/suspend, remove an unsuitable profile photo — Business Rule 41 — all from one Manage box per account), view every bank's stock and batches read-only — an administrator cannot add a batch, write one off, record a donation or contribute units to a request, though they may still decline a request on a named bank's behalf (Business Rules 8, 20, 24), view the audit log of administrator actions, stock write-offs, donor blood group changes, sign-in locks and request cancellations (Business Rules 17, 28, 34, 35), view aggregate reports (on the Dashboard: citywide usable stock per group, stock alerts, totals, 2026 donor and donation trends, donors by blood group and request outcomes — Business Rule 39; the Reports page's stock, requests, donations and donors summaries with CSV export — Business Rule 23)
+- **Every role** — edit own name, email and password from Profile Settings (Business Rule 16; any new password meets Business Rule 30); an account an administrator created (or the first administrator), or whose password an administrator reset (Business Rule 31), must set its own password at its next sign-in before anything else (Business Rule 27); a password change or reset signs out every earlier session, while the device that made the change stays signed in (Business Rule 32); every account holds a recovery key and, having forgotten the password, sets a new one with it from the Sign in page; an account without a key makes one at its next sign-in before anything else (Business Rule 46); repeated failed sign-ins (wrong recovery keys included) lock a number for 15 minutes, and sign-in and registration are limited per internet address (Business Rule 34); add, change or remove their own profile photo from the account menu or Profile Settings, seen only by themselves and administrators (Business Rule 41); signed out after 10 minutes without activity, to the landing page (Business Rule 47)
 
 ## Conventions
 
@@ -2800,7 +2788,7 @@ listed so nothing is forgotten when the chapters are next revised.
     `DonorOptionalEmailIT`, `AdminFacilityCreationIT`, `PartialFulfilmentIT`, `DonorRosterIT`,
     `AdminUserSearchIT`, `ReportsIT`, `BatchStockSchemaIT`, `BatchStockCutoverIT`, `InventoryApiContractIT`,
     `BatchWriteOffIT`, `AdminStockLockoutIT`, `BatchExpiryNotificationIT`, `NotificationRecipientsIT`,
-    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `PasswordResetRequestIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`, `HospitalStockTrendIT`, `BankDashboardIT`, `BankStockTrendIT`, `RegistrationValidationIT`, `RecoveryKeyIT`, `SessionRenewalIT`),
+    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`, `HospitalStockTrendIT`, `BankDashboardIT`, `BankStockTrendIT`, `RegistrationValidationIT`, `RecoveryKeyIT`, `RecoveryKeyGateIT`, `SessionRenewalIT`),
     every one of which is `@Transactional` and rolls back everything it writes,
     so re-running them never leaves residue to clean up.
     Create it once with `createdb bloodlink_test`; Flyway builds the schema on first use like anywhere else.

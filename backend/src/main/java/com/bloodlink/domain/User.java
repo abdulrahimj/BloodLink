@@ -103,8 +103,8 @@ public class User {
     private Hospital hospital;
 
     /**
-     * The BCrypt hash of the donor's recovery key (Business Rule 46, V42), never the key; null when they have none.
-     * Donors only (V42's CHECK). Never sent to the browser.
+     * The BCrypt hash of the account's recovery key (Business Rule 46, V42), never the key; null when it has none, which
+     * holds the account at "Make your recovery key" (RecoveryKeyGate). Every role since V43. Never sent to the browser.
      */
     @Column(name = "recovery_key_hash")
     private String recoveryKeyHash;

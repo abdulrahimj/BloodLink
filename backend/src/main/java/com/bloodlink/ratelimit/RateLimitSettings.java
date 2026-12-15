@@ -16,8 +16,6 @@ class RateLimitSettings {
     final int addressMaxFailures;
     final int addressWindowMinutes;
     final int addressWaitMinutes;
-    final int passwordResetMaxRequests;
-    final int passwordResetWindowMinutes;
     final int registrationMaxAccounts;
     final int registrationWindowMinutes;
     final int maxEntries;
@@ -35,10 +33,6 @@ class RateLimitSettings {
         int addressWindowMinutes,
         @Value("${bloodlink.rate-limit.sign-in.address.wait-minutes:${BLOODLINK_RATE_LIMIT_ADDRESS_WAIT_MINUTES:15}}")
         int addressWaitMinutes,
-        @Value("${bloodlink.rate-limit.password-reset.max-requests:${BLOODLINK_RATE_LIMIT_PASSWORD_RESET_MAX_REQUESTS:10}}")
-        int passwordResetMaxRequests,
-        @Value("${bloodlink.rate-limit.password-reset.window-minutes:${BLOODLINK_RATE_LIMIT_PASSWORD_RESET_WINDOW_MINUTES:60}}")
-        int passwordResetWindowMinutes,
         @Value("${bloodlink.rate-limit.registration.max-accounts:${BLOODLINK_RATE_LIMIT_REGISTRATION_MAX_ACCOUNTS:10}}")
         int registrationMaxAccounts,
         @Value("${bloodlink.rate-limit.registration.window-minutes:${BLOODLINK_RATE_LIMIT_REGISTRATION_WINDOW_MINUTES:60}}")
@@ -52,8 +46,6 @@ class RateLimitSettings {
         this.addressMaxFailures = addressMaxFailures;
         this.addressWindowMinutes = addressWindowMinutes;
         this.addressWaitMinutes = addressWaitMinutes;
-        this.passwordResetMaxRequests = passwordResetMaxRequests;
-        this.passwordResetWindowMinutes = passwordResetWindowMinutes;
         this.registrationMaxAccounts = registrationMaxAccounts;
         this.registrationWindowMinutes = registrationWindowMinutes;
         this.maxEntries = maxEntries;

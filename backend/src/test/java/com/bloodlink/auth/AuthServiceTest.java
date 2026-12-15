@@ -38,6 +38,7 @@ import com.bloodlink.repository.DonorRepository;
 import com.bloodlink.repository.UserRepository;
 import com.bloodlink.security.AuthenticatedUser;
 import com.bloodlink.security.JwtService;
+import com.bloodlink.security.RecoveryKeyPolicy;
 import com.bloodlink.web.error.AccountSuspendedException;
 import com.bloodlink.web.error.ConflictException;
 import com.bloodlink.web.error.InvalidFieldException;
@@ -72,7 +73,8 @@ class AuthServiceTest {
         when(jwtService.issueToken(any(User.class))).thenReturn("signed-token");
         when(jwtService.getExpirySeconds()).thenReturn(600L);
 
-        return new AuthService(userRepository, donorRepository, passwordEncoder, authenticationManager, jwtService, CLOCK);
+        return new AuthService(userRepository, donorRepository, passwordEncoder, authenticationManager, jwtService, CLOCK,
+            new RecoveryKeyPolicy(true));
     }
 
     private static RegisterRequest request(String bloodTypeLabel) {

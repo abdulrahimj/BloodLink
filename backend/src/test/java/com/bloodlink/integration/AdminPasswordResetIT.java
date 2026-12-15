@@ -103,6 +103,28 @@ class AdminPasswordResetIT {
     }
 
     @Test
+    void theResetRemovesTheRecoveryKeySoItNoLongerSetsAPassword() throws Exception {
+        // Business Rule 46: a key someone else may hold stops working; the holder makes a new one after their password.
+        User staff = seed("Fatmata Koroma", Role.HOSPITAL_STAFF);
+        String key = "K7MP4QXD9WRT";
+        staff.replaceRecoveryKey(passwordEncoder.encode(key), java.time.Instant.parse("2026-12-01T09:00:00Z"));
+        userRepository.saveAndFlush(staff);
+
+        reset(signIn(seed("Isatu Bangura", Role.ADMIN)), staff.getId()).andExpect(status().isOk());
+
+        User stored = reload(staff);
+        assertThat(stored.getRecoveryKeyHash()).isNull();
+        assertThat(stored.getRecoveryKeyCreatedAt()).isNull();
+        assertThat(auditLogRepository.findByTargetIdOldestFirst(staff.getId())).singleElement()
+            .satisfies(entry -> assertThat(entry.getDetails()).contains("Their recovery key was removed"));
+        mockMvc.perform(post("/api/auth/recovery-key-reset")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(
+                    java.util.Map.of("phone", staff.getPhone(), "recoveryKey", key, "newPassword", "Fresh-start-Makeni-2027"))))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void theResetIsAuditedAndTheHolderNotifiedWithoutThePasswordAnywhere() throws Exception {
         User admin = seed("Isatu Bangura", Role.ADMIN);
         User staff = seed("Mohamed Kamara", Role.BLOOD_BANK_STAFF);

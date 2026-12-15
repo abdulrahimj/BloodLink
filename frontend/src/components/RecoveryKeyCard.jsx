@@ -4,11 +4,12 @@ import { canSaveNewKey, keptKeyLine, recoveryKeyFileText } from "../lib/recovery
 import "../recoveryKey.css";
 
 /**
- * Shows a donor's recovery key once (Business Rule 46): the key large, with Copy and Download, and three plain rules
+ * Shows an account's recovery key once (Business Rule 46): the key large, with Copy and Download, and three plain rules
  * for keeping it. Two ways to go on:
  *  - after Create account and after a reset with a key (the key is already saved): a box to tick before Continue;
- *  - in Profile Settings (`requireCopy`, the key not saved yet): Save unlocks only once the key was copied with the
- *    Copy button or downloaded, a line under the key saying which, with `busy` / `error` from the caller's save.
+ *  - in Profile Settings and on Make your recovery key (`requireCopy`, the key not saved yet): Save unlocks only once
+ *    the key was copied with the Copy button or downloaded, a line under the key saying which, with `busy` / `error`
+ *    from the caller's save.
  * The key lives only in the caller's state: nothing here stores it.
  */
 export default function RecoveryKeyCard({

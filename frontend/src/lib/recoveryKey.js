@@ -1,5 +1,5 @@
-/* BloodLink — a donor's recovery key (Business Rule 46): shown once after Create account, and used on the Sign in page
-   to set a new password without staff or an administrator. The twin of the server's RecoveryKeys: a key is 12 capital
+/* BloodLink — the recovery key every account holds (Business Rule 46): shown once when it is made, and used on the Sign in
+   page to set a new password without staff or an administrator. The twin of the server's RecoveryKeys: a key is 12 capital
    letters and digits with the look-alikes left out (no O or 0, no I, L or 1), shown "K7MP-4QXD-9WRT"; spaces, hyphens
    and small letters are ignored when one is typed. The server still decides. */
 
@@ -47,7 +47,7 @@ export function liveRecoveryKeyProblem(typed, { finished = false } = {}) {
 }
 
 /**
- * Every problem in the "Use my recovery key" form, keyed as the server's fieldErrors are; {} when it can be sent. The
+ * Every problem in the Sign in page's recovery key form, keyed as the server's fieldErrors are; {} when it can be sent. The
  * phone is judged by the sign-in format only (an account from before the mobile prefix list still recovers).
  */
 export function recoveryResetProblems({ phone, recoveryKey, newPassword, confirmPassword }) {
@@ -94,8 +94,8 @@ export function recoveryKeyFileText(recoveryKey, createdAt) {
     `    ${recoveryKey}`,
     "",
     createdAt ? `Made on ${formatKeyDate(createdAt)}.` : null,
-    "If you forget your password, open BloodLink's Sign in page, choose \"Forgot password?\", then",
-    "\"Use my recovery key\", and enter your phone number, this key and a new password.",
+    "If you forget your password, open BloodLink's Sign in page, choose \"Forgot password?\", and enter",
+    "your phone number, this key and a new password.",
     "The key works once. After you use it, BloodLink gives you a new one.",
     "Keep it private: anyone with this key and your phone number can set a new password.",
     "",

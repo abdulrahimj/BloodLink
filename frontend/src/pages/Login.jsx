@@ -1,16 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
-import { getSupportContact, login, requestPasswordReset, resetWithRecoveryKey } from "../api/auth.js";
+import { getSupportContact, login, resetWithRecoveryKey } from "../api/auth.js";
 import PasswordChecklist from "../components/PasswordChecklist.jsx";
 import PasswordVisibilityToggle from "../components/PasswordVisibilityToggle.jsx";
 import RateLimitNotice from "../components/RateLimitNotice.jsx";
 import RecoveryKeyCard from "../components/RecoveryKeyCard.jsx";
 import { useBlankUntilTouched } from "../lib/useBlankUntilTouched.js";
 import { liveRecoveryKeyProblem, recoveryResetProblems } from "../lib/recoveryKey.js";
-import { REQUEST_SENT_MESSAGE, phoneFieldProblem, telHref } from "../lib/passwordRequests.js";
+import { NO_KEY_LINE, telHref } from "../lib/supportContact.js";
 import { livePhoneState } from "../lib/phoneNumber.js";
 import { signInProblems } from "../lib/signIn.js";
 import {
-  FORGOT_PASSWORD_FORM,
   SIGN_IN_FORM,
   clearSignInCountdowns,
   countdownKey,
@@ -266,6 +265,9 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
         .au-recover-link a { color: var(--red); font-weight: 700; text-decoration: none; }
         .au-recover-link a:hover { text-decoration: underline; }
         .au-checklist { margin-top: 8px; }
+        /* Under the recovery key form: the way on for someone who lost their key. */
+        .au-nokey { align-items: flex-start; margin: 14px 0 0; font-size: clamp(11px, 1.55vh, 13px); line-height: 1.45; }
+        .au-nokey svg { margin-top: 1px; }
         .au-support a { color: var(--red); font-weight: 700; text-decoration: none; white-space: nowrap; }
 
         @media (max-width: 900px) {
@@ -361,7 +363,7 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
 
       {/* ================= FORM PANEL ================= */}
       <div className="au-formside">
-        {mode === "forgot" ? <ForgotPasswordForm /> : mode === "recover" ? <RecoverWithKeyForm /> : (
+        {mode === "forgot" || mode === "recover" ? <RecoverWithKeyForm /> : (
         <form className="au-form" onSubmit={handleSubmit} noValidate>
           <h2 className="au-h">Welcome back</h2>
           <p className="au-p">Sign in to continue to your BloodLink account.</p>
@@ -449,129 +451,12 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
 }
 
 /**
- * "Forgot password?" (Business Rule 33): asks for an administrator to call back. The answer is the same whether or
- * not the number is registered; the support phone line shows only when the server has one set.
- */
-function ForgotPasswordForm() {
-  const [phone, setPhone] = useState("");
-  // The server's own answer about the number, shown until the box changes.
-  const [fieldError, setFieldError] = useState(null);
-  // Whether the box was left or Send tried: an unfinished number is only an error after either (Business Rule 45).
-  const [phoneTouched, setPhoneTouched] = useState(false);
-  const [error, setError] = useState(null);
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [supportPhone, setSupportPhone] = useState(null);
-
-  // This limit is per internet address, so it holds whatever number is typed.
-  const countdown = useRateLimitCountdown(countdownKey(FORGOT_PASSWORD_FORM));
-
-  // Optional, so a failure just leaves the line out.
-  useEffect(() => {
-    let cancelled = false;
-    getSupportContact()
-      .then((contact) => { if (!cancelled) setSupportPhone(contact?.phone ?? null); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, []);
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (sending || countdown.waiting) return;
-
-    const problem = phoneFieldProblem(phone);
-    setError(null);
-    setFieldError(null);
-    setPhoneTouched(true);
-    countdown.dismiss();
-    if (problem) return;
-
-    setSending(true);
-    try {
-      await requestPasswordReset(phone.trim());
-      setSent(true);
-    } catch (err) {
-      // Too many requests (429) becomes the countdown; otherwise a malformed number (the same 400 as sign-in)
-      // or a network failure.
-      if (countdown.startFrom(err)) return;
-      setFieldError(err.fieldErrors?.phone ?? null);
-      setError(err.fieldErrors?.phone ? null : err.message);
-    } finally {
-      setSending(false);
-    }
-  }
-
-  const supportHref = telHref(supportPhone);
-
-  // Business Rule 45: the number checked as it is typed by the sign-in phone rule. The server's answer first, then wrong
-  // characters and extra digits at once, then an unfinished or empty number once the box is left or Send is tried.
-  const phoneProblem = phoneFieldProblem(phone);
-  const shownPhoneError = fieldError
-    ?? livePhoneState(phone, { finished: phoneTouched }).message
-    ?? (phoneTouched ? phoneProblem : null);
-
-  return (
-    <form className="au-form" onSubmit={handleSubmit} noValidate>
-      <h2 className="au-h">Forgot your password?</h2>
-      <p className="au-p">
-        Enter the phone number you sign in with. An administrator will call that number to help you set a new password.
-      </p>
-      {/* Business Rule 46: a donor with their recovery key needs nobody. */}
-      <p className="au-recover-link">
-        <KeyIcon /> Have a recovery key? <a href="#recover">Set a new password yourself</a>
-      </p>
-
-      {sent ? (
-        <>
-          <div className="au-alert au-alert--notice" role="status">{REQUEST_SENT_MESSAGE}</div>
-          {supportHref && (
-            <p className="au-support">Or call BloodLink on <a href={supportHref}>{supportPhone}</a></p>
-          )}
-        </>
-      ) : (
-        <>
-          <RateLimitNotice countdown={countdown} />
-          {!countdown.waiting && error && <div className="au-alert" role="alert">{error}</div>}
-          <div className="au-field">
-            <label className="au-label" htmlFor="au-forgot-phone">Phone Number</label>
-            <div className="au-inwrap">
-              <PhoneIcon />
-              <input
-                id="au-forgot-phone"
-                className={`au-input${shownPhoneError ? " au-input--bad" : ""}`}
-                type="tel"
-                placeholder="076 900 005 or +232 76 900 005"
-                autoComplete="tel"
-                maxLength={20}
-                value={phone}
-                aria-invalid={Boolean(shownPhoneError)}
-                aria-describedby={shownPhoneError ? "au-forgot-phone-err" : undefined}
-                onChange={(e) => { setPhone(e.target.value); setFieldError(null); }}
-                onBlur={() => { if (phone.trim()) setPhoneTouched(true); }}
-              />
-            </div>
-            {shownPhoneError && <span className="au-err" id="au-forgot-phone-err">{shownPhoneError}</span>}
-          </div>
-          <button
-            type="submit" className="au-submit" aria-busy={sending}
-            disabled={sending || countdown.waiting || Boolean(phoneProblem)}
-          >
-            {sending ? "Sending…" : "Send request"}
-          </button>
-        </>
-      )}
-
-      <div className="au-foot"><a href="#login">Back to sign in</a></div>
-    </form>
-  );
-}
-
-/**
- * "Use my recovery key" (Business Rule 46): a donor sets a new password with the key they saved, without staff or an
- * administrator. Phone (the sign-in format only, so an older number still recovers), key (look-alikes and wrong
+ * "Forgot password?" (Business Rule 46): anyone sets a new password with the recovery key they saved, without staff or
+ * an administrator. Phone (the sign-in format only, so an older number still recovers), key (look-alikes and wrong
  * characters said at once, a short key once the box is left) and the new password twice, meeting Business Rule 30.
  * A wrong key counts as a failed sign-in for that number, so the sign-in countdown is shared. On success the used key
- * is gone: the NEW one is shown once, then Sign in.
+ * is gone: the NEW one is shown once, then Sign in. Under the form, one line for someone who lost their key (an
+ * administrator can still reset a password, Business Rule 31) and the support number when the server has one set.
  */
 function RecoverWithKeyForm() {
   const [form, setForm] = useState({ phone: "", recoveryKey: "", newPassword: "", confirmPassword: "" });
@@ -584,6 +469,16 @@ function RecoverWithKeyForm() {
   const [sending, setSending] = useState(false);
   // The new key after a successful reset, only in this state.
   const [done, setDone] = useState(null);
+  // BLOODLINK_SUPPORT_PHONE, shown under the form for someone with no key; optional, so a failure leaves it out.
+  const [supportPhone, setSupportPhone] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getSupportContact()
+      .then((contact) => { if (!cancelled) setSupportPhone(contact?.phone ?? null); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   // The lock a wrong key counts towards is sign-in's, per number (Business Rule 34), so the two forms share its wait.
   const countdown = useRateLimitCountdown(countdownKey(SIGN_IN_FORM, form.phone));
@@ -653,6 +548,7 @@ function RecoverWithKeyForm() {
     );
   }
 
+  const supportHref = telHref(supportPhone);
   const phoneError = shown("phone");
   const keyError = shown("recoveryKey");
   const passwordError = shown("newPassword");
@@ -660,10 +556,9 @@ function RecoverWithKeyForm() {
 
   return (
     <form className="au-form" onSubmit={handleSubmit} noValidate>
-      <h2 className="au-h">Use your recovery key</h2>
+      <h2 className="au-h">Forgot your password?</h2>
       <p className="au-p">
-        Enter the phone number you sign in with and the recovery key you saved when you created your account, then
-        choose a new password.
+        Enter the phone number you sign in with and your recovery key, then choose a new password.
       </p>
 
       <RateLimitNotice countdown={countdown} />
@@ -732,9 +627,14 @@ function RecoverWithKeyForm() {
         {sending ? "Setting your password…" : "Set new password"}
       </button>
 
-      <div className="au-foot">
-        No recovery key? <a href="#forgot">Ask an administrator</a> · <a href="#login">Back to sign in</a>
-      </div>
+      {/* Someone who lost their key: an administrator can still reset the password (Business Rule 31). */}
+      <p className="au-recover-link au-nokey">
+        <KeyIcon /> <span>{NO_KEY_LINE}{supportHref && (
+          <> Or call BloodLink on <a href={supportHref}>{supportPhone}</a>.</>
+        )}</span>
+      </p>
+
+      <div className="au-foot"><a href="#login">Back to sign in</a></div>
     </form>
   );
 }

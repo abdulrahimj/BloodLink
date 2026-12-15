@@ -17,7 +17,7 @@ export default function SetOwnPassword({ user, onPasswordChanged, onSignOut }) {
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
 
-  /** Checks locally, then changes the password; on success the app shell opens the user's normal portal. */
+  /** Checks locally, then changes the password; on success the app shell opens the recovery key screen or the portal. */
   async function handleSubmit(event) {
     event.preventDefault();
     if (saving) return;
@@ -29,8 +29,9 @@ export default function SetOwnPassword({ user, onPasswordChanged, onSignOut }) {
 
     setSaving(true);
     try {
-      await changeMyPassword({ currentPassword, newPassword });
-      onPasswordChanged();
+      const auth = await changeMyPassword({ currentPassword, newPassword });
+      // The new password goes up in memory only, so the recovery key screen that follows need not ask for it again.
+      onPasswordChanged(auth, newPassword);
     } catch (err) {
       // A wrong temporary password is a 401 on currentPassword, which keeps the session (client.js).
       setFieldErrors(err.fieldErrors ?? {});

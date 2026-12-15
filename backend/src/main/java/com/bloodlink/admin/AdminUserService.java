@@ -35,8 +35,8 @@ import com.bloodlink.domain.enums.AccountStatus;
 import com.bloodlink.domain.enums.AuditAction;
 import com.bloodlink.domain.enums.Role;
 import com.bloodlink.notification.NotificationService;
-import com.bloodlink.passwordreset.PasswordResetRequestService;
 import com.bloodlink.ratelimit.AuthRateLimits;
+import com.bloodlink.recovery.RecoveryKeys;
 import com.bloodlink.repository.BloodBankRepository;
 import com.bloodlink.repository.HospitalRepository;
 import com.bloodlink.repository.UserRepository;
@@ -67,7 +67,6 @@ public class AdminUserService {
     private final AuditLogService auditLogService;
     private final DonationBookingService donationBookingService;
     private final NotificationService notificationService;
-    private final PasswordResetRequestService passwordResetRequestService;
     private final ApplicationEventPublisher eventPublisher;
     private final AuthRateLimits rateLimits;
 
@@ -79,7 +78,6 @@ public class AdminUserService {
         AuditLogService auditLogService,
         DonationBookingService donationBookingService,
         NotificationService notificationService,
-        PasswordResetRequestService passwordResetRequestService,
         ApplicationEventPublisher eventPublisher,
         AuthRateLimits rateLimits
     ) {
@@ -90,7 +88,6 @@ public class AdminUserService {
         this.auditLogService = auditLogService;
         this.donationBookingService = donationBookingService;
         this.notificationService = notificationService;
-        this.passwordResetRequestService = passwordResetRequestService;
         this.eventPublisher = eventPublisher;
         this.rateLimits = rateLimits;
     }
@@ -384,7 +381,8 @@ public class AdminUserService {
     }
 
     /**
-     * Gives another account a new temporary password (Business Rule 31): hash stored, must-change set, status untouched,
+     * Gives another account a new temporary password (Business Rule 31): hash stored, must-change set, recovery key
+     * removed (Business Rule 46), status untouched,
      * audited and the holder notified in one transaction. The plaintext leaves only in the response, never a log.
      */
     @Transactional
@@ -402,15 +400,17 @@ public class AdminUserService {
         // Every token the holder already has stops working, and their open sockets close after commit (Rule 32).
         user.replacePassword(passwordEncoder.encode(temporaryPassword), changedAt);
         user.setMustChangePassword(true);
+        // Their recovery key stops working too (Business Rule 46), in case it is what someone else had; they make a new
+        // one straight after choosing their own password.
+        boolean hadKey = user.getRecoveryKeyHash() != null;
+        RecoveryKeys.clear(user);
         User saved = userRepository.save(user);
         eventPublisher.publishEvent(new PasswordChangedEvent(saved.getId(), changedAt));
-        // From the Password requests page or from Manage alike, a waiting request is closed as RESET (Rule 33).
-        boolean closedRequest = passwordResetRequestService.closeOnReset(saved, principal.getId(), changedAt);
 
         auditLogService.record(principal.getId(), AuditAction.ADMIN_PASSWORD_RESET, saved,
             "Password reset to a temporary one; they must choose a new password at their next sign-in."
-                + (saved.getStatus() == AccountStatus.SUSPENDED ? " The account stays suspended." : "")
-                + (closedRequest ? " Their waiting password reset request is closed." : ""));
+                + (hadKey ? " Their recovery key was removed; they make a new one after choosing their password." : "")
+                + (saved.getStatus() == AccountStatus.SUSPENDED ? " The account stays suspended." : ""));
         notificationService.notifyPasswordResetByAdmin(saved);
         // Done last, and harmless if the commit then fails: a lock must not stand between the holder and the new password.
         rateLimits.clearSignIn(saved.getPhone());

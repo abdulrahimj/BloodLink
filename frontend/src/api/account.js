@@ -36,7 +36,7 @@ export async function renewMySession() {
 }
 
 /**
- * POST /api/users/me/recovery-key/draft (Business Rule 46, donors only): a new recovery key to show, NOT yet saved;
+ * POST /api/users/me/recovery-key/draft (Business Rule 46, every role): a new recovery key to show, NOT yet saved;
  * the current password is required (a wrong one is a 401 on currentPassword that keeps the session).
  * { recoveryKey, expiresAt, proof }: all three go back unchanged to saveMyRecoveryKey.
  */

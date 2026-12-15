@@ -70,8 +70,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/health").permitAll()
                 // Registration and login must be reachable without a token, by definition.
                 .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
-                // "Forgot password?" (Business Rule 33): asked for by someone who cannot sign in, by definition.
-                .requestMatchers(HttpMethod.POST, "/api/auth/password-reset-requests").permitAll()
+                // The support phone the Sign in page shows to someone with no recovery key (Business Rule 46).
                 .requestMatchers(HttpMethod.GET, "/api/auth/support-contact").permitAll()
                 // Business Rule 46: setting a new password with a recovery key, from the Sign in page.
                 .requestMatchers(HttpMethod.POST, "/api/auth/recovery-key-reset").permitAll()

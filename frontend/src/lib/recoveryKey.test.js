@@ -50,7 +50,7 @@ test('the saved file holds the key and how to use it, but never the phone number
   const text = recoveryKeyFileText('K7MP-4QXD-9WRT', '2026-12-12T09:30:00Z');
   assert.match(text, /K7MP-4QXD-9WRT/);
   assert.match(text, /Made on 12 Dec 2026\./);
-  assert.match(text, /Use my recovery key/);
+  assert.match(text, /choose "Forgot password\?", and enter/);
   assert.doesNotMatch(text, /\+232|076/);
 });
 

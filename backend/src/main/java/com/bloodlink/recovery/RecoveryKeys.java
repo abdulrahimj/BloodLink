@@ -9,7 +9,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import com.bloodlink.domain.User;
 
 /**
- * A donor's recovery key (Business Rule 46): 12 characters shown as three groups of four, "K7MP-4QXD-9WRT".
+ * An account's recovery key (Business Rule 46): 12 characters shown as three groups of four, "K7MP-4QXD-9WRT".
  * Drawn from 31 capital letters and digits with the look-alikes left out (no O or 0, no I, L or 1), since it is copied
  * from paper; 31^12 is about 8 × 10^17 keys, and the sign-in lock allows three wrong tries per number every 15 minutes.
  * Only its BCrypt hash is stored. The browser's twin, frontend/src/lib/recoveryKey.js, reads a typed key the same way.
@@ -71,7 +71,7 @@ public final class RecoveryKeys {
     }
 
     /**
-     * Gives a donor a new key, replacing any earlier one (which stops working at once): stores its hash and when it was
+     * Gives an account a new key, replacing any earlier one (which stops working at once): stores its hash and when it was
      * made, and returns the key in its shown form, the only time it is readable. The caller saves the user.
      */
     public static String issue(User user, PasswordEncoder encoder, Instant at) {
@@ -83,5 +83,13 @@ public final class RecoveryKeys {
     /** Stores the hash of an already-normalised key on the account, replacing any earlier key (a saved draft). */
     public static void store(User user, PasswordEncoder encoder, String normalizedKey, Instant at) {
         user.replaceRecoveryKey(encoder.encode(normalizedKey), at);
+    }
+
+    /**
+     * Removes the account's key, which stops working at once: an administrator's password reset does this, in case the
+     * key was what someone else had. The holder then makes a new one (RecoveryKeyGate). The caller saves the user.
+     */
+    public static void clear(User user) {
+        user.replaceRecoveryKey(null, null);
     }
 }

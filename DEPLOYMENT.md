@@ -123,7 +123,7 @@ under a second, so you will barely notice it.
    | `BLOODLINK_DEMO_PASSWORD` | `<demo password 1>`: every demo account except the administrator **(real site: leave out)** |
    | `BLOODLINK_DEMO_ADMIN_PASSWORD` | `<demo password 2>`: the demo administrator **(real site: leave out)** |
    | `BLOODLINK_AVATAR_UPLOADS_ENABLED` | `false` on the public demo, so visitors cannot upload pictures that every demo administrator would see (removing a photo still works) **(real site: leave out, uploads stay on)** |
-   | `BLOODLINK_SUPPORT_PHONE` | optional: a phone number people can call, shown on Sign in after "Forgot password?" ("Or call BloodLink on …"), exactly as typed; leave out to show nothing |
+   | `BLOODLINK_SUPPORT_PHONE` | optional: a phone number people can call, shown under the recovery key form on "Forgot password?" for someone who lost their key ("Or call BloodLink on …"), exactly as typed; leave out to show nothing |
    | `BLOODLINK_TRUST_PROXY_HEADERS` | `true`: Render's proxy stands between every visitor and the backend. Then do the check under [Rate limits](#rate-limits) |
 
    **(real site)** add the four first-administrator settings instead of the two demo passwords:
@@ -238,7 +238,7 @@ To try one, add its address to that variable, separated by a comma.
 
 ## Demo passwords
 
-The demo data (`db/demo-seed`, V900–V909) gives all its fictional accounts the password `BloodLink@2026`,
+The demo data (`db/demo-seed`, V900–V910) gives all its fictional accounts the password `BloodLink@2026`,
 which anyone can read in this repository. That is fine on your own machine and unacceptable on a public
 site. So when the demo runs with any non-local profile (`demo,prod`), the backend:
 
@@ -253,6 +253,10 @@ site. So when the demo runs with any non-local profile (`demo,prod`), the backen
 What follows from that:
 
 - You can give examiners the staff and donor password without also giving them the administrator.
+- Every demo account already holds a recovery key that nobody knows (demo seed V910), so visitors sign straight in rather
+  than being asked to make one. A visitor who changes a demo account's password in Profile Settings saves a real key for
+  it; a restart puts the password back but leaves that key, which is harmless (a key only sets a new password, and the
+  next restart undoes that too). Leave `BLOODLINK_RECOVERY_KEYS_REQUIRED` unset (it defaults to `true`) on every site.
 - If a visitor changes a demo account's password in Profile Settings, the next restart undoes it. On the
   free plan that happens whenever the service wakes from sleep, or by **Restart service** on Render.
   Only accounts whose password actually differs are changed, and only those are signed out (a password
@@ -274,7 +278,7 @@ What follows from that:
 
 ## Rate limits
 
-Sign-in, "Forgot password?" and registration are limited (Business Rule 34). Over a limit the answer is a `429` with a
+Sign-in (a reset with a recovery key on "Forgot password?" counts as one) and registration are limited (Business Rule 34). Over a limit the answer is a `429` with a
 `Retry-After` header, and the page shows a live countdown from it: "Too many attempts. Please wait 14:32 before trying again."
 The hosted site and the API are on different addresses, so the countdown relies on the backend exposing that header
 (`SecurityConfig`); deploy the backend with the frontend, or the page shows the server's fixed message instead.
@@ -288,8 +292,6 @@ Counters live in the server's memory: a restart forgets them, and that includes 
 | Failed sign-ins per internet address | `BLOODLINK_RATE_LIMIT_ADDRESS_MAX_FAILURES` | 30 |
 | … counted over (minutes) | `BLOODLINK_RATE_LIMIT_ADDRESS_WINDOW_MINUTES` | 15 |
 | … then wait (minutes) | `BLOODLINK_RATE_LIMIT_ADDRESS_WAIT_MINUTES` | 15 |
-| "Forgot password?" requests per address | `BLOODLINK_RATE_LIMIT_PASSWORD_RESET_MAX_REQUESTS` | 10 |
-| … counted over (minutes) | `BLOODLINK_RATE_LIMIT_PASSWORD_RESET_WINDOW_MINUTES` | 60 |
 | New accounts per address | `BLOODLINK_RATE_LIMIT_REGISTRATION_MAX_ACCOUNTS` | 10 |
 | … counted over (minutes) | `BLOODLINK_RATE_LIMIT_REGISTRATION_WINDOW_MINUTES` | 60 |
 | Numbers or addresses each limit remembers | `BLOODLINK_RATE_LIMIT_MAX_ENTRIES` | 10000 |

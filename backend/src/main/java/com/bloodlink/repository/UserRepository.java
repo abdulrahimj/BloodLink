@@ -25,10 +25,12 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByPhone(String phone);
 
     /**
-     * Status, must-change-password and the password-change time by primary key: what JwtAuthenticationFilter and the
-     * STOMP CONNECT check judge, so a suspension, a temporary password or a password change bites at once (27, 32).
+     * Status, must-change-password, the password-change time and whether the account has no recovery key, by primary
+     * key: what JwtAuthenticationFilter and the STOMP CONNECT check judge, so a suspension, a temporary password, a
+     * password change or a missing recovery key bites at once (Business Rules 27, 32 and 46).
      */
-    @Query("select new com.bloodlink.repository.AccountAccess(u.status, u.mustChangePassword, u.passwordChangedAt) "
+    @Query("select new com.bloodlink.repository.AccountAccess(u.status, u.mustChangePassword, u.passwordChangedAt, "
+        + "case when u.recoveryKeyHash is null then true else false end) "
         + "from User u where u.id = :id")
     Optional<AccountAccess> findAccessById(@Param("id") UUID id);
 

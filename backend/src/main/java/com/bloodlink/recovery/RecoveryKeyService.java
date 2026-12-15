@@ -6,7 +6,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,7 +14,6 @@ import com.bloodlink.audit.AuditLogService;
 import com.bloodlink.domain.User;
 import com.bloodlink.domain.enums.AccountStatus;
 import com.bloodlink.domain.enums.AuditAction;
-import com.bloodlink.domain.enums.Role;
 import com.bloodlink.recovery.dto.RecoveryKeyDraftResponse;
 import com.bloodlink.recovery.dto.RecoveryKeyResponse;
 import com.bloodlink.recovery.dto.RecoveryKeySavedResponse;
@@ -28,9 +26,9 @@ import com.bloodlink.web.error.NotFoundException;
 import com.bloodlink.web.error.RecoveryKeyMismatchException;
 
 /**
- * Business Rule 46: a donor sets a new password with their recovery key, without staff or an administrator, and makes a
- * new key from Profile Settings. The key is a credential like the password: only its hash is stored, it is readable
- * once, and using it replaces it.
+ * Business Rule 46: anyone, of any role, sets a new password with their recovery key, without an administrator, and
+ * makes a new key from Profile Settings (or from the "Make your recovery key" screen while they have none). The key is a
+ * credential like the password: only its hash is stored, it is readable once, and using it replaces it.
  */
 @Service
 public class RecoveryKeyService {
@@ -64,12 +62,12 @@ public class RecoveryKeyService {
     }
 
     /**
-     * Sets a new password for the donor holding this number, if the key is theirs. In this order, nothing written on a
-     * refusal: the account row is locked; the key is compared (an unknown number, a non-donor or an account with no key
-     * is compared against a stand-in and refused the same way, 401 on recoveryKey); a suspended account is then refused
-     * as sign-in refuses it (403), since the key was right. Then the password is replaced (every older session stops
-     * working, Business Rule 32), a forced change is lifted (they chose this password themselves), a NEW key replaces
-     * the used one, and the reset is audited with the donor as actor and subject. Returns the new key, shown once.
+     * Sets a new password for the account holding this number, whatever its role, if the key is theirs. In this order,
+     * nothing written on a refusal: the account row is locked; the key is compared (an unknown number or an account with
+     * no key is compared against a stand-in and refused the same way, 401 on recoveryKey); a suspended account is then
+     * refused as sign-in refuses it (403), since the key was right. Then the password is replaced (every older session
+     * stops working, Business Rule 32), a forced change is lifted (they chose this password themselves), a NEW key
+     * replaces the used one, and the reset is audited with the holder as actor and subject. Returns the new key, once.
      * The phone is already normalised and the key's shape already checked by the controller, which counts the attempt.
      */
     @Transactional
@@ -77,7 +75,7 @@ public class RecoveryKeyService {
         User user = userRepository.findByPhone(phone)
             .flatMap(found -> userRepository.lockById(found.getId()))
             .orElse(null);
-        boolean holdsKey = user != null && user.getRole() == Role.DONOR && user.getRecoveryKeyHash() != null;
+        boolean holdsKey = user != null && user.getRecoveryKeyHash() != null;
         // Always one BCrypt comparison, whoever the number belongs to.
         boolean matches = passwordEncoder.matches(normalizedKey, holdsKey ? user.getRecoveryKeyHash() : standInHash);
         if (!holdsKey || !matches) {
@@ -99,15 +97,15 @@ public class RecoveryKeyService {
     }
 
     /**
-     * A new recovery key for the signed-in donor to see, NOT yet saved (lost key, or never made because they registered
-     * before keys existed). Donors only (403 for every other role, before the password is read); the current password is
-     * required (401 on currentPassword), since anyone holding a key can set the password. Nothing is written: the earlier
-     * key keeps working until the donor saves this one (saveNewKey), which they can do only after copying or
-     * downloading it.
+     * A new recovery key for the signed-in account to see, NOT yet saved: after a password change, or because the
+     * account has none yet (made before keys existed for its role, or removed by an administrator's reset). Any role.
+     * The current password is required (401 on currentPassword), since anyone holding a key can set the password.
+     * Nothing is written: an earlier key keeps working until this one is saved (saveNewKey), which the page allows only
+     * after it is copied or downloaded.
      */
     @Transactional(readOnly = true)
     public RecoveryKeyDraftResponse draftNewKey(UUID userId, String currentPassword) {
-        User user = donor(userRepository.findById(userId));
+        User user = account(userRepository.findById(userId));
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
             throw new IncorrectCurrentPasswordException("Your current password is incorrect.");
         }
@@ -116,14 +114,14 @@ public class RecoveryKeyService {
     }
 
     /**
-     * Saves a draft key once the donor has copied or downloaded it (the page enables Save only then): checks the
+     * Saves a draft key once the holder has copied or downloaded it (the page enables Save only then): checks the
      * server's proof (made for this account, by this server, within 15 minutes; otherwise a 400 on recoveryKey, nothing
-     * written), then stores its hash, replacing the earlier key, which stops working now and not before. Donors only
-     * (403). Sessions are untouched.
+     * written), then stores its hash, replacing the earlier key, which stops working now and not before. Any role.
+     * Sessions are untouched; an account that had no key may use BloodLink from the next request (RecoveryKeyGate).
      */
     @Transactional
     public RecoveryKeySavedResponse saveNewKey(UUID userId, SaveRecoveryKeyPayload payload) {
-        User user = donor(userRepository.lockById(userId));
+        User user = account(userRepository.lockById(userId));
         String key = drafts.verify(user.getId(), payload.recoveryKey(), payload.expiresAt(), payload.proof());
         Instant now = clock.instant();
         RecoveryKeys.store(user, passwordEncoder, key, now);
@@ -131,12 +129,8 @@ public class RecoveryKeyService {
         return new RecoveryKeySavedResponse(now);
     }
 
-    /** The account, which must be a donor's (403 before anything else is read). */
-    private static User donor(Optional<User> found) {
-        User user = found.orElseThrow(() -> new NotFoundException("No account found for this user."));
-        if (user.getRole() != Role.DONOR) {
-            throw new AccessDeniedException("Only donors have a recovery key.");
-        }
-        return user;
+    /** The caller's own account (every role has a recovery key). */
+    private static User account(Optional<User> found) {
+        return found.orElseThrow(() -> new NotFoundException("No account found for this user."));
     }
 }

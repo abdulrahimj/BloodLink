@@ -19,7 +19,8 @@ import io.jsonwebtoken.JwtException;
 
 /**
  * Identifies a WebSocket client from the JWT on its STOMP CONNECT frame (browsers cannot set a handshake header).
- * Missing, invalid, suspended, older than the last password change, or must-change-password: the CONNECT fails.
+ * Missing, invalid, suspended, older than the last password change, must-change-password, or no recovery key yet:
+ * the CONNECT fails.
  */
 @Component
 public class StompAuthChannelInterceptor implements ChannelInterceptor {
@@ -30,13 +31,16 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
     private final JwtService jwtService;
     private final UserRepository userRepository;
     private final NotificationSocketRegistry socketRegistry;
+    private final RecoveryKeyPolicy recoveryKeyPolicy;
 
     StompAuthChannelInterceptor(
-        JwtService jwtService, UserRepository userRepository, NotificationSocketRegistry socketRegistry
+        JwtService jwtService, UserRepository userRepository, NotificationSocketRegistry socketRegistry,
+        RecoveryKeyPolicy recoveryKeyPolicy
     ) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
         this.socketRegistry = socketRegistry;
+        this.recoveryKeyPolicy = recoveryKeyPolicy;
     }
 
     @Override
@@ -70,6 +74,10 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
             // No notifications until the temporary password is replaced (Business Rule 27).
             if (access.mustChangePassword()) {
                 throw new StompAuthenticationException(PasswordChangeGate.MESSAGE);
+            }
+            // Nor until a recovery key is saved (Business Rule 46).
+            if (recoveryKeyPolicy.isRequiredFor(access)) {
+                throw new StompAuthenticationException(RecoveryKeyGate.MESSAGE);
             }
 
             // What every later /user/queue/... delivery is routed by.

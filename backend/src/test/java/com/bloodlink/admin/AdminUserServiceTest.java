@@ -43,7 +43,6 @@ import com.bloodlink.domain.User;
 import com.bloodlink.domain.enums.AccountStatus;
 import com.bloodlink.domain.enums.Role;
 import com.bloodlink.notification.NotificationService;
-import com.bloodlink.passwordreset.PasswordResetRequestService;
 import com.bloodlink.ratelimit.AuthRateLimits;
 import com.bloodlink.repository.BloodBankRepository;
 import com.bloodlink.repository.HospitalRepository;
@@ -73,7 +72,6 @@ class AdminUserServiceTest {
     @Mock private DonationBookingService donationBookingService;
     @Mock private NotificationService notificationService;
     @Mock private ApplicationEventPublisher eventPublisher;
-    @Mock private PasswordResetRequestService passwordResetRequestService;
 
     /** The real encoder, not a mock — see the class comment. */
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
@@ -86,7 +84,7 @@ class AdminUserServiceTest {
     void setUp() {
         service = new AdminUserService(
             userRepository, bloodBankRepository, hospitalRepository, passwordEncoder, auditLogService, donationBookingService,
-            notificationService, passwordResetRequestService, eventPublisher, rateLimits);
+            notificationService, eventPublisher, rateLimits);
     }
 
     /** Creates an account as the test administrator — the actor the audit log records. */
@@ -907,7 +905,7 @@ class AdminUserServiceTest {
             .isInstanceOf(ConflictException.class)
             .hasMessageContaining("Profile Settings");
 
-        verifyNoInteractions(userRepository, auditLogService, notificationService, eventPublisher, passwordResetRequestService);
+        verifyNoInteractions(userRepository, auditLogService, notificationService, eventPublisher);
     }
 
     @Test
@@ -929,8 +927,26 @@ class AdminUserServiceTest {
         // Business Rule 32: the reset is stamped and announced, so the holder's older tokens and sockets stop working.
         assertThat(target.getPasswordChangedAt()).isNotNull();
         verify(eventPublisher).publishEvent(new PasswordChangedEvent(target.getId(), target.getPasswordChangedAt()));
-        // Business Rule 33: any waiting "Forgot password?" request is closed by the same reset, in its transaction.
-        verify(passwordResetRequestService).closeOnReset(target, ADMIN_ID, target.getPasswordChangedAt());
+        // Business Rule 46: a reset account had no key here, so nothing is said about one.
+        assertThat(details.getValue()).doesNotContain("recovery key");
+        assertThat(target.getRecoveryKeyHash()).isNull();
+    }
+
+    @Test
+    void aResetRemovesTheAccountsRecoveryKeyAndTheEntrySaysSo() {
+        // Business Rule 46: a key someone else may hold stops working with the old password.
+        User target = bankStaff();
+        target.replaceRecoveryKey(passwordEncoder.encode("K7MP4QXD9WRT"), java.time.Instant.parse("2026-12-01T09:00:00Z"));
+        when(userRepository.lockById(target.getId())).thenReturn(Optional.of(target));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.resetPassword(target.getId(), admin());
+
+        assertThat(target.getRecoveryKeyHash()).isNull();
+        assertThat(target.getRecoveryKeyCreatedAt()).isNull();
+        ArgumentCaptor<String> details = ArgumentCaptor.forClass(String.class);
+        verify(auditLogService).record(eq(ADMIN_ID), eq(AuditAction.ADMIN_PASSWORD_RESET), eq(target), details.capture());
+        assertThat(details.getValue()).contains("Their recovery key was removed");
     }
 
     @Test

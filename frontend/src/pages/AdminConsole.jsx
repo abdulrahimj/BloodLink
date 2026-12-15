@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   getAdminUsers, getUserCounts, createStaffAccount, updateUserStatus, editAccountDetails, resetUserPassword, removeUserPhoto, getAuditLog,
   getDonationTrends, getTotalDonationCount, getDonorRegistrationTrends, getRequestOutcomes, getDonorReport, createBloodBank, createHospital,
-  getPasswordResetRequests, getWaitingPasswordResetCount, closePasswordResetRequest,
 } from "../api/admin.js";
 import {
   USER_ACCOUNT_PAGE_SIZES, USER_ACCOUNT_STATUSES, USER_ACCOUNT_ROLE_FILTERS, facilityFilterValue,
@@ -34,10 +33,6 @@ import NotificationBell from "../components/NotificationBell.jsx";
 import AccountMenu from "../components/AccountMenu.jsx";
 import Avatar from "../components/Avatar.jsx";
 import { useNotifications } from "../realtime/useNotifications.js";
-import {
-  MAX_NOTE_LENGTH, OWN_REQUEST_NOTE, PASSWORD_REQUEST_NOTIFICATION, badgeLabel, noteProblem, requestActions,
-  resolutionLabel, telHref, waitingBannerText,
-} from "../lib/passwordRequests.js";
 import MobileMenuToggle from "../components/MobileMenuToggle.jsx";
 import AdminReports from "./AdminReports.jsx";
 import { formatDateTime, formatHeaderDate, formatRelativeTime } from "../lib/dates.js";
@@ -84,7 +79,7 @@ const CREATABLE_ROLES = ["HOSPITAL_STAFF", "BLOOD_BANK_STAFF", "ADMIN"];
 /** The views this console switches between, held as plain state like BloodBankPortal's,
  * since App.jsx's hash routing only picks the portal. */
 const VIEW = {
-  DASHBOARD: "dashboard", USERS: "users", REQUESTS: "requests", FACILITIES: "facilities",
+  DASHBOARD: "dashboard", USERS: "users", FACILITIES: "facilities",
   REPORTS: "reports", AUDIT: "audit", SETTINGS: "settings",
 };
 
@@ -96,7 +91,6 @@ const SELF_LOADING_VIEWS = [VIEW.SETTINGS, VIEW.AUDIT, VIEW.REPORTS];
 const HEADINGS = {
   [VIEW.DASHBOARD]: { title: "System Administration", sub: "BloodLink · Makeni City deployment" },
   [VIEW.USERS]: { title: "User Accounts", sub: "Create accounts, and manage each one: details, password reset, suspend and reactivate" },
-  [VIEW.REQUESTS]: { title: "Password requests", sub: "People who forgot their password: call the registered number, check who they are, then reset it" },
   [VIEW.FACILITIES]: { title: "Facilities", sub: "Every blood bank and hospital on BloodLink, adding new ones, and who works at each" },
   [VIEW.REPORTS]: { title: "Reports", sub: "Citywide stock, requests, donations and donors — counts only, read-only" },
   [VIEW.AUDIT]: { title: "Audit Log", sub: "Administrator actions, stock write-offs and donor blood group changes by bank staff, request cancellations by hospitals, and sign-in locks, newest first — permanent and read-only" },
@@ -190,23 +184,15 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
   const [error, setError] = useState(null);
   const [today] = useState(() => new Date());
 
-  // Password reset requests waiting (Business Rule 33): the menu badge and the User Accounts banner.
-  const [waitingRequests, setWaitingRequests] = useState(0);
   const dashboardStockRefreshRef = useRef(null);
   const dashboardStockAlertsRefreshRef = useRef(null);
-  function reloadWaitingRequests() {
-    getWaitingPasswordResetCount().then((data) => setWaitingRequests(data.waiting)).catch(() => {});
-  }
-  useEffect(reloadWaitingRequests, []);
-  // The bell poll refreshes its count and the mounted dashboard's stock; relevant stock notices do the same.
+  // The bell poll refreshes the mounted dashboard's stock; relevant stock notices do the same.
   const bell = useNotifications({
     onPoll: () => {
-      reloadWaitingRequests();
       dashboardStockRefreshRef.current?.();
       dashboardStockAlertsRefreshRef.current?.();
     },
     onNotification: (notification) => {
-      if (notification.type === PASSWORD_REQUEST_NOTIFICATION) reloadWaitingRequests();
       if (refreshesAdminStock(notification.type)) {
         dashboardStockRefreshRef.current?.();
         dashboardStockAlertsRefreshRef.current?.();
@@ -304,7 +290,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         /* ===== SIDEBAR ===== */
         .ad-side {
           flex: 0 0 auto;
-          /* 210px at the narrowest (other portals: 190px), so "Password requests" and its count fit on one line. */
+          /* 210px at the narrowest (other portals: 190px). */
           width: clamp(210px, 17vw, 250px);
           background: var(--navy);
           display: flex; flex-direction: column;
@@ -329,7 +315,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           font-family: inherit;
           font-size: clamp(14px, 1vw, 16px);
           font-weight: 600;
-          /* Tighter sideways in a narrow sidebar (190px at 1100px wide), so "Password requests" stays on one line. */
+          /* Tighter sideways in a narrow sidebar (190px at 1100px wide), so every label stays on one line. */
           padding: clamp(7px, 1.24vh, 12px) clamp(8px, .7vw, 12px);
           border-radius: 8px;
           transition: background .15s ease, color .15s ease;
@@ -364,54 +350,6 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-top-right { display: flex; align-items: center; gap: clamp(10px, 1vw, 16px); }
         .ad-date { flex: 0 0 auto; white-space: nowrap; display: flex; align-items: center; gap: 8px; font-size: clamp(13px, 1vw, 14px); font-weight: 600; color: #3A3A3A; }
         .ad-date svg { flex: 0 0 auto; width: clamp(14px, 2vh, 17px); height: clamp(14px, 2vh, 17px); }
-        /* Password requests (Business Rule 33): the sidebar's red count, the User Accounts banner and the page. */
-        /* The label stays on one line whether a request is waiting or not: the count follows it at the row's right end,
-           5px from the words, and may use most of the button's right padding (the sidebar is 210px at its narrowest for
-           this). Only an unusually long count ("99+") in the narrowest sidebar would cut the label, with an ellipsis. */
-        .ad-nav-text { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px; margin-right: calc(2px - clamp(8px, .7vw, 12px)); }
-        .ad-nav-label { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .ad-nav-badge {
-          flex: 0 0 auto; margin-left: auto; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px;
-          background: var(--red); color: #FFF; font-size: 10.5px; font-weight: 800; line-height: 18px; letter-spacing: -.02em; text-align: center;
-          font-variant-numeric: tabular-nums;
-        }
-        /* "N password reset requests waiting." on User Accounts: a red-tinted link in the header row. */
-        .ad-req-notice-slot { display: contents; }
-        .ad-req-notice {
-          display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border: 1px solid rgba(200,16,46,.25);
-          border-radius: 20px; background: #FDF3F5; color: #8E0B21; font: inherit; font-size: 13px; font-weight: 650;
-          cursor: pointer; white-space: nowrap;
-        }
-        .ad-req-notice:hover { background: #FBE9EC; border-color: var(--red); }
-        .ad-req-notice:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
-        .ad-req-notice-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); flex: 0 0 auto; }
-        .ad-req-notice-go { color: var(--red); font-weight: 750; }
-        @media (max-width: 600px) {
-          .ad-req-notice { flex: 1 1 100%; flex-wrap: wrap; white-space: normal; text-align: left; }
-          .ad-req-notice-go { margin-left: auto; white-space: nowrap; }
-        }
-        .ad-req-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-        .ad-req-actions a.ad-act { text-decoration: none; display: inline-flex; align-items: center; }
-        /* The action and outcome cell wraps (table cells elsewhere stay on one line), so notes are never cut off. */
-        .ad-req-table td:last-child { white-space: normal; overflow: visible; }
-        .ad-req-own { flex-basis: 100%; font-size: 12px; color: var(--ink-muted); line-height: 1.4; }
-        .ad-req-confirm { display: flex; flex-direction: column; gap: 6px; min-width: min(280px, 70vw); }
-        .ad-req-confirm textarea {
-          font-family: inherit; font-size: 14px; padding: 7px 9px; border: 1.5px solid var(--line); border-radius: 7px;
-          resize: vertical; min-height: 54px;
-        }
-        .ad-req-confirm textarea:focus { outline: none; border-color: var(--navy); }
-        .ad-req-confirm-row { display: flex; gap: 6px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-        .ad-req-done { font-size: 13px; line-height: 1.45; }
-        .ad-req-done .ad-req-note { color: var(--ink-muted); font-style: italic; overflow-wrap: anywhere; }
-        @media (max-width: 720px) {
-          /* Cards on a phone, so the shared 560px table minimum (responsive.css) does not apply. */
-          .ad-root.ad-root .ad-table.ad-req-table { min-width: 0; }
-          .ad-req-table thead { display: none; }
-          .ad-req-table, .ad-req-table tbody, .ad-req-table tr, .ad-req-table td { display: block; width: 100%; }
-          .ad-req-table tr { border-bottom: 1px solid var(--line); padding: 8px 0; }
-          .ad-req-table td { border: none; padding: 3px 4px; }
-        }
         /* ===== STAT CARDS ===== */
         .ad-stats { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--ad-stats-gap); }
         .ad-stat {
@@ -870,7 +808,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         }
         .ad-table--compact .ad-act { padding: clamp(3px, .5vh, 5px) clamp(7px, .7vw, 11px); }
 
-        /* ===== DATA TABLES — User Accounts and Password requests share this look (ad-dt) ===== */
+        /* ===== DATA TABLES — User Accounts and the Audit Log share this look (ad-dt) ===== */
         /* Quiet controls (thin grey borders, a soft focus ring), a framed table with a tinted header, tinted avatars and
            badges with a dot instead of solid blocks of colour, so the eye goes to names and to what stands out — a
            suspended account. Rows stay one line, so 13 still fit a 768px-tall screen (Business Rule 22). */
@@ -911,7 +849,6 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-dt .ad-users-filter .fm-trigger:focus-visible { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
 
         .ad-dt-scroll { border: 1px solid var(--line); border-radius: 10px; }
-        /* Only the accounts table steps columns aside; Password requests always shows the number to call. */
         .ad-accounts .ad-dt-scroll { container: ad-accounts / inline-size; }
         .ad-accounts .ad-panel-head { align-items: center; flex-wrap: wrap; }
         .ad-accounts .ad-panel-head-right { flex-wrap: wrap; justify-content: flex-end; }
@@ -1060,31 +997,8 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-dt-empty-title { display: block; color: #344054; font-weight: 650; }
         .ad-dt-empty-sub { display: block; margin-top: 3px; font-size: 12.5px; color: var(--ink-muted); }
         .ad-dt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #101828; }
-        .ad-status--reset { background: #E9F6EE; color: #17663A; }
-        .ad-status--closed { background: #F2F4F7; color: #475467; }
 
         /* A boxed note: navy for something to know, green once something has been done. */
-        /* ===== PASSWORD REQUESTS — its columns, callout and outcome ===== */
-        /* Phone and Role sized to their longest value, so a number is never cut; the name takes what is left. Where
-           the table is narrower than 900px Role steps aside: the number to call matters more here. */
-        .ad-rq-col-user { width: auto; }
-        /* As on User Accounts: wide enough for a whole number, with room for Windows' wider digits. */
-        .ad-rq-col-phone { width: 164px; font-variant-numeric: tabular-nums; }
-        .ad-rq-col-role { width: 150px; }
-        .ad-rq-col-when { width: 112px; }
-        .ad-rq-col-action { width: 340px; }
-        .ad-requests .ad-dt-scroll { container: ad-requests / inline-size; }
-        @container ad-requests (max-width: 899px) { .ad-req-table .ad-rq-col-role { display: none; } }
-        /* As on User Accounts: every column but User centred, heading and contents alike — the buttons, and a done
-           request's outcome, centred under their heading. The Mark done note form stays left-aligned, as forms read.
-           Tables only: on a phone each request is a card (below). */
-        @media (min-width: 721px) {
-          .ad-requests .ad-req-table :is(th, td):not(.ad-rq-col-user) { text-align: center; }
-          .ad-requests .ad-req-table td.ad-rq-col-action .ad-req-actions,
-          .ad-requests .ad-req-table td.ad-rq-col-action .ad-req-done { justify-content: center; }
-          .ad-requests .ad-req-table td.ad-rq-col-action .ad-req-confirm { text-align: left; }
-          .ad-requests .ad-dt-skeleton td:not(.ad-rq-col-user) span { margin-left: auto; margin-right: auto; }
-        }
         .ad-callout {
           flex: 0 0 auto; display: flex; align-items: flex-start; gap: 10px; margin-bottom: clamp(8px, 1.2vh, 12px);
           padding: clamp(8px, 1.1vh, 11px) 13px; border: 1px solid #D6DEE8; border-radius: 10px; background: #F3F6FA;
@@ -1144,7 +1058,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-fac .ad-dt-table th, .ad-fac .ad-dt-table td { white-space: normal; overflow-wrap: anywhere; }
         .ad-fac .ad-dt-name { white-space: normal; }
         @media (max-width: 1024px) { .ad-root.ad-root .ad-fac .ad-table { min-width: 0; } }
-        /* Phones and small tablets (the width the Audit Log and Password requests also turn into cards): each facility a
+        /* Phones and small tablets (the width the Audit Log also turns into cards): each facility a
            small card — the name, then its location and phone under it, View staff on the right — since four columns on
            a narrow screen squeeze words until they break letter by letter. */
         @media (max-width: 720px) {
@@ -1215,35 +1129,6 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           .ad-log td.ad-lg-col-subject .ad-log-ago { margin-top: 0; }
           .ad-log tr.ad-dt-skeleton td { flex: 1 1 100%; }
           .ad-log td.ad-empty { flex: 1 1 100%; padding: 14px 4px; }
-        }
-        .ad-rq-hint { margin-bottom: clamp(8px, 1.2vh, 12px); }
-        .ad-requests .ad-req-done { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-        .ad-requests .ad-req-done .ad-req-note { flex-basis: 100%; }
-        .ad-rq-by { flex-basis: 100%; font-size: 12.5px; color: #475467; }
-        /* Rows here may grow (no fit rule, unlike accounts), so a long name wraps rather than being cut. */
-        .ad-requests .ad-req-table td.ad-rq-col-user,
-        .ad-requests .ad-dt-name { white-space: normal; overflow-wrap: anywhere; }
-        .ad-requests .ad-req-confirm textarea {
-          border: 1px solid #D0D5DD; border-radius: 8px; box-shadow: 0 1px 2px rgba(16,24,40,.05);
-        }
-        .ad-requests .ad-req-confirm textarea:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(28,58,94,.12); }
-        /* Phones: each request a small card — the name, then number, role and when on one line, then the buttons. */
-        @media (max-width: 720px) {
-          .ad-requests .ad-req-table tr {
-            display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: 100%; padding: 11px 12px;
-            border-bottom: 1px solid var(--line);
-          }
-          .ad-requests .ad-req-table tr:last-child { border-bottom: 0; }
-          .ad-requests .ad-req-table td { width: auto; padding: 0; border: 0; }
-          .ad-requests .ad-req-table td.ad-rq-col-user,
-          .ad-requests .ad-req-table td.ad-rq-col-action,
-          .ad-requests .ad-req-table td.ad-empty { flex: 1 1 100%; }
-          .ad-requests .ad-req-table td.ad-empty { padding: 14px 4px; }
-          .ad-requests .ad-req-table .ad-rq-col-role { display: block; }
-          .ad-requests .ad-req-table td.ad-rq-col-when { color: var(--ink-muted); font-size: 12.5px; }
-          .ad-requests .ad-req-table td.ad-rq-col-when::before { content: "Requested · "; }
-          .ad-requests .ad-req-table td.ad-rq-col-action { margin-top: 5px; }
-          .ad-requests .ad-req-table tr.ad-dt-skeleton td { flex: 1 1 100%; }
         }
 
         /* A wider dialog than the suspend confirmation: this one holds a form,
@@ -1414,15 +1299,6 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         <nav className="ad-nav" onClick={() => setMobileMenuOpen(false)}>
           <NavButton view={VIEW.DASHBOARD} current={view} onSelect={navigateToView}><GridIcon /> Dashboard</NavButton>
           <NavButton view={VIEW.USERS} current={view} onSelect={navigateToView}><UsersIcon /> Manage Users</NavButton>
-          <NavButton view={VIEW.REQUESTS} current={view} onSelect={navigateToView}>
-            <KeyIcon />
-            <span className="ad-nav-text">
-              <span className="ad-nav-label">Password requests</span>
-              {badgeLabel(waitingRequests) && (
-                <span className="ad-nav-badge" aria-label={waitingBannerText(waitingRequests)}>{badgeLabel(waitingRequests)}</span>
-              )}
-            </span>
-          </NavButton>
           <NavButton view={VIEW.FACILITIES} current={view} onSelect={navigateToView}><HospitalIcon /> Facilities</NavButton>
           <NavButton view={VIEW.REPORTS} current={view} onSelect={navigateToView}><ChartIcon /> Reports</NavButton>
           <NavButton view={VIEW.AUDIT} current={view} onSelect={navigateToView}><LogIcon /> Audit Log</NavButton>
@@ -1442,14 +1318,10 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           </div>
           <div className="ad-top-right">
             <div className="ad-date"><CalendarIcon /> Today, {formatHeaderDate(today)}</div>
-            {/* Live since Business Rule 33 sends administrators PASSWORD_RESET_REQUESTED; that notice opens the page. */}
+            {/* An administrator is told when their own password or photo is reset or removed (Business Rules 31, 41). */}
             <NotificationBell
               notifications={bell.notifications} unreadCount={bell.unreadCount} connected={bell.connected}
               onMarkAllRead={bell.markAllRead}
-              onOpen={{
-                canOpen: (item) => item.type === PASSWORD_REQUEST_NOTIFICATION,
-                open: () => navigateToView(VIEW.REQUESTS),
-              }}
             />
             <AccountMenu user={user} onOpenSettings={() => navigateToView(VIEW.SETTINGS)} onSignOut={onSignOut} onUserUpdated={onUserUpdated} />
           </div>
@@ -1487,16 +1359,6 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
               onAccountsChanged={reloadUserCounts}
               banks={banks}
               hospitals={hospitals}
-              waitingRequests={waitingRequests}
-              onViewRequests={() => navigateToView(VIEW.REQUESTS)}
-            />
-          ) : view === VIEW.REQUESTS ? (
-            <PasswordRequestsView
-              user={user}
-              banks={banks}
-              hospitals={hospitals}
-              waitingRequests={waitingRequests}
-              onRequestsChanged={reloadWaitingRequests}
             />
           ) : view === VIEW.FACILITIES ? (
             <FacilitiesPage
@@ -1603,7 +1465,7 @@ function DashboardView({ counts, donorTrends, donationTrends, donorBloodGroups, 
  * User Accounts: create, edit, suspend and reactivate accounts. Search, filters, sort and paging go to the server
  * one page at a time (logic in lib/userAccounts.js); after a change the page is refetched, not patched.
  */
-function UserAccountsView({ user, initialQuery = null, onAccountsChanged, banks, hospitals, waitingRequests = 0, onViewRequests }) {
+function UserAccountsView({ user, initialQuery = null, onAccountsChanged, banks, hospitals }) {
   // Usually unfiltered; opened from a facility's "View staff", with that facility's filter already set.
   const [query, setQuery] = useState(() => initialQuery ?? initialUserAccountsState());
   // What is in the search box right now. It reaches `query` (and the server) only
@@ -1706,16 +1568,6 @@ function UserAccountsView({ user, initialQuery = null, onAccountsChanged, banks,
           <div className="ad-panel-title">All Accounts</div>
           <div className="ad-panel-head-right">
             {loadingPage && pageData && <div className="ad-muted ad-users-busy" role="status">Updating…</div>}
-            {/* Business Rule 33: someone is waiting for a call back about a forgotten password. In the header row
-                rather than a banner above the table, so it takes no height from the 13 rows that must fit. */}
-            <span role="status" className="ad-req-notice-slot">
-              {waitingBannerText(waitingRequests) && (
-                <button type="button" className="ad-req-notice" onClick={onViewRequests}>
-                  <span className="ad-req-notice-dot" aria-hidden="true" />
-                  {waitingBannerText(waitingRequests)} <span className="ad-req-notice-go">View requests →</span>
-                </button>
-              )}
-            </span>
             {/* The only way to create a staff or administrator account
                 without writing SQL — see Business Rule 14. */}
             <button type="button" className="ad-new" onClick={() => setCreatingAccount(true)}>
@@ -1914,7 +1766,7 @@ function UserAccountsView({ user, initialQuery = null, onAccountsChanged, banks,
  * and Account status (suspend / reactivate). Rules from lib/manageAccount.js; the server enforces each one again.
  */
 function ManageAccountDialog({
-  account: initialAccount, currentUserId, banks, hospitals, onClose, onChanged, focusSection = null,
+  account: initialAccount, currentUserId, banks, hospitals, onClose, onChanged,
 }) {
   const [account, setAccount] = useState(initialAccount);
   // Which confirmation is open inside the box ("reset" or "suspend"), and which write is running.
@@ -1928,7 +1780,6 @@ function ManageAccountDialog({
   const dialogRef = useRef(null);
   const confirmCancelRef = useRef(null);
   const copyRef = useRef(null);
-  const resetButtonRef = useRef(null);
 
   const options = manageAccountOptions(account, { currentUserId });
 
@@ -1940,15 +1791,8 @@ function ManageAccountDialog({
   }
 
   // Focus starts inside the box; Escape cancels an open confirmation first, then closes; Tab stays inside.
-  // Opened from Password requests (Business Rule 33), it starts at Reset password instead.
   useEffect(() => {
-    const start = focusSection === "password" ? resetButtonRef.current : null;
-    if (start) {
-      start.scrollIntoView({ block: "center" });
-      start.focus();
-    } else {
-      focusables(dialogRef.current)[0]?.focus();
-    }
+    focusables(dialogRef.current)[0]?.focus();
   }, []);
   useEffect(() => {
     if (confirming) confirmCancelRef.current?.focus();
@@ -2134,7 +1978,7 @@ function ManageAccountDialog({
                 <div className="ad-hint ad-manage-hint">{RESET_PASSWORD_HINT}</div>
                 <div>
                   <button
-                    type="button" className="ad-act ad-act--edit" disabled={Boolean(busy)} ref={resetButtonRef}
+                    type="button" className="ad-act ad-act--edit" disabled={Boolean(busy)}
                     onClick={() => { setActionError(null); setConfirming("reset"); }}
                   >
                     Reset password
@@ -2387,309 +2231,6 @@ function trapTab(event, root) {
     event.preventDefault();
     first.focus();
   }
-}
-
-/** Requests per page on the Password requests page. */
-const REQUEST_PAGE_SIZE = 10;
-/** The Password requests table's columns, each also a class (ad-rq-col-<name>) that sets its width. */
-const REQUEST_COLUMNS = ["user", "phone", "role", "when", "action"];
-
-/**
- * Password requests (Business Rule 33): who asked for help with a forgotten password. Waiting rows offer Call, Reset
- * password (the Manage box at its Password section) and Mark done; done rows say who handled each, when and how.
- */
-function PasswordRequestsView({ user, banks, hospitals, waitingRequests, onRequestsChanged }) {
-  const [status, setStatus] = useState("WAITING");
-  const [page, setPage] = useState(0);
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [managing, setManaging] = useState(null);
-  const returnFocusRef = useRef(null);
-
-  // Re-read on a filter or page change, after any action, and whenever the waiting count moves (the 30-second poll).
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    getPasswordResetRequests({ status, page, size: REQUEST_PAGE_SIZE })
-      .then((result) => {
-        if (cancelled) return;
-        // The last row of a later page was handled: step back rather than show an empty page.
-        if (result.content.length === 0 && page > 0) { setPage(page - 1); return; }
-        setData(result);
-        setLoadError(null);
-      })
-      .catch((err) => { if (!cancelled) setLoadError(err.message); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [status, page, reloadKey, waitingRequests]);
-
-  function refresh() {
-    setReloadKey((key) => key + 1);
-    onRequestsChanged?.();
-  }
-
-  function showStatus(next) {
-    setStatus(next);
-    setPage(0);
-    setData(null);
-  }
-
-  function openReset(request, event) {
-    returnFocusRef.current = event?.currentTarget ?? null;
-    setManaging(request.account);
-  }
-
-  function closeManage() {
-    setManaging(null);
-    returnFocusRef.current?.focus();
-  }
-
-  const rows = data?.content ?? [];
-  const waiting = status === "WAITING";
-
-  return (
-    <>
-      <div className="ad-panel ad-table-panel ad-dt ad-requests">
-        <div className="ad-panel-head">
-          <div className="ad-panel-title">{waiting ? "Waiting for a call back" : "Handled requests"}</div>
-          <div className="ad-panel-head-right">
-            {loading && data && <div className="ad-muted ad-users-busy" role="status">Updating…</div>}
-          </div>
-        </div>
-
-        <div className="ad-filters" role="group" aria-label="Show requests">
-          {[["WAITING", "Waiting"], ["DONE", "Done"]].map(([value, label]) => (
-            <button
-              key={value} type="button" className={`ad-filter${status === value ? " is-on" : ""}`}
-              aria-pressed={status === value} onClick={() => showStatus(value)}
-            >
-              {label}
-              {value === "WAITING" && <span className="ad-filter-count">{waitingRequests.toLocaleString("en-GB")}</span>}
-            </button>
-          ))}
-        </div>
-
-        {/* The one rule that keeps this safe (Business Rule 33), in a box rather than small grey print. */}
-        {waiting ? (
-          <div className="ad-callout" role="note">
-            <ShieldIcon />
-            <span>
-              Call the registered number, make sure you are speaking to the account holder, then reset the password.{" "}
-              <b>Never reset it for anyone calling from a different number.</b>
-            </span>
-          </div>
-        ) : (
-          <div className="ad-hint ad-rq-hint">Every request an administrator has handled, most recently handled first.</div>
-        )}
-
-        {/* No column sorting here: the server lists requests in one fixed order (Business Rule 33). */}
-        <div className="ad-table-scroll ad-dt-scroll">
-          <table className="ad-table ad-table--compact ad-dt-table ad-req-table">
-            <thead>
-              <tr>
-                <th className="ad-rq-col-user">User</th>
-                <th className="ad-rq-col-phone">Phone (registered)</th>
-                <th className="ad-rq-col-role">Role</th>
-                <th className="ad-rq-col-when">Requested</th>
-                <th className="ad-rq-col-action">{waiting ? "Action" : "Outcome"}</th>
-              </tr>
-            </thead>
-            <tbody className={loading && data ? "is-updating" : undefined} aria-busy={loading}>
-              {!data && loading && !loadError && Array.from({ length: 4 }, (_, index) => (
-                <tr key={index} className="ad-dt-skeleton" aria-hidden="true">
-                  {REQUEST_COLUMNS.map((column) => <td key={column} className={`ad-rq-col-${column}`}><span /></td>)}
-                </tr>
-              ))}
-              {loadError && (
-                <tr>
-                  <td colSpan={REQUEST_COLUMNS.length} className="ad-empty">
-                    <span className="ad-users-error">Could not load requests: {loadError}</span>{" "}
-                    <button type="button" className="ad-dt-btn" onClick={refresh}>Try again</button>
-                  </td>
-                </tr>
-              )}
-              {data && !loadError && rows.length === 0 && (
-                <tr>
-                  <td colSpan={REQUEST_COLUMNS.length} className="ad-empty ad-dt-empty">
-                    <span className="ad-dt-empty-icon" aria-hidden="true"><KeyIcon /></span>
-                    <span className="ad-dt-empty-title">
-                      {waiting ? "No password reset requests are waiting." : "No requests have been handled yet."}
-                    </span>
-                    {waiting && (
-                      <span className="ad-dt-empty-sub">
-                        When someone uses “Forgot password?” on the Sign in page, their request appears here.
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              )}
-              {!loadError && rows.map((request) => (
-                <PasswordRequestRow
-                  key={request.id} request={request} currentUserId={user.id}
-                  onReset={(event) => openReset(request, event)} onClosed={refresh}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {data && data.totalElements > 0 && (
-          <div className="ad-log-pager ad-dt-pager">
-            <span className="ad-log-page-label">{describeShowingRange(page, REQUEST_PAGE_SIZE, data.totalElements)}</span>
-            <div className="ad-log-nav">
-              <button
-                type="button" className="ad-dt-page"
-                disabled={!canGoToPreviousPage(page) || loading} onClick={() => setPage(page - 1)}
-              >
-                <ChevronIcon direction="left" /> Previous
-              </button>
-              <span className="ad-dt-page-of">{describePage(page, data.totalPages)}</span>
-              <button
-                type="button" className="ad-dt-page"
-                disabled={!canGoToNextPage(page, data.totalPages) || loading} onClick={() => setPage(page + 1)}
-              >
-                Next <ChevronIcon direction="right" />
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {managing && (
-        <ManageAccountDialog
-          account={managing}
-          currentUserId={user.id}
-          banks={banks}
-          hospitals={hospitals}
-          focusSection="password"
-          onClose={closeManage}
-          // A reset closes the request on the server, so the row leaves the Waiting list.
-          onChanged={refresh}
-        />
-      )}
-    </>
-  );
-}
-
-/** One request row: its actions while waiting (Mark done opens inline with an optional note), its outcome once done. */
-function PasswordRequestRow({ request, currentUserId, onReset, onClosed }) {
-  const [confirming, setConfirming] = useState(false);
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const noteRef = useRef(null);
-  const markDoneRef = useRef(null);
-
-  const actions = requestActions(request, currentUserId);
-  const account = request.account;
-  const problem = noteProblem(note);
-
-  useEffect(() => {
-    if (confirming) noteRef.current?.focus();
-  }, [confirming]);
-
-  function cancel() {
-    setConfirming(false);
-    setNote("");
-    setError(null);
-    setTimeout(() => markDoneRef.current?.focus(), 0);
-  }
-
-  async function markDone() {
-    if (problem || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await closePasswordResetRequest(request.id, note.trim() || null);
-      onClosed();
-    } catch (err) {
-      // Already handled by someone else (409): the list is re-read so the row moves on.
-      setError(err.fieldErrors?.note ?? err.message);
-      if (err.status === 409) onClosed();
-      setBusy(false);
-    }
-  }
-
-  return (
-    <tr className="ad-dt-row">
-      <td className="ad-rq-col-user">
-        <div className="ad-user">
-          <Avatar
-            userId={account.id} version={account.avatarVersion} name={account.fullName}
-            className={`ad-user-av ad-av-${roleTone(account.role)}`}
-          />
-          <span className="ad-user-name ad-dt-name" title={account.email ?? undefined}>{account.fullName}</span>
-          {account.id === currentUserId && <span className="ad-you">You</span>}
-        </div>
-      </td>
-      <td className="ad-rq-col-phone">{formatPhoneForDisplay(account.phone)}</td>
-      <td className="ad-rq-col-role">
-        <span className={`ad-pill ${rolePill(account.role)}`}>{ROLE_LABEL[account.role] ?? account.role}</span>
-      </td>
-      <td className="ad-rq-col-when" title={formatDateTime(request.requestedAt)}>{formatRelativeTime(request.requestedAt)}</td>
-      <td className="ad-rq-col-action">
-        {request.status === "DONE" ? (
-          <div className="ad-req-done">
-            {/* What happened as a badge, then who and when, quieter. */}
-            <span className={`ad-status ad-status--${request.resolution === "RESET" ? "reset" : "closed"}`}>
-              {resolutionLabel(request.resolution)}
-            </span>
-            <span className="ad-rq-by">by {request.handledByName} · {formatDateTime(request.handledAt)}</span>
-            {request.note && <div className="ad-req-note">“{request.note}”</div>}
-          </div>
-        ) : confirming ? (
-          <div className="ad-req-confirm" role="group" aria-label={`Mark the request from ${account.fullName} done`}>
-            <label className="ad-hint" htmlFor={`ad-req-note-${request.id}`}>
-              Close without a reset. Note (optional), e.g. why:
-            </label>
-            <textarea
-              id={`ad-req-note-${request.id}`} ref={noteRef} value={note} rows={2}
-              aria-invalid={Boolean(problem)} onChange={(e) => setNote(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); cancel(); } }}
-            />
-            <div className="ad-req-confirm-row">
-              <span className={problem ? "ad-err" : "ad-hint"}>{problem ?? `${note.length}/${MAX_NOTE_LENGTH}`}</span>
-              <div className="ad-req-actions">
-                <button type="button" className="ad-dt-btn" onClick={cancel} disabled={busy}>Cancel</button>
-                <button
-                  type="button" className="ad-dt-btn ad-dt-btn--primary" onClick={markDone}
-                  disabled={busy || Boolean(problem)}
-                >
-                  {busy ? "Saving…" : "Mark done"}
-                </button>
-              </div>
-            </div>
-            {error && <div className="ad-err" role="alert">{error}</div>}
-          </div>
-        ) : (
-          // Call first (it comes first in the job), Reset password the main action, Mark done the quiet way out.
-          <div className="ad-req-actions">
-            {actions.canCall && (
-              <a
-                className="ad-dt-btn ad-dt-btn--call" href={telHref(account.phone)}
-                aria-label={`Call ${account.fullName} on ${account.phone}`}
-              >
-                <PhoneIcon /> Call
-              </a>
-            )}
-            {actions.canReset && (
-              <button type="button" className="ad-dt-btn ad-dt-btn--primary" onClick={onReset}>
-                <KeyIcon /> Reset password
-              </button>
-            )}
-            {actions.canMarkDone && (
-              <button type="button" className="ad-dt-btn" ref={markDoneRef} onClick={() => setConfirming(true)}>
-                Mark done
-              </button>
-            )}
-            {actions.ownRequest && <span className="ad-req-own">{OWN_REQUEST_NOTE}</span>}
-          </div>
-        )}
-      </td>
-    </tr>
-  );
 }
 
 /**

@@ -7,8 +7,9 @@ import BloodBankPortal from './pages/BloodBankPortal.jsx';
 import HospitalPortal from './pages/HospitalPortal.jsx';
 import AdminConsole from './pages/AdminConsole.jsx';
 import SetOwnPassword from './pages/SetOwnPassword.jsx';
+import MakeRecoveryKey from './pages/MakeRecoveryKey.jsx';
 import { SESSION_ENDED_EVENT, clearSession, getUser, isSignedIn, updateSessionUser } from './auth/session.js';
-import { mustChangePassword } from './lib/passwordChange.js';
+import { gateScreen } from './lib/recoveryKeyGate.js';
 import { getMyAccount } from './api/account.js';
 import { avatarCache } from './api/avatars.js';
 import { useIdleSession } from './lib/useIdleSession.js';
@@ -19,14 +20,14 @@ import { useIdleSession } from './lib/useIdleSession.js';
    it looks the same for everyone, and a signed-in person who clicks Login or Register goes on to their portal. */
 
 /**
- * Reads the current screen from the hash: empty is the landing page, '#register' register, '#forgot' the
- * "Forgot password?" form (Business Rule 33), '#recover' the recovery key form (Business Rule 46), '#dashboard' the
- * signed-in portal, anything else login (a signed-in person sees their portal on any screen but the landing page).
+ * Reads the current screen from the hash: empty is the landing page, '#register' register, '#forgot' and '#recover'
+ * "Forgot password?", the recovery key form (Business Rule 46), '#dashboard' the signed-in portal, anything else
+ * login (a signed-in person sees their portal on any screen but the landing page).
  */
 function readRoute() {
   if (window.location.hash === '#register') return 'register';
   if (window.location.hash === '#forgot') return 'forgot';
-  // Business Rule 46: a donor setting a new password with their recovery key.
+  // Business Rule 46: anyone setting a new password with their recovery key (the address an older link may use).
   if (window.location.hash === '#recover') return 'recover';
   if (window.location.hash === '' || window.location.hash === '#') return 'landing';
   if (window.location.hash === '#dashboard') return 'dashboard';
@@ -41,6 +42,10 @@ export default function App() {
 
   // Why the server ended the last session, shown on Sign in until the next sign-in (Business Rule 32).
   const [signInNotice, setSignInNotice] = useState(null);
+
+  // The password just chosen on "Set your own password", held in memory only and only until the recovery key screen
+  // uses it, so that screen need not ask for it again (Business Rule 46). Never stored.
+  const [chosenPassword, setChosenPassword] = useState(null);
 
   // Business Rule 47: 10 minutes without activity signs out, for every role, straight to the landing page with no
   // message (the project owner's choice: whoever comes back just signs in again).
@@ -61,6 +66,7 @@ export default function App() {
     const onSessionEnded = (event) => {
       const message = event.detail?.message ?? null;
       avatarCache.clear();
+      setChosenPassword(null);
       setUser(null);
       setSignInNotice(message);
       window.location.hash = message ? '#login' : '';
@@ -91,6 +97,7 @@ export default function App() {
     // Photos seen in this session are not kept for whoever signs in next on this browser (Business Rule 41).
     avatarCache.clear();
     setSignInNotice(null);
+    setChosenPassword(null);
     setUser(null);
     window.location.hash = next;
   }
@@ -106,13 +113,18 @@ export default function App() {
 
   // Once a portal opens, reads the account once so a photo, name or email changed elsewhere (another device, or an
   // administrator removing the photo, Business Rule 41) shows here; the stored session only has the sign-in copy.
-  const portalOpen = Boolean(user) && !mustChangePassword(user) && route !== 'landing';
+  const screen = gateScreen(user);
+  const portalOpen = Boolean(user) && screen === 'portal' && route !== 'landing';
   useEffect(() => {
     if (!portalOpen) return undefined;
     let live = true;
     getMyAccount()
       .then((account) => {
-        if (live) handleUserUpdated({ fullName: account.fullName, email: account.email, avatarVersion: account.avatarVersion });
+        if (live) handleUserUpdated({
+          fullName: account.fullName, email: account.email, avatarVersion: account.avatarVersion,
+          // A session stored before Business Rule 46 reached every role has no flag; the account brings it.
+          recoveryKeyRequired: Boolean(account.recoveryKeyRequired),
+        });
       })
       .catch(() => {});
     return () => { live = false; };
@@ -125,11 +137,32 @@ export default function App() {
   }
 
   // Business Rule 27: a temporary password must be replaced before any portal opens (the server refuses the rest).
-  if (user && mustChangePassword(user)) {
+  if (user && screen === 'password') {
     return (
       <SetOwnPassword
         user={user}
-        onPasswordChanged={() => handleUserUpdated({ mustChangePassword: false })}
+        onPasswordChanged={(auth, newPassword) => {
+          setChosenPassword(newPassword);
+          handleUserUpdated({
+            mustChangePassword: false,
+            recoveryKeyRequired: Boolean(auth?.user?.recoveryKeyRequired ?? user.recoveryKeyRequired),
+          });
+        }}
+        onSignOut={handleSignOut}
+      />
+    );
+  }
+
+  // Business Rule 46: an account with no recovery key makes one next, before any portal (the server refuses the rest).
+  if (user && screen === 'recoveryKey') {
+    return (
+      <MakeRecoveryKey
+        user={user}
+        chosenPassword={chosenPassword}
+        onKeySaved={() => {
+          setChosenPassword(null);
+          handleUserUpdated({ recoveryKeyRequired: false });
+        }}
         onSignOut={handleSignOut}
       />
     );

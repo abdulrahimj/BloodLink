@@ -5,9 +5,9 @@ import { endSession } from "../auth/session.js";
 import RecoveryKeyCard from "./RecoveryKeyCard.jsx";
 
 /**
- * The box that opens in Profile Settings once a donor's password is changed (Business Rule 46): their new recovery key,
- * shown but not yet saved, so the earlier key still works. Save unlocks only once the key is copied or downloaded
- * (RecoveryKeyCard's requireCopy) and stores it, replacing the earlier key. Then the box says the password has been
+ * The box that opens in Profile Settings once a password is changed, for every role (Business Rule 46): the new
+ * recovery key, shown but not yet saved, so the earlier key still works. Save unlocks only once the key is copied or
+ * downloaded (RecoveryKeyCard's requireCopy) and stores it, replacing the earlier key. Then the box says the password has been
  * changed and every device signed out, and its OK signs this device out too, to the landing page, so the next sign-in
  * uses the new password (the project owner's choice). There is no Cancel, and Escape or the backdrop does not close
  * it. Tab stays inside.

@@ -50,7 +50,6 @@ import tools.jackson.databind.ObjectMapper;
 @SpringBootTest(properties = {
     "bloodlink.rate-limit.sign-in.phone.max-failures=3",
     "bloodlink.rate-limit.sign-in.address.max-failures=30",
-    "bloodlink.rate-limit.password-reset.max-requests=10",
     "bloodlink.rate-limit.registration.max-accounts=10"
 })
 @AutoConfigureMockMvc
@@ -260,37 +259,7 @@ class RateLimitIT {
         login(donor.getPhone(), PASSWORD, crowded).andExpect(status().isOk());
     }
 
-    // ---------- Rule 3: "Forgot password?" per address ----------
-
-    @Test
-    void theEleventhForgotPasswordRequestInAnHourIsRefused() throws Exception {
-        String address = uniqueAddress();
-        for (int i = 0; i < 10; i++) {
-            forgot(uniquePhone(), address).andExpect(status().isAccepted());
-        }
-
-        forgot(uniquePhone(), address)
-            .andExpect(status().isTooManyRequests())
-            .andExpect(header().string("Retry-After", "3600"))
-            .andExpect(jsonPath("$.message").value("Too many attempts. Please wait 60 minutes and try again."));
-
-        forgot(uniquePhone(), uniqueAddress()).andExpect(status().isAccepted());
-
-        clock.advance(Duration.ofHours(1));
-        forgot(uniquePhone(), address).andExpect(status().isAccepted());
-    }
-
-    @Test
-    void aFakedForwardedHeaderIsIgnoredUnlessTrusted() throws Exception {
-        String address = uniqueAddress();
-        for (int i = 0; i < 10; i++) {
-            forgot(uniquePhone(), address, "8.8.8." + i).andExpect(status().isAccepted());
-        }
-
-        forgot(uniquePhone(), address, "9.9.9.9").andExpect(status().isTooManyRequests());
-    }
-
-    // ---------- Rule 4: registration per address ----------
+    // ---------- Rule 3: registration per address ----------
 
     @Test
     void theEleventhNewAccountFromOneAddressIsRefusedAndAClashIsNotCounted() throws Exception {
@@ -311,7 +280,18 @@ class RateLimitIT {
         register(next, uniqueAddress()).andExpect(status().isCreated());
     }
 
-    // ---------- Rule 6: an administrator's reset ----------
+    @Test
+    void aFakedForwardedHeaderIsIgnoredUnlessTrusted() throws Exception {
+        // Proxy headers are not trusted by default, so a visitor writing a new X-Forwarded-For each time is still one address.
+        String address = uniqueAddress();
+        for (int i = 0; i < 10; i++) {
+            register(uniquePhone(), address, "8.8.8." + i).andExpect(status().isCreated());
+        }
+
+        register(uniquePhone(), address, "9.9.9.9").andExpect(status().isTooManyRequests());
+    }
+
+    // ---------- Rule 4: an administrator's reset ----------
 
     @Test
     void anAdministratorsResetClearsTheLock() throws Exception {
@@ -348,7 +328,7 @@ class RateLimitIT {
         login(donor.getPhone(), WRONG, address).andExpect(status().isTooManyRequests());
     }
 
-    // ---------- Rule 7: the audit log ----------
+    // ---------- Rule 5: the audit log ----------
 
     @Test
     void oneLockIsExactlyOneEntryPointingAtTheAccountWithNoActor() throws Exception {
@@ -437,22 +417,20 @@ class RateLimitIT {
                 java.util.Map.of("phone", phone, "recoveryKey", key, "newPassword", "Fresh-start-Makeni-2027"))));
     }
 
-    private ResultActions forgot(String phone, String address, String... forwardedFor) throws Exception {
-        MockHttpServletRequestBuilder request = from(address, post("/api/auth/password-reset-requests"))
+    private ResultActions register(String phone, String address, String... forwardedFor) throws Exception {
+        MockHttpServletRequestBuilder request = from(address, post("/api/auth/register"))
             .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"phone\": \"" + phone + "\"}");
+            .content(registrationBody(phone));
         for (String value : forwardedFor) {
             request.header("X-Forwarded-For", value);
         }
         return mockMvc.perform(request);
     }
 
-    private ResultActions register(String phone, String address) throws Exception {
-        return mockMvc.perform(from(address, post("/api/auth/register"))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"fullName\": \"Aminata Sesay\", \"phone\": \"" + phone + "\", \"email\": null"
+    private static String registrationBody(String phone) {
+        return "{\"fullName\": \"Aminata Sesay\", \"phone\": \"" + phone + "\", \"email\": null"
                 + ", \"dateOfBirth\": \"1998-03-12\", \"gender\": \"FEMALE\", \"bloodType\": \"O+\""
-                + ", \"address\": \"Wusum, Makeni\", \"password\": \"" + PASSWORD + "\", \"acceptedTerms\": true}"));
+                + ", \"address\": \"Wusum, Makeni\", \"password\": \"" + PASSWORD + "\", \"acceptedTerms\": true}";
     }
 
     private static MockHttpServletRequestBuilder from(String address, MockHttpServletRequestBuilder request) {

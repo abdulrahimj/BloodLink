@@ -18,6 +18,7 @@ import com.bloodlink.domain.enums.AuditAction;
 import com.bloodlink.domain.enums.Role;
 import com.bloodlink.notification.NotificationService;
 import com.bloodlink.repository.UserAvatarRepository;
+import com.bloodlink.security.RecoveryKeyPolicy;
 import com.bloodlink.repository.UserRepository;
 import com.bloodlink.security.AuthenticatedUser;
 import com.bloodlink.web.error.ConflictException;
@@ -41,6 +42,7 @@ public class AvatarService {
     private final NotificationService notificationService;
     private final Clock clock;
     private final boolean uploadsEnabled;
+    private final RecoveryKeyPolicy recoveryKeyPolicy;
 
     AvatarService(
         UserRepository userRepository,
@@ -48,8 +50,10 @@ public class AvatarService {
         AuditLogService auditLogService,
         NotificationService notificationService,
         Clock clock,
-        @Value("${bloodlink.avatars.uploads-enabled:true}") boolean uploadsEnabled
+        @Value("${bloodlink.avatars.uploads-enabled:true}") boolean uploadsEnabled,
+        RecoveryKeyPolicy recoveryKeyPolicy
     ) {
+        this.recoveryKeyPolicy = recoveryKeyPolicy;
         this.userRepository = userRepository;
         this.avatarRepository = avatarRepository;
         this.auditLogService = auditLogService;
@@ -83,7 +87,7 @@ public class AvatarService {
             () -> avatarRepository.save(new UserAvatar(userId, jpeg, at))
         );
         user.setAvatarUpdatedAt(at);
-        return AccountResponse.from(user, uploadsEnabled);
+        return AccountResponse.from(user, uploadsEnabled, recoveryKeyPolicy.isRequiredFor(user));
     }
 
     /** Removes the caller's own photo. Allowed even with uploads turned off; with no photo, nothing changes. */
@@ -91,7 +95,7 @@ public class AvatarService {
     public AccountResponse removeMine(UUID userId) {
         User user = lock(userId);
         deletePhoto(user);
-        return AccountResponse.from(user, uploadsEnabled);
+        return AccountResponse.from(user, uploadsEnabled, recoveryKeyPolicy.isRequiredFor(user));
     }
 
     /**

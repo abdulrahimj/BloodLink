@@ -38,7 +38,8 @@ public enum AuditAction {
     ADMIN_PASSWORD_RESET,
 
     /** An administrator closed a password reset request without resetting the password (Business Rule 33, V30).
-     *  Its subject is the account that asked. */
+     *  Its subject is the account that asked. No longer written since the requests were retired (V43); kept for
+     *  the entries already in the log, which is append-only. */
     PASSWORD_REQUEST_CLOSED,
 
     /** Failed sign-ins locked a phone number (Business Rule 34, V31). The system did it, so it has no actor;

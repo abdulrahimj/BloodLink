@@ -39,7 +39,7 @@ const TYPE_TONE = {
   DONATION_BOOKING_REMINDER: 'var(--amber)',
   PASSWORD_RESET_BY_ADMIN: 'var(--red)',
   AVATAR_REMOVED_BY_ADMIN: 'var(--navy)', // Business Rule 41: informational, nothing to act on
-  PASSWORD_RESET_REQUESTED: 'var(--amber)',
+  PASSWORD_RESET_REQUESTED: 'var(--amber)', // older notices only: the call-back request (Business Rule 33) is gone
 };
 
 /**

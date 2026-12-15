@@ -27,6 +27,7 @@ import com.bloodlink.domain.enums.Role;
 import com.bloodlink.repository.UserRepository;
 import com.bloodlink.security.JwtService;
 import com.bloodlink.security.PasswordChangedEvent;
+import com.bloodlink.security.RecoveryKeyPolicy;
 import com.bloodlink.web.error.ConflictException;
 import com.bloodlink.web.error.IncorrectCurrentPasswordException;
 import com.bloodlink.web.error.InvalidFieldException;
@@ -61,6 +62,8 @@ public class AccountService {
     private final AuditLogService auditLogService;
     /** Whether new profile photos are accepted (Business Rule 41), reported to Profile Settings with the account. */
     private final boolean photoUploadsEnabled;
+    /** Whether this account must still make a recovery key (Business Rule 46), reported with the account. */
+    private final RecoveryKeyPolicy recoveryKeyPolicy;
 
     AccountService(
         UserRepository userRepository,
@@ -68,8 +71,10 @@ public class AccountService {
         JwtService jwtService,
         ApplicationEventPublisher eventPublisher,
         AuditLogService auditLogService,
-        @Value("${bloodlink.avatars.uploads-enabled:true}") boolean photoUploadsEnabled
+        @Value("${bloodlink.avatars.uploads-enabled:true}") boolean photoUploadsEnabled,
+        RecoveryKeyPolicy recoveryKeyPolicy
     ) {
+        this.recoveryKeyPolicy = recoveryKeyPolicy;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -80,7 +85,7 @@ public class AccountService {
 
     /** The account as Profile Settings shows it, with this server's photo-upload setting. */
     public AccountResponse response(User user) {
-        return AccountResponse.from(user, photoUploadsEnabled);
+        return AccountResponse.from(user, photoUploadsEnabled, recoveryKeyPolicy.isRequiredFor(user));
     }
 
     /** The caller's own account, for the Profile Settings screen. */
@@ -97,7 +102,7 @@ public class AccountService {
     @Transactional(readOnly = true)
     public AuthResponse renewSession(UUID userId) {
         User user = load(userId);
-        return AuthResponse.of(jwtService.issueToken(user), jwtService.getExpirySeconds(), user);
+        return AuthResponse.of(jwtService.issueToken(user), jwtService.getExpirySeconds(), user, recoveryKeyPolicy.isRequiredFor(user));
     }
 
     /**
@@ -185,7 +190,8 @@ public class AccountService {
         eventPublisher.publishEvent(new PasswordChangedEvent(saved.getId(), changedAt));
 
         // Issued at the change's own time, so it is never judged older than it.
-        return AuthResponse.of(jwtService.issueToken(saved, changedAt), jwtService.getExpirySeconds(), saved);
+        return AuthResponse.of(jwtService.issueToken(saved, changedAt), jwtService.getExpirySeconds(), saved,
+            recoveryKeyPolicy.isRequiredFor(saved));
     }
 
     /**

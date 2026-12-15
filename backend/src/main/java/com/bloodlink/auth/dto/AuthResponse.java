@@ -32,21 +32,28 @@ public record AuthResponse(
          * shows only the "Set your own password" screen, and the server refuses everything else. */
         boolean mustChangePassword,
         /** The profile photo's version (Business Rule 41), null when there is none: the header shows it at once. */
-        Long avatarVersion
+        Long avatarVersion,
+        /** True while the account has no recovery key (Business Rule 46): once its password is its own, the frontend
+         * shows only the "Make your recovery key" screen, and the server refuses everything else. */
+        boolean recoveryKeyRequired
     ) {
-        static UserSummary from(User user) {
+        static UserSummary from(User user, boolean recoveryKeyRequired) {
             return new UserSummary(
                 user.getId(), user.getFullName(), user.getEmail(), user.getPhone(), user.getRole(),
                 user.getBloodBank() == null ? null : user.getBloodBank().getId(),
                 user.getHospital() == null ? null : user.getHospital().getId(),
                 user.isMustChangePassword(),
-                user.avatarVersion()
+                user.avatarVersion(),
+                recoveryKeyRequired
             );
         }
     }
 
-    /** Standard bearer-token envelope; expiresIn is in seconds. */
-    public static AuthResponse of(String token, long expiresInSeconds, User user) {
-        return new AuthResponse(token, "Bearer", expiresInSeconds, UserSummary.from(user));
+    /**
+     * Standard bearer-token envelope; expiresIn is in seconds. recoveryKeyRequired comes from RecoveryKeyPolicy, which
+     * knows whether the rule is switched on.
+     */
+    public static AuthResponse of(String token, long expiresInSeconds, User user, boolean recoveryKeyRequired) {
+        return new AuthResponse(token, "Bearer", expiresInSeconds, UserSummary.from(user, recoveryKeyRequired));
     }
 }

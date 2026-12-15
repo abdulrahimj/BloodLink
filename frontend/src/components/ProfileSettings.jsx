@@ -380,13 +380,12 @@ function CurrentPhone({ phone }) {
 /**
  * Change password: current password first (so an open session can't lock the owner out), then the new one twice.
  * A wrong current password is a field 401 that keeps the session; the confirm field is checked only here.
- * For a donor, a changed password also brings a new recovery key (Business Rule 46): shown in a box straight away,
+ * A changed password also brings a new recovery key, for every role (Business Rule 46): shown in a box straight away,
  * saved only once it is copied or downloaded.
  */
 function PasswordSection({ account }) {
   // Business Rule 46: the new key waiting in its box ({ recoveryKey, expiresAt, proof }); saving it ends in a sign-out.
   const [keyDraft, setKeyDraft] = useState(null);
-  const isDonor = account?.role === "DONOR";
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   // Empty on every visit, as the phone change's boxes are.
@@ -431,14 +430,12 @@ function PasswordSection({ account }) {
       setNewPassword("");
       setConfirmPassword("");
       setChanged(true);
-      if (isDonor) {
-        // A donor's new recovery key, asked for with the password just chosen (now the current one); nothing is
-        // saved until they copy or download it and press Save in the box. The password stays changed either way.
-        try {
-          setKeyDraft(await draftMyRecoveryKey({ currentPassword: chosenPassword }));
-        } catch {
-          setError("Your password was changed, but a new recovery key couldn't be made. Your old key still works.");
-        }
+      // The new recovery key, asked for with the password just chosen (now the current one); nothing is saved until
+      // they copy or download it and press Save in the box. The password stays changed either way.
+      try {
+        setKeyDraft(await draftMyRecoveryKey({ currentPassword: chosenPassword }));
+      } catch {
+        setError("Your password was changed, but a new recovery key couldn't be made. Your old key still works.");
       }
     } catch (err) {
       setError(bannerFor(err, ["currentPassword", "newPassword", "confirmPassword"]));
@@ -494,12 +491,8 @@ function PasswordSection({ account }) {
         <div className="ps-actions">
           <FooterStatus
             error={error}
-            ok={changed
-              // A donor is signed out here too once their new recovery key is saved (Business Rule 46).
-              ? (isDonor
-                ? "Password changed. Save your new recovery key, then sign in again with your new password."
-                : "Password changed. You stay signed in here; other devices must sign in again.")
-              : null}
+            // This device is signed out too once the new recovery key is saved (Business Rule 46).
+            ok={changed ? "Password changed. Save your new recovery key, then sign in again with your new password." : null}
             note=""
           />
           <button type="submit" className="ps-btn" disabled={saving || !meetsPasswordRule(newPassword)}>
