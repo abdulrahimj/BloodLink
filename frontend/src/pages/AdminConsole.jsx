@@ -1225,7 +1225,9 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           flex: 0 0 auto; width: 32px; height: 32px; border-radius: 7px; cursor: pointer;
           background: #FFF; border: 1.5px solid var(--line); color: #3A3A3A; font-size: 20px; line-height: 1;
         }
-        .ad-manage-x:hover { background: #F6F7F8; border-color: #C9CDD3; }
+        .ad-manage-x:hover:not(:disabled) { background: #F6F7F8; border-color: #C9CDD3; }
+        /* Locked while a temporary password is on screen and not yet copied. */
+        .ad-manage-x:disabled { opacity: .45; cursor: not-allowed; }
         .ad-manage-x:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
         .ad-manage-section {
           border-top: 1px solid var(--line); padding-top: clamp(9px, 1.3vh, 14px);
@@ -1779,15 +1781,21 @@ function ManageAccountDialog({
   const [temporaryPassword, setTemporaryPassword] = useState(null);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
+  // Whether the temporary password has been copied at least once (Copy, a hand copy, or a refused Copy, after which the
+  // box asks for a hand copy). Until then the box cannot be closed, as on the Account created box (December 2026, the
+  // project owner's request): × and Escape do nothing and "I have saved the password" is disabled.
+  const [kept, setKept] = useState(false);
+  const mustCopy = Boolean(temporaryPassword) && !kept;
   const dialogRef = useRef(null);
   const confirmCancelRef = useRef(null);
   const copyRef = useRef(null);
 
   const options = manageAccountOptions(account, { currentUserId });
 
-  /** Closes the box, clearing the temporary password first; never while a write is running. */
+  /** Closes the box, clearing the temporary password first; never while a write is running, nor while a temporary
+   *  password is on screen and not yet copied. */
   function close() {
-    if (busy) return;
+    if (busy || mustCopy) return;
     setTemporaryPassword(null);
     onClose();
   }
@@ -1827,6 +1835,7 @@ function ManageAccountDialog({
     try {
       const result = await resetUserPassword(account.id);
       setConfirming(null);
+      setKept(false);
       setTemporaryPassword(result.temporaryPassword);
       applied(result.account);
     } catch (err) {
@@ -1870,10 +1879,13 @@ function ManageAccountDialog({
     try {
       await navigator.clipboard.writeText(temporaryPassword);
       setCopied(true);
+      setKept(true);
       setCopyFailed(false);
       setTimeout(() => setCopied(false), 2500);
     } catch {
+      // Refused: the box asks for a hand copy, so it must not stay locked shut.
       setCopyFailed(true);
+      setKept(true);
     }
   }
 
@@ -1904,7 +1916,10 @@ function ManageAccountDialog({
               <span className={`ad-badge ad-b-${account.status.toLowerCase()}`}>{statusLabel(account.status)}</span>
             </div>
           </div>
-          <button type="button" className="ad-manage-x" aria-label={`Close Manage ${account.fullName}`} onClick={close}>
+          <button
+            type="button" className="ad-manage-x" aria-label={`Close Manage ${account.fullName}`} onClick={close}
+            disabled={mustCopy} title={mustCopy ? "Copy the temporary password first." : undefined}
+          >
             ×
           </button>
         </div>
@@ -1957,7 +1972,7 @@ function ManageAccountDialog({
               <div className="ad-cred">
                 <div className="ad-cred-label">Temporary password</div>
                 <div className="ad-cred-row">
-                  <span className="ad-cred-value ad-cred-value--big">{temporaryPassword}</span>
+                  <span className="ad-cred-value ad-cred-value--big" onCopy={() => setKept(true)}>{temporaryPassword}</span>
                   <button
                     type="button" ref={copyRef} className={`ad-copy${copied ? " ad-copy--done" : ""}`}
                     aria-label="Copy the temporary password" onClick={copyPassword}
@@ -1969,6 +1984,15 @@ function ManageAccountDialog({
                   <span className="ad-err">Could not copy automatically — select the password above and copy it.</span>
                 )}
                 <div className="ad-warn">{TEMPORARY_PASSWORD_NOTE}</div>
+                <div className="ad-dialog-actions">
+                  {!kept && <span className="ad-hint" id="ad-manage-copy-first">Copy the password to continue.</span>}
+                  <button
+                    type="button" className="ad-dialog-confirm ad-dialog-confirm--go" onClick={close} disabled={!kept}
+                    aria-describedby={kept ? undefined : "ad-manage-copy-first"}
+                  >
+                    I have saved the password
+                  </button>
+                </div>
               </div>
             ) : confirming === "reset" ? (
               <InlineConfirmation

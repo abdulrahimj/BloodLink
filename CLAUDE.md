@@ -1708,7 +1708,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
     - **Frontend (Admin Console › All Accounts):** the Action column has one "Manage" button (the name opens it too),
       opening `ManageAccountDialog` with three sections: **Details** (Business Rule 17's phone and facility, "Save
       changes"), **Password** ("Reset password", a confirmation naming the account, then the temporary password shown
-      once, large, with Copy and "Give this to the user. It will not be shown again."; cleared when the box closes)
+      once, large, with Copy and "Give this to the user. It will not be shown again."; cleared when the box closes. As on
+      Business Rule 14's Account created box, the box cannot be closed until the password is copied: "I have saved the
+      password" under it is disabled, with "Copy the password to continue.", and × and Escape do nothing; Copy, a hand
+      copy or a refused Copy unlocks all three, December 2026)
       and **Account status** (Suspend, confirmed, or Reactivate; a red band). On your own row the box shows your phone
       and a note pointing to Profile Settings for your phone number and password, with no reset or suspend (`lib/manageAccount.js`, tested). Suspend is
       never disabled in advance: the last-active-administrator rule (Business Rule 17) is the server's alone and cannot
