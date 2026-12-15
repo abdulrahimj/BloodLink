@@ -132,28 +132,6 @@ export default function BloodLinkLanding() {
           align-items: center;
           justify-content: center;
         }
-        /* blurred room photo / gradient stand-in */
-        .bl-art-room {
-          position: absolute;
-          right: 2%;
-          top: 50%;
-          transform: translateY(-50%);
-          width: 74%;
-          aspect-ratio: 1 / 1;
-          max-height: 96%;
-          border-radius: 50%;
-          overflow: hidden;
-          filter: blur(2px);
-          opacity: .85;
-        }
-        .bl-art-room img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .bl-art-room--fallback {
-          background:
-            radial-gradient(circle at 30% 25%, #FFFFFF 0%, rgba(255,255,255,0) 55%),
-            radial-gradient(circle at 72% 68%, #DCE7F2 0%, rgba(220,231,242,0) 60%),
-            linear-gradient(160deg, #EEF3F8 0%, #DCE4ED 55%, #CFDAE6 100%);
-          filter: blur(6px);
-        }
         /* the red arc sweep */
         .bl-art-arc { position: absolute; inset: 0; width: 100%; height: 100%; }
         /* the bag itself */
@@ -252,9 +230,6 @@ export default function BloodLinkLanding() {
           </div>
 
           <div className="bl-art">
-            {/* soft blurred clinic backdrop behind the bag */}
-            <div className="bl-art-room bl-art-room--fallback" aria-hidden="true" />
-
             {/* red arc + ECG heart watermark */}
             <svg className="bl-art-arc" viewBox="0 0 470 470" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
               <g opacity="0.55">
@@ -332,60 +307,231 @@ function Logo() {
   );
 }
 
-/* Hero artwork — blood bag, drawn as vector so it stays sharp at any size. */
-function BloodBagArt() {
-  const widths = [2, 1, 3, 1, 1, 2, 4, 1, 2, 1, 3, 2, 1, 1, 3, 1, 2, 2];
-  let cursor = 0;
-  const bars = widths.map((w, i) => {
-    const bar = <rect key={i} x={cursor} y={0} width={w} height={15} fill="#141414" />;
-    cursor += w + 2;
-    return bar;
-  });
+/* Hero artwork — a whole blood unit, drawn as vector so it stays sharp at any size. Redrawn in December 2026 (the project
+   owner's request) to look like a real bag: translucent PVC film with a welded seam, two outlet ports with twist-off caps,
+   the donor tubing with its segment seals, a hanger slot, printing on the film, and an ISBT 128-style label (donation
+   number, blood group, product and expiry, each with its barcode). Only the bag: no background and no shadow around it. */
+const BAG_LABEL_FONT = "Arial, Helvetica, sans-serif";
 
+/** One barcode as a single path: bars and gaps of fixed widths from a seed, so the picture never changes between loads. */
+function barcodePath(x, y, width, height, seed) {
+  let state = seed;
+  const next = () => { state = (state * 9301 + 49297) % 233280; return state / 233280; };
+  let cursor = x;
+  let d = "";
+  while (cursor < x + width) {
+    const bar = 0.5 + Math.floor(next() * 4) * 0.45;
+    if (cursor + bar > x + width) break;
+    d += `M${cursor.toFixed(2)} ${y}h${bar.toFixed(2)}v${height}h-${bar.toFixed(2)}z`;
+    cursor += bar + 0.5 + Math.floor(next() * 3) * 0.45;
+  }
+  return d;
+}
+
+const BAG_BARCODES = {
+  donation: barcodePath(200, 171, 61, 16, 11),
+  bloodGroup: barcodePath(269, 171, 61, 14, 37),
+  product: barcodePath(200, 257, 61, 14, 59),
+  expiry: barcodePath(269, 257, 61, 14, 83),
+};
+
+// The bag's outline (with its hanger slot cut out), the blood chamber inside it, and the welded seam around the chamber.
+const BAG_FILM = "M192 108H338Q352 108 352 122C356 200 356 330 352 410Q352 424 338 424H192Q178 424 178 410"
+  + "C174 330 174 200 178 122Q178 108 192 108Z M252 407H278A4 4 0 0 1 278 415H252A4 4 0 0 1 252 407Z";
+const BAG_CHAMBER = "M210 138H320Q340 138 341 158C345 220 345 320 341 376Q340 396 320 396H210Q190 396 189 376"
+  + "C185 320 185 220 189 158Q190 138 210 138Z";
+const BAG_SEAM = "M210 135H320Q343 135 344 157C348 220 348 320 344 377Q343 399 320 399H210Q187 399 186 377"
+  + "C182 320 182 220 186 157Q187 135 210 135Z";
+const BAG_TUBE = "M304 132V100C304 70 292 52 290 6";
+
+/** An outlet port: the tube welded into the top seal, its flange, and a twist-off cap with a pull tab. */
+function BagPort({ cx }) {
+  return (
+    <g>
+      <rect x={cx - 4} y="52" width="8" height="13" rx="2" fill="url(#bbCap)" stroke="#9DADBF" strokeWidth=".6" />
+      <rect x={cx - 7} y="62" width="14" height="24" rx="3" fill="url(#bbCap)" stroke="#9DADBF" strokeWidth=".7" />
+      <path d={`M${cx - 6} 68h12M${cx - 6} 72h12M${cx - 6} 76h12`} stroke="#A5B4C5" strokeWidth=".6" />
+      <rect x={cx - 5.5} y="84" width="11" height="48" rx="2" fill="url(#bbPort)" stroke="#AAB5C2" strokeWidth=".6" />
+      <rect x={cx - 8} y="103" width="16" height="6" rx="2" fill="url(#bbPort)" stroke="#AAB5C2" strokeWidth=".6" />
+      <rect x={cx - 3.6} y="86" width="1.6" height="44" rx=".8" fill="#FFF" opacity=".75" />
+    </g>
+  );
+}
+
+function BloodBagArt() {
+  const text = { fontFamily: BAG_LABEL_FONT, fill: "#141414" };
   return (
     <svg className="bl-art-bag" viewBox="0 0 470 470" preserveAspectRatio="xMidYMid meet"
          role="img" aria-label="Whole blood donation bag, blood group B positive">
       <defs>
-        <linearGradient id="blBlood" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#C01029" />
-          <stop offset="42%" stopColor="#94091F" />
-          <stop offset="100%" stopColor="#630614" />
-        </linearGradient>
-        <linearGradient id="blGlass" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#FFF" stopOpacity=".62" />
-          <stop offset="42%" stopColor="#FFF" stopOpacity=".16" />
-          <stop offset="100%" stopColor="#FFF" stopOpacity=".46" />
-        </linearGradient>
-        <radialGradient id="blSheen" cx=".3" cy=".22" r=".55">
-          <stop offset="0%" stopColor="#FFF" stopOpacity=".38" />
-          <stop offset="100%" stopColor="#FFF" stopOpacity="0" />
+        <radialGradient id="bbBlood" cx=".42" cy=".38" r=".78">
+          <stop offset="0%" stopColor="#B8142D" />
+          <stop offset="45%" stopColor="#8F0B21" />
+          <stop offset="85%" stopColor="#620615" />
+          <stop offset="100%" stopColor="#47040F" />
         </radialGradient>
+        <linearGradient id="bbSettle" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="55%" stopColor="#2A0006" stopOpacity="0" />
+          <stop offset="100%" stopColor="#2A0006" stopOpacity=".38" />
+        </linearGradient>
+        <linearGradient id="bbFilm" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity=".85" />
+          <stop offset="45%" stopColor="#E2E8EF" stopOpacity=".55" />
+          <stop offset="100%" stopColor="#C4CED9" stopOpacity=".8" />
+        </linearGradient>
+        <linearGradient id="bbSheen" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FFF" stopOpacity="0" />
+          <stop offset="30%" stopColor="#FFF" stopOpacity=".2" />
+          <stop offset="42%" stopColor="#FFF" stopOpacity="0" />
+          <stop offset="74%" stopColor="#FFF" stopOpacity=".08" />
+          <stop offset="100%" stopColor="#FFF" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id="bbPort" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#C3CBD5" />
+          <stop offset="35%" stopColor="#F7F9FB" />
+          <stop offset="70%" stopColor="#E4E9EF" />
+          <stop offset="100%" stopColor="#B3BDC9" />
+        </linearGradient>
+        <linearGradient id="bbCap" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#B4C3D4" />
+          <stop offset="40%" stopColor="#EEF3F8" />
+          <stop offset="100%" stopColor="#A5B6C9" />
+        </linearGradient>
+        <linearGradient id="bbLabelSheen" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FFF" stopOpacity=".6" />
+          <stop offset="38%" stopColor="#FFF" stopOpacity="0" />
+          <stop offset="75%" stopColor="#FFF" stopOpacity="0" />
+          <stop offset="100%" stopColor="#FFF" stopOpacity=".2" />
+        </linearGradient>
+        {/* the label follows the bag's curve: a little darker towards both sides */}
+        <linearGradient id="bbLabelCurve" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#000" stopOpacity=".1" />
+          <stop offset="14%" stopColor="#000" stopOpacity="0" />
+          <stop offset="86%" stopColor="#000" stopOpacity="0" />
+          <stop offset="100%" stopColor="#000" stopOpacity=".12" />
+        </linearGradient>
+        <clipPath id="bbFilmClip"><path d={BAG_FILM} clipRule="evenodd" /></clipPath>
+        <clipPath id="bbChamberClip"><path d={BAG_CHAMBER} /></clipPath>
+        <filter id="bbBlur6" filterUnits="userSpaceOnUse" x="0" y="0" width="470" height="470"><feGaussianBlur stdDeviation="6" /></filter>
+        <filter id="bbBlur3" filterUnits="userSpaceOnUse" x="0" y="0" width="470" height="470"><feGaussianBlur stdDeviation="3" /></filter>
+        <filter id="bbBlur2" filterUnits="userSpaceOnUse" x="0" y="0" width="470" height="470"><feGaussianBlur stdDeviation="1.8" /></filter>
+        <filter id="bbBlur1" filterUnits="userSpaceOnUse" x="0" y="0" width="470" height="470"><feGaussianBlur stdDeviation=".7" /></filter>
+        {/* a faint grain, so the film reads as plastic rather than flat colour */}
+        <filter id="bbGrain" filterUnits="userSpaceOnUse" x="0" y="0" width="470" height="470">
+          <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4" />
+          <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .6 0" />
+        </filter>
       </defs>
 
-      {/* tubing */}
-      <path d="M286 16c0 46-36 48-36 80" fill="none" stroke="#A80D22" strokeWidth="7" strokeLinecap="round" />
-      {/* ports */}
-      <rect x="222" y="72" width="16" height="34" rx="6" fill="#D8DDE4" />
-      <rect x="244" y="64" width="16" height="42" rx="6" fill="#C6CDD6" />
-      <rect x="266" y="72" width="16" height="34" rx="6" fill="#D8DDE4" />
+      {/* donor tubing: clear PVC filled with blood, with two segment seals */}
+      <path d={BAG_TUBE} fill="none" stroke="#CDD5DE" strokeWidth="10" />
+      <path d={BAG_TUBE} fill="none" stroke="#7A0819" strokeWidth="6.4" />
+      <path d={BAG_TUBE} fill="none" stroke="#FFF" strokeWidth="1.4" opacity=".55" transform="translate(-2.2 0)" />
+      <rect x="294.4" y="73.2" width="14" height="4" rx="1.5" fill="#E8EDF2" stroke="#A9B4C0" strokeWidth=".6"
+            transform="rotate(-11 301.4 75.2)" />
+      <rect x="287.8" y="44.3" width="14" height="4" rx="1.5" fill="#E8EDF2" stroke="#A9B4C0" strokeWidth=".6"
+            transform="rotate(-12 294.8 46.3)" />
+      <rect x="296" y="103" width="16" height="6" rx="2" fill="url(#bbPort)" stroke="#AAB5C2" strokeWidth=".6" />
 
-      {/* bag */}
-      <rect x="176" y="100" width="176" height="288" rx="22" fill="url(#blGlass)" stroke="#B9C1CB" strokeWidth="2.5" />
-      <rect x="185" y="130" width="158" height="249" rx="17" fill="url(#blBlood)" />
-      <rect x="185" y="130" width="158" height="249" rx="17" fill="url(#blSheen)" />
+      {/* outlet ports */}
+      <BagPort cx={226} />
+      <BagPort cx={252} />
 
-      {/* label */}
-      <rect x="200" y="174" width="128" height="128" rx="4" fill="#FCFCFC" />
-      <text x="210" y="220" fontFamily="Inter, Arial, sans-serif" fontSize="34" fontWeight="800" fill="#A80D22">B+</text>
-      <g transform="translate(286 188)">{bars}</g>
-      <text x="210" y="238" fontFamily="Inter, Arial, sans-serif" fontSize="7.5" fill="#666">450 ml</text>
-      <line x1="210" y1="248" x2="318" y2="248" stroke="#E2E2E2" strokeWidth="1" />
-      <text x="210" y="262" fontFamily="Inter, Arial, sans-serif" fontSize="8" fontWeight="700" fill="#222">VOLUNTEER DONOR</text>
-      <text x="210" y="275" fontFamily="Inter, Arial, sans-serif" fontSize="8" fontWeight="700" fill="#222">WHOLE BLOOD</text>
-      <g transform="translate(210 283)">{bars}</g>
+      {/* the film */}
+      <path d={BAG_FILM} fill="url(#bbFilm)" fillRule="evenodd" stroke="#97A3B1" strokeWidth="1.3" />
 
-      {/* specular highlight */}
-      <rect x="192" y="138" width="13" height="232" rx="7" fill="#FFF" opacity=".26" />
+      {/* the blood, with its depth, highlights and the creases of the film */}
+      <g clipPath="url(#bbChamberClip)">
+        <path d={BAG_CHAMBER} fill="url(#bbBlood)" />
+        <rect x="180" y="130" width="170" height="270" fill="url(#bbSettle)" />
+        {/* darker towards the edges, where the filled bag curves away */}
+        <path d={BAG_CHAMBER} fill="none" stroke="#2A0006" strokeWidth="16" opacity=".5" filter="url(#bbBlur6)" />
+        <rect x="186" y="140" width="12" height="254" fill="#FFF" opacity=".16" filter="url(#bbBlur3)" />
+        <ellipse cx="238" cy="160" rx="48" ry="18" fill="#FFF" opacity=".2" filter="url(#bbBlur6)" />
+        <path d="M200 168C197 230 197 310 202 368L208 368C204 310 204 230 207 168Z" fill="#FFF" opacity=".72" filter="url(#bbBlur2)" />
+        <path d="M332 172C335 240 335 300 331 360L334 360C338 300 338 240 335 172Z" fill="#FFF" opacity=".32" filter="url(#bbBlur1)" />
+        <g fill="none" strokeLinecap="round" filter="url(#bbBlur1)">
+          <path d="M196 382Q214 372 228 394M320 394Q330 378 342 373M196 152Q210 147 216 139M322 139Q330 150 342 153"
+                stroke="#FFF" strokeWidth="1" opacity=".3" />
+          <path d="M197 385Q214 376 226 396M322 396Q331 381 342 377" stroke="#2A0006" strokeWidth="1.2" opacity=".45" />
+        </g>
+      </g>
+      <path d={BAG_CHAMBER} fill="none" stroke="#3A0009" strokeWidth="1.2" opacity=".55" />
+
+      {/* the welded seam around the chamber */}
+      <path d={BAG_SEAM} fill="none" stroke="#B3BDC8" strokeWidth="2.6" strokeDasharray="1.1 1.1" opacity=".85" />
+      <path d={BAG_SEAM} fill="none" stroke="#FFF" strokeWidth=".7" opacity=".7" transform="translate(0 -1.6)" />
+
+      {/* grain and sheen over the whole film */}
+      <g clipPath="url(#bbFilmClip)">
+        <rect x="170" y="100" width="190" height="330" filter="url(#bbGrain)" opacity=".3" />
+        <rect x="170" y="100" width="190" height="330" fill="url(#bbSheen)" />
+      </g>
+
+      {/* printing on the film */}
+      <g fontFamily={BAG_LABEL_FONT} fill="#FFF" textAnchor="middle">
+        <text x="265" y="156" fontSize="5.2" fontWeight="700" letterSpacing=".9" opacity=".62">SINGLE BLOOD BAG · 450 mL</text>
+        <text x="265" y="352" fontSize="4.4" opacity=".5">CPDA-1 anticoagulant 63 mL for 450 mL of blood</text>
+        <text x="265" y="359.5" fontSize="4.4" opacity=".5">Sterile fluid path · Non-pyrogenic · Single use only</text>
+        <text x="265" y="367" fontSize="4.4" opacity=".5">Do not vent · Do not use if leaking or cloudy</text>
+      </g>
+      <g fontFamily={BAG_LABEL_FONT} fill="#5B6878" fontSize="3.7" fontWeight="700">
+        <text x="190" y="413">LOT 26L1508</text>
+        <text x="340" y="413" textAnchor="end">REF BL-450S</text>
+      </g>
+
+      {/* the label, ISBT 128 layout: donation number, blood group, product, expiry */}
+      <rect x="196" y="167.5" width="138" height="172" rx="2.5" fill="#2A0006" opacity=".45" filter="url(#bbBlur2)" />
+      <rect x="196" y="166" width="138" height="172" rx="2.5" fill="#FBFAF6" />
+      <path d="M265 166H331.5Q334 166 334 168.5V252H265Z" fill="#F5CCD6" />
+      <g fill="#141414">
+        <path d={BAG_BARCODES.donation} />
+        <path d={BAG_BARCODES.bloodGroup} />
+        <path d={BAG_BARCODES.product} />
+        <path d={BAG_BARCODES.expiry} />
+      </g>
+
+      {/* donation number and collection */}
+      <text {...text} x="200" y="195" fontSize="5.6" fontWeight="700" letterSpacing=".25">W0726 26 004518</text>
+      <rect x="255" y="189.6" width="7" height="7" fill="none" stroke="#141414" strokeWidth=".55" />
+      <text {...text} x="258.5" y="195" fontSize="5" fontWeight="700" textAnchor="middle">J</text>
+      <text {...text} x="200" y="205" fontSize="4.2">Volunteer donor</text>
+      <text {...text} x="200" y="212" fontSize="4.2">Collected 15 DEC 2026</text>
+      <path d="M205 225s5 6 5 9a5 5 0 0 1-10 0c0-3 5-9 5-9z" fill="#C8102E" />
+      <path d="M201.8 234h1.6l.8-1.8 1.1 3.6.9-2.4.6.6h1.6" fill="none" stroke="#FFF" strokeWidth=".55"
+            strokeLinecap="round" strokeLinejoin="round" />
+      <text {...text} x="213" y="234" fontSize="6" fontWeight="800"><tspan fill="#C8102E">Blood</tspan>Link</text>
+      <text {...text} x="213" y="240" fontSize="3.6" fill="#555">Makeni City · Sierra Leone</text>
+
+      {/* blood group */}
+      <text {...text} x="299.5" y="191" fontSize="4" textAnchor="middle">=%7300</text>
+      <text {...text} x="299.5" y="235" fontSize="44" fontWeight="800" textAnchor="middle">B</text>
+      <text {...text} x="299.5" y="246" fontSize="7" fontWeight="800" textAnchor="middle" letterSpacing=".3">Rh POSITIVE</text>
+
+      {/* product */}
+      <text {...text} x="200" y="276" fontSize="4">=&lt;E0006V00</text>
+      <text {...text} x="200" y="289" fontSize="7.2" fontWeight="800">WHOLE BLOOD</text>
+      <text {...text} x="200" y="298" fontSize="5.5" fontWeight="700">CPDA-1</text>
+      <text {...text} x="200" y="306" fontSize="4.6">Approx. 450 mL</text>
+      <text {...text} x="200" y="314" fontSize="4.2">Store at 2 °C to 6 °C</text>
+      <text {...text} x="200" y="322" fontSize="4.2" fontWeight="700">Rx only · Do not freeze</text>
+
+      {/* expiry */}
+      <text {...text} x="269" y="276" fontSize="4">=&gt;0270192359</text>
+      <text {...text} x="269" y="288" fontSize="4.6" fontWeight="700" letterSpacing=".6" fill="#555">EXPIRES</text>
+      <text {...text} x="269" y="300" fontSize="8" fontWeight="800">19 JAN 2027</text>
+      <text {...text} x="269" y="309" fontSize="5" fontWeight="700">23:59</text>
+      <text {...text} x="269" y="320" fontSize="3.6">Tested: HIV · HBV · HCV · Syphilis</text>
+      <text {...text} x="269" y="326" fontSize="3.6">All non-reactive</text>
+
+      <path d="M265 166V338M196 252H334" stroke="#141414" strokeWidth=".6" opacity=".35" />
+      <rect x="196" y="166" width="138" height="172" rx="2.5" fill="url(#bbLabelCurve)" />
+      <rect x="196" y="166" width="138" height="172" rx="2.5" fill="url(#bbLabelSheen)" opacity=".7" />
+
+      {/* the film's edges catching the light */}
+      <path d="M181 128C177 200 177 330 181 404" fill="none" stroke="#FFF" strokeWidth="1.5" opacity=".85" filter="url(#bbBlur1)" />
+      <path d="M349 128C353 200 353 330 349 404" fill="none" stroke="#6F7C8B" strokeWidth="1" opacity=".5" />
+      <path d="M194 111H300" stroke="#FFF" strokeWidth="1.2" opacity=".7" filter="url(#bbBlur1)" />
     </svg>
   );
 }
