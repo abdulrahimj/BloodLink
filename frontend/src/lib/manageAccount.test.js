@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   manageAccountOptions, resetConfirmationText, suspendConfirmationText, facilityMoveSummary, removePhotoConfirmationText,
-  accountDetailsProblems, accountDetailsChanged, newPhoneNote, DETAILS_MESSAGES,
+  accountDetailsProblems, accountDetailsChanged, newPhoneNote, DETAILS_MESSAGES, missingFacilityProblems,
 } from './manageAccount.js';
 import { PHONE_MESSAGE } from './phoneNumber.js';
 
@@ -75,6 +75,19 @@ test('the details form checks the phone with the sign-in rule and requires the f
     { bloodBankId: DETAILS_MESSAGES.bloodBankId });
   // A donor or administrator never needs a facility.
   assert.deepEqual(accountDetailsProblems(account({ role: 'ADMIN' }), { phone: '076900005' }), {});
+});
+
+test('the Create staff account form needs the facility its role uses, and an administrator none', () => {
+  assert.deepEqual(missingFacilityProblems('HOSPITAL_STAFF', { hospitalId: '', bloodBankId: '' }),
+    { hospitalId: 'Choose the hospital this staff member works at.' });
+  assert.deepEqual(missingFacilityProblems('BLOOD_BANK_STAFF', { hospitalId: '', bloodBankId: '' }),
+    { bloodBankId: 'Choose the blood bank this staff member works at.' });
+  // The other role's facility does not count: a hospital chosen does not satisfy a blood bank role.
+  assert.deepEqual(missingFacilityProblems('BLOOD_BANK_STAFF', { hospitalId: 'h1', bloodBankId: null }),
+    { bloodBankId: DETAILS_MESSAGES.bloodBankId });
+  assert.deepEqual(missingFacilityProblems('HOSPITAL_STAFF', { hospitalId: 'h1' }), {});
+  assert.deepEqual(missingFacilityProblems('BLOOD_BANK_STAFF', { bloodBankId: 'b1' }), {});
+  assert.deepEqual(missingFacilityProblems('ADMIN', { hospitalId: '', bloodBankId: '' }), {});
 });
 
 test('their own number typed another way is not a change; a new number or facility is', () => {

@@ -2474,7 +2474,10 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       ("To continue, complete: gender and the terms box.", or one general sentence when more than three parts are missing;
       nothing on an empty form, so the page still fits 1100×720). Profile Settings and the Admin Console's Create staff
       account form check the name and email the same way (and the phone, in Create), and disable their button while either
-      would be refused; Profile Settings points out a stored name from before this rule as soon as anything else is
+      would be refused. **Create also requires the hospital or blood bank the role needs** (December 2026, the project owner's
+      request; `lib/manageAccount.js` `missingFacilityProblems`, shared with the Manage box, tested): Create account stays
+      disabled until one is chosen, and the server's own sentence ("Choose the hospital this staff member works at.") shows
+      under the menu, with a red border, once another box has been left; Profile Settings points out a stored name from before this rule as soon as anything else is
       changed, since the server would refuse it. Continue with Google is unchanged and still inert (to be built later).
       **The Manage box's Details section (Business Rule 17)** does the same for what it edits (`AccountDetailsForm`, logic
       `lib/manageAccount.js` `accountDetailsProblems`, `accountDetailsChanged`, `newPhoneNote`, tested): the phone by the

@@ -90,9 +90,20 @@ export function accountDetailsProblems(account, { phone, hospitalId, bloodBankId
   else if (normalizePhone(phone) !== account.phone && mobilePrefixProblem(normalizePhone(phone))) {
     problems.phone = mobilePrefixProblem(normalizePhone(phone));
   }
-  if (account.role === "HOSPITAL_STAFF" && !hospitalId) problems.hospitalId = DETAILS_MESSAGES.hospitalId;
-  if (account.role === "BLOOD_BANK_STAFF" && !bloodBankId) problems.bloodBankId = DETAILS_MESSAGES.bloodBankId;
-  return problems;
+  return { ...problems, ...missingFacilityProblems(account.role, { hospitalId, bloodBankId }) };
+}
+
+/**
+ * The facility a role needs and has not been given (Business Rule 14, the twin of AdminUserService.assignFacility's
+ * "required" half): a hospital for hospital staff, a blood bank for blood bank staff, nothing for an administrator.
+ * Keyed as the server's fieldErrors are, with the server's own sentences; shared by the Manage box's Details and the
+ * Create staff account form. The other half (a facility the role must not carry) cannot arise from either form, which
+ * sends only the one the role calls for.
+ */
+export function missingFacilityProblems(role, { hospitalId, bloodBankId }) {
+  if (role === "HOSPITAL_STAFF" && !hospitalId) return { hospitalId: DETAILS_MESSAGES.hospitalId };
+  if (role === "BLOOD_BANK_STAFF" && !bloodBankId) return { bloodBankId: DETAILS_MESSAGES.bloodBankId };
+  return {};
 }
 
 /**

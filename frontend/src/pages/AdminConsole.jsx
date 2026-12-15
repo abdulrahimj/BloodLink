@@ -22,7 +22,7 @@ import { tidyTypedText } from "../lib/typedText.js";
 import {
   OWN_ACCOUNT_NOTE, RESET_PASSWORD_HINT, TEMPORARY_PASSWORD_NOTE, manageAccountOptions,
   resetConfirmationText, suspendConfirmationText, facilityMoveSummary, REMOVE_PHOTO_HINT, removePhotoConfirmationText,
-  accountDetailsProblems, accountDetailsChanged, newPhoneNote,
+  accountDetailsProblems, accountDetailsChanged, newPhoneNote, missingFacilityProblems,
 } from "../lib/manageAccount.js";
 import { getBloodBanks } from "../api/bloodBanks.js";
 import { getHospitals } from "../api/hospitals.js";
@@ -2677,13 +2677,16 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
   const [submitted, setSubmitted] = useState(false);
   const cancelRef = useRef(null);
 
-  // Business Rule 45: the name, phone and email judged by the twins of the server's rules as they are filled in.
+  // Business Rule 45: the name, phone and email judged by the twins of the server's rules as they are filled in, and
+  // Business Rule 14: the hospital or blood bank the role needs (the server's own sentence), so Create stays disabled
+  // until one is chosen rather than the server refusing it afterwards.
   const localProblems = {
     fullName: nameProblem(form.fullName),
     phone: phoneProblem(form.phone, { newNumber: true }),
     email: requiredEmailProblem(form.email),
+    ...missingFacilityProblems(form.role, form),
   };
-  const formReady = !localProblems.fullName && !localProblems.phone && !localProblems.email;
+  const formReady = Object.values(localProblems).every((problem) => !problem);
 
   /** The server's answer first (until the box changes), then the browser's once the box has been left; the phone's
    *  wrong characters and extra digits as they are typed. */
@@ -2692,6 +2695,11 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
     const finished = Boolean(touched[field] || submitted);
     if (field === "phone") {
       return livePhoneState(form.phone, { finished, newNumber: true }).message ?? (finished ? localProblems.phone : null);
+    }
+    // A menu has no "left the box" moment, so a missing hospital or blood bank shows once the administrator has moved
+    // on to another box (or pressed Create): by then it was skipped, not merely not reached yet.
+    if (field === "hospitalId" || field === "bloodBankId") {
+      return submitted || Object.keys(touched).length > 0 ? localProblems[field] ?? null : null;
     }
     return finished ? localProblems[field] : null;
   }
@@ -2800,9 +2808,9 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
                 id="ad-hospital" className="ad-form-menu" buttonClassName="ad-select" ariaLabel="Hospital"
                 placeholder="Select a hospital…"
                 groups={[{ options: hospitals.map((h) => ({ value: h.id, label: h.name, icon: <HospitalIcon /> })) }]}
-                value={form.hospitalId} onChange={(id) => update("hospitalId", id)} invalid={Boolean(fieldErrors.hospitalId)}
+                value={form.hospitalId} onChange={(id) => update("hospitalId", id)} invalid={Boolean(shown("hospitalId"))}
               />
-              {fieldErrors.hospitalId && <span className="ad-err">{fieldErrors.hospitalId}</span>}
+              {shown("hospitalId") && <span className="ad-err">{shown("hospitalId")}</span>}
             </div>
           )}
 
@@ -2813,9 +2821,9 @@ function CreateAccountDialog({ banks, hospitals, onCancel, onCreated }) {
                 id="ad-bank" className="ad-form-menu" buttonClassName="ad-select" ariaLabel="Blood bank"
                 placeholder="Select a blood bank…"
                 groups={[{ options: banks.map((b) => ({ value: b.id, label: b.name, icon: <BankIcon /> })) }]}
-                value={form.bloodBankId} onChange={(id) => update("bloodBankId", id)} invalid={Boolean(fieldErrors.bloodBankId)}
+                value={form.bloodBankId} onChange={(id) => update("bloodBankId", id)} invalid={Boolean(shown("bloodBankId"))}
               />
-              {fieldErrors.bloodBankId && <span className="ad-err">{fieldErrors.bloodBankId}</span>}
+              {shown("bloodBankId") && <span className="ad-err">{shown("bloodBankId")}</span>}
             </div>
           )}
 
