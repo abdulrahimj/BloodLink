@@ -2,7 +2,7 @@ package com.bloodlink.domain.enums;
 
 /**
  * The audit log's actions (Business Rules 17, 19, 24, 28, 31, 33, 34, 35, 41, 46): only changes, never reads. Each has one kind of subject
- * (V32's CHECK); all are an administrator's except STOCK_WRITTEN_OFF, DONOR_BLOOD_GROUP_UPDATED, SIGN_IN_LOCKED, REQUEST_CANCELLED and
+ * (V44's CHECK); all are an administrator's except STOCK_WRITTEN_OFF, DONOR_BLOOD_GROUP_UPDATED, SIGN_IN_LOCKED, REQUEST_CANCELLED and
  * PASSWORD_RESET_WITH_RECOVERY_KEY.
  */
 public enum AuditAction {
@@ -54,7 +54,15 @@ public enum AuditAction {
 
     /** A donor set a new password with their recovery key from the Sign in page (Business Rule 46, V42). The donor is both
      *  actor and subject; neither key nor password appears in an entry. */
-    PASSWORD_RESET_WITH_RECOVERY_KEY;
+    PASSWORD_RESET_WITH_RECOVERY_KEY,
+
+    /** An administrator changed a blood bank's name, location or contact phone (Business Rule 19, V44). Its subject is
+     *  the bank; the details say what changed from what to what. */
+    BLOOD_BANK_EDITED,
+
+    /** An administrator changed a hospital's name, location or contact phone (Business Rule 19, V44). Its subject is
+     *  the hospital. */
+    HOSPITAL_EDITED;
 
     /**
      * True for the actions whose subject is a user account (the four ACCOUNT_ actions, DONOR_BLOOD_GROUP_UPDATED,

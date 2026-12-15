@@ -62,6 +62,21 @@ public class AuditLogService {
         auditLogRepository.save(AuditLog.recordHospitalCreated(actor, hospital, details));
     }
 
+    /** Records an administrator's edit of a blood bank as BLOOD_BANK_EDITED (Business Rule 19, V44), in the caller's
+     *  transaction, so the edit and its entry commit or roll back together. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordBloodBankEdited(UUID actorId, BloodBank bank, String details) {
+        User actor = userRepository.getReferenceById(actorId);
+        auditLogRepository.save(AuditLog.recordBloodBankEdited(actor, bank, details));
+    }
+
+    /** Records an administrator's edit of a hospital as HOSPITAL_EDITED (Business Rule 19, V44). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordHospitalEdited(UUID actorId, Hospital hospital, String details) {
+        User actor = userRepository.getReferenceById(actorId);
+        auditLogRepository.save(AuditLog.recordHospitalEdited(actor, hospital, details));
+    }
+
     /**
      * Records a write-off as STOCK_WRITTEN_OFF (Business Rule 24), committing with the write-off and its stock change.
      * The actor is the bank staff member who discarded the units, never an administrator.

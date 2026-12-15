@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   getAdminUsers, getUserCounts, createStaffAccount, updateUserStatus, editAccountDetails, resetUserPassword, removeUserPhoto, getAuditLog,
-  getDonationTrends, getTotalDonationCount, getDonorRegistrationTrends, getRequestOutcomes, getDonorReport, createBloodBank, createHospital,
+  getDonationTrends, getTotalDonationCount, getDonorRegistrationTrends, getRequestOutcomes, getDonorReport, createBloodBank, createHospital, editBloodBank, editHospital,
 } from "../api/admin.js";
 import {
   USER_ACCOUNT_PAGE_SIZES, USER_ACCOUNT_STATUSES, USER_ACCOUNT_ROLE_FILTERS, facilityFilterValue,
@@ -16,7 +16,9 @@ import { formatPhoneForDisplay } from "../lib/phoneDisplay.js";
 import { requiredEmailProblem } from "../lib/emailAddress.js";
 import { nameProblem } from "../lib/personName.js";
 import { livePhoneState, phoneProblem } from "../lib/phoneNumber.js";
-import { FACILITY_NAME_MAX_LENGTH, facilityFormProblems, facilityPayload } from "../lib/facilityForm.js";
+import {
+  FACILITY_NAME_MAX_LENGTH, facilityFormProblems, facilityPayload, facilityEditProblems, facilityEditChanged, facilityEditForm,
+} from "../lib/facilityForm.js";
 import { AREA_MAX_LENGTH } from "../lib/areaName.js";
 import { tidyTypedText } from "../lib/typedText.js";
 import {
@@ -106,6 +108,9 @@ const AUDIT_ACTION = {
   ACCOUNT_REACTIVATED: { label: "Reactivated", tone: "ad-au-reactivated" },
   BLOOD_BANK_CREATED: { label: "Created", tone: "ad-au-created" },
   HOSPITAL_CREATED: { label: "Created", tone: "ad-au-created" },
+  // Business Rule 19 (V44): an administrator changed a facility's name, location or contact phone.
+  BLOOD_BANK_EDITED: { label: "Edited", tone: "ad-au-edited" },
+  HOSPITAL_EDITED: { label: "Edited", tone: "ad-au-edited" },
   STOCK_WRITTEN_OFF: { label: "Written off", tone: "ad-au-written-off" },
   DONOR_BLOOD_GROUP_UPDATED: { label: "Blood group", tone: "ad-au-edited" },
   ADMIN_PASSWORD_RESET: { label: "Password reset", tone: "ad-au-edited" },
@@ -131,11 +136,13 @@ function auditSubjectKind(entry) {
  *  filterKind is the User Accounts Facility filter's word for it (lib/userAccounts.js facilityFilterValue). */
 const FACILITY_KIND = {
   banks: {
-    noun: "blood bank", plural: "Blood Banks", create: createBloodBank, Icon: BankIcon, filterKind: "bank",
+    noun: "blood bank", title: "Blood bank", plural: "Blood Banks", create: createBloodBank, edit: editBloodBank,
+    Icon: BankIcon, filterKind: "bank",
     namePlaceholder: "e.g. Kabala Road Blood Bank",
   },
   hospitals: {
-    noun: "hospital", plural: "Hospitals", create: createHospital, Icon: HospitalIcon, filterKind: "hospital",
+    noun: "hospital", title: "Hospital", plural: "Hospitals", create: createHospital, edit: editHospital,
+    Icon: HospitalIcon, filterKind: "hospital",
     namePlaceholder: "e.g. Teko Barracks Hospital",
   },
 };
@@ -1051,6 +1058,9 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
           background: #E8EDF3; color: var(--navy);
         }
         .ad-fac-icon svg { width: 15px; height: 15px; }
+        /* The facility's icon at the head of its Manage box, sized like the account box's photo. */
+        .ad-manage-head .ad-manage-fac-icon { display: grid; width: 48px; height: 48px; border-radius: 12px; }
+        .ad-manage-fac-icon svg { width: 22px; height: 22px; }
         .ad-fac .ad-dt-table td { padding-top: clamp(7px, 1.1vh, 11px); padding-bottom: clamp(7px, 1.1vh, 11px); }
         .ad-new-tag { background: #E9F6EE; color: #17663A; }
         .ad-fac .ad-dt-name { font-weight: 650; }
@@ -1059,7 +1069,7 @@ export default function AdminConsole({ user, onSignOut, onUserUpdated }) {
         .ad-fac .ad-dt-name { white-space: normal; }
         @media (max-width: 1024px) { .ad-root.ad-root .ad-fac .ad-table { min-width: 0; } }
         /* Phones and small tablets (the width the Audit Log also turns into cards): each facility a
-           small card — the name, then its location and phone under it, View staff on the right — since four columns on
+           small card — the name, then its location and phone under it, Manage on the right — since four columns on
            a narrow screen squeeze words until they break letter by letter. */
         @media (max-width: 720px) {
           .ad-fac-icon { display: none; }
@@ -2311,13 +2321,34 @@ function FacilitiesPage({ tab, onTabChange, banks, hospitals, setBanks, setHospi
 }
 
 /**
- * One kind of facility (Business Rule 19): the list plus an inline "Create New" form; create only.
- * The list is the shell's shared one, so a new facility appears everywhere without a reload. Each row's
- * "View staff" opens User Accounts filtered to it.
+ * One kind of facility (Business Rule 19): the list plus an inline "Create New" form. The list is the shell's shared
+ * one, so a new or edited facility shows everywhere without a reload. Each row's Manage button (and its name) opens
+ * ManageFacilityDialog: its details to edit, and "View staff", which opens User Accounts filtered to it. No delete.
  */
 function FacilitiesView({ kind, facilities, setFacilities, onViewStaff }) {
   const [creating, setCreating] = useState(false);
   const [justAdded, setJustAdded] = useState(null);
+  // The facility whose Manage box is open, and the button that opened it, which takes focus back when it closes.
+  const [managing, setManaging] = useState(null);
+  const returnFocusRef = useRef(null);
+
+  function openManage(facility, event) {
+    returnFocusRef.current = event?.currentTarget ?? null;
+    setManaging(facility);
+  }
+
+  function closeManage() {
+    setManaging(null);
+    returnFocusRef.current?.focus();
+  }
+
+  /** An edit saved: the row replaced in the shared list, kept in name order as the GET endpoint returns it, and the
+   *  open box shown the facility as it now stands. */
+  function handleSaved(updated) {
+    setFacilities((current) => current.map((f) => (f.id === updated.id ? updated : f))
+      .sort((a, b) => a.name.localeCompare(b.name)));
+    setManaging(updated);
+  }
 
   /** Adds the new row in name order — the order the GET endpoint returns — so it
    *  sits where a reload would put it. */
@@ -2349,12 +2380,12 @@ function FacilitiesView({ kind, facilities, setFacilities, onViewStaff }) {
             <span><b>{justAdded.name}</b> has been added and recorded in the Audit Log.</span>
           </div>
         ) : (
-          // The one thing to know before creating one: there is no undo (Business Rule 19, create only).
+          // The one thing to know before creating one: it cannot be removed (Business Rule 19), only edited.
           <div className="ad-callout" role="note">
             <InfoIcon />
             <span>
               New {kind.noun}s are available immediately — in staff pickers and across BloodLink.{" "}
-              <b>They cannot be edited or removed here once created, so check the name before saving.</b>
+              <b>They cannot be removed once created; their details can be changed later from Manage.</b>
             </span>
           </div>
         )}
@@ -2372,7 +2403,7 @@ function FacilitiesView({ kind, facilities, setFacilities, onViewStaff }) {
                 <th className="ad-fc-col-name">Name</th>
                 <th className="ad-fc-col-location">Location</th>
                 <th className="ad-fc-col-phone">Contact phone</th>
-                <th className="ad-fc-col-staff"><span className="ad-sr-only">Staff</span></th>
+                <th className="ad-fc-col-staff"><span className="ad-sr-only">Manage</span></th>
               </tr>
             </thead>
             <tbody>
@@ -2390,7 +2421,13 @@ function FacilitiesView({ kind, facilities, setFacilities, onViewStaff }) {
                   <td className="ad-fc-col-name">
                     <div className="ad-user">
                       <span className="ad-fac-icon" aria-hidden="true"><Icon /></span>
-                      <span className="ad-dt-name" title={f.name}>{f.name}</span>
+                      {/* The name opens the Manage box too, as on User Accounts. */}
+                      <button
+                        type="button" className="ad-dt-name ad-user-link" title={f.name}
+                        aria-label={`Manage ${f.name}`} onClick={(event) => openManage(f, event)}
+                      >
+                        {f.name}
+                      </button>
                       {justAdded?.id === f.id && <span className="ad-you ad-new-tag">New</span>}
                     </div>
                   </td>
@@ -2398,11 +2435,12 @@ function FacilitiesView({ kind, facilities, setFacilities, onViewStaff }) {
                   {/* Shown as entered: a facility's number is display-only and never normalised (Business Rule 13). */}
                   <td className="ad-fc-col-phone">{formatPhoneForDisplay(f.contactPhone)}</td>
                   <td className="ad-fc-col-staff">
+                    {/* One button for everything about the facility: its details and its staff. */}
                     <button
-                      type="button" className="ad-dt-btn" onClick={() => onViewStaff(f)}
-                      aria-label={`View staff at ${f.name}`} title={`Open User Accounts showing the staff of ${f.name}`}
+                      type="button" className="ad-dt-btn"
+                      aria-label={`Manage ${f.name}`} onClick={(event) => openManage(f, event)}
                     >
-                      View staff <ChevronIcon direction="right" />
+                      Manage
                     </button>
                   </td>
                 </tr>
@@ -2411,7 +2449,195 @@ function FacilitiesView({ kind, facilities, setFacilities, onViewStaff }) {
           </table>
         </div>
       </div>
+
+      {managing && (
+        <ManageFacilityDialog
+          key={managing.id} kind={kind} facility={managing} onClose={closeManage} onSaved={handleSaved}
+          onViewStaff={() => { setManaging(null); onViewStaff(managing); }}
+        />
+      )}
     </>
+  );
+}
+
+/**
+ * A facility's Manage box (Business Rule 19, December 2026), opened from its row on the Facilities page: Details, its
+ * name, location and contact phone to edit (FacilityDetailsForm), and Staff, whose "View staff" opens User Accounts
+ * filtered to it. No delete: the Audit Log, append-only, points at every facility it records. Escape or a click outside
+ * closes it (never while a save is running), and Tab stays inside, as in the account Manage box.
+ */
+function ManageFacilityDialog({ kind, facility, onClose, onSaved, onViewStaff }) {
+  const [saving, setSaving] = useState(false);
+  const dialogRef = useRef(null);
+  const { Icon } = kind;
+
+  function close() {
+    if (!saving) onClose();
+  }
+
+  useEffect(() => {
+    focusables(dialogRef.current)[0]?.focus();
+  }, []);
+  useEffect(() => {
+    function onKeyDown(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+      } else if (event.key === "Tab") {
+        trapTab(event, dialogRef.current);
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  });
+
+  return (
+    <div className="ad-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
+      <div
+        ref={dialogRef} className="ad-dialog ad-dialog--form ad-manage" role="dialog" aria-modal="true"
+        aria-labelledby="ad-mf-title"
+      >
+        <div className="ad-manage-head">
+          <span className="ad-fac-icon ad-manage-fac-icon" aria-hidden="true"><Icon /></span>
+          <div className="ad-manage-who">
+            <div className="ad-dialog-title" id="ad-mf-title">Manage {facility.name}</div>
+            <div className="ad-manage-sub ad-hint">{kind.title}</div>
+          </div>
+          <button
+            type="button" className="ad-manage-x" aria-label={`Close Manage ${facility.name}`} onClick={close}
+            disabled={saving}
+          >
+            ×
+          </button>
+        </div>
+
+        <section className="ad-manage-section" aria-labelledby="ad-mf-details">
+          <h3 className="ad-manage-h" id="ad-mf-details">Details</h3>
+          <FacilityDetailsForm kind={kind} facility={facility} onSaved={onSaved} onSavingChange={setSaving} />
+        </section>
+
+        <section className="ad-manage-section" aria-labelledby="ad-mf-staff">
+          <h3 className="ad-manage-h" id="ad-mf-staff">Staff</h3>
+          <div className="ad-manage-photo">
+            <div className="ad-hint ad-manage-hint">
+              The staff accounts assigned to {facility.name} are listed in User Accounts.
+            </div>
+            <button
+              type="button" className="ad-dt-btn" onClick={onViewStaff} disabled={saving}
+              title={`Open User Accounts showing the staff of ${facility.name}`}
+            >
+              View staff <ChevronIcon direction="right" />
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The Manage box's Details: the facility's name, location and contact phone, starting as stored (Business Rule 19).
+ * Checked as on Create New (lib/facilityForm.js), but only the fields that change (facilityEditProblems), the same rule
+ * the server applies, so a value stored before Business Rule 45 can be kept; a field's problem shows once the box is
+ * left (the phone's wrong characters as they are typed), the server's own answer first until that box changes. Save is
+ * disabled until something changes and every change would be accepted. A name another facility uses is the server's 409.
+ */
+function FacilityDetailsForm({ kind, facility, onSaved, onSavingChange }) {
+  const [form, setForm] = useState(() => facilityEditForm(facility));
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [touched, setTouched] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+
+  const problems = facilityEditProblems(facility, form);
+  const changed = facilityEditChanged(facility, form);
+  const ready = changed && Object.keys(problems).length === 0;
+
+  function update(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+    setSaved(false);
+    setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
+  }
+
+  function touch(field) {
+    setTouched((current) => (current[field] ? current : { ...current, [field]: true }));
+  }
+
+  function shown(field) {
+    if (fieldErrors[field]) return fieldErrors[field];
+    const finished = Boolean(touched[field] || submitted);
+    if (field === "contactPhone" && problems.contactPhone && livePhoneState(form.contactPhone, { finished }).message) {
+      return problems.contactPhone;
+    }
+    return finished ? problems[field] ?? null : null;
+  }
+
+  function inputClass(field) {
+    return `ad-input${shown(field) ? " ad-input--bad" : ""}`;
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (saving || !changed) return;
+    setSubmitted(true);
+    if (!ready) return;
+
+    setSaving(true);
+    onSavingChange(true);
+    setSaved(false);
+    setError(null);
+    setFieldErrors({});
+    try {
+      const updated = await kind.edit(facility.id, facilityPayload(form));
+      setForm(facilityEditForm(updated));
+      setTouched({});
+      setSubmitted(false);
+      setSaved(true);
+      onSaved(updated);
+    } catch (err) {
+      // A name another facility of this kind uses (409), or a field the server refused (400, keyed to it).
+      setError(err.message);
+      setFieldErrors(err.fieldErrors ?? {});
+    } finally {
+      setSaving(false);
+      onSavingChange(false);
+    }
+  }
+
+  const fields = [
+    { field: "name", id: "ad-mf-name", label: "Name", type: "text", maxLength: FACILITY_NAME_MAX_LENGTH + 20 },
+    { field: "location", id: "ad-mf-location", label: "Location", type: "text", maxLength: AREA_MAX_LENGTH + 20 },
+    { field: "contactPhone", id: "ad-mf-phone", label: "Contact phone", type: "tel", maxLength: 20 },
+  ];
+
+  return (
+    <form className="ad-form" onSubmit={handleSubmit} noValidate aria-label={`${kind.title} details`}>
+      <div className="ad-hint">
+        Changes show across BloodLink straight away. Every change is recorded in the Audit Log under your name.
+      </div>
+      {error && <div className="ad-form-alert" role="alert">{error}</div>}
+      {saved && !changed && <div className="ad-fac-done" role="status">Changes saved.</div>}
+
+      {fields.map(({ field, id, label, type, maxLength }) => (
+        <div className="ad-field" key={field}>
+          <label className="ad-label" htmlFor={id}>{label}</label>
+          <input
+            id={id} className={inputClass(field)} type={type} autoComplete="off" maxLength={maxLength}
+            aria-invalid={Boolean(shown(field))} aria-describedby={shown(field) ? `${id}-err` : undefined}
+            value={form[field]} onChange={(e) => update(field, e.target.value)} onBlur={() => touch(field)}
+          />
+          {shown(field) && <span id={`${id}-err`} className="ad-err">{shown(field)}</span>}
+        </div>
+      ))}
+
+      <div className="ad-dialog-actions">
+        <button type="submit" className="ad-dialog-confirm ad-dialog-confirm--go" disabled={saving || !ready}>
+          {saving ? "Saving…" : "Save changes"}
+        </button>
+      </div>
+    </form>
   );
 }
 

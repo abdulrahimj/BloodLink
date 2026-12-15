@@ -116,6 +116,26 @@ public class AuditLog {
         return entry;
     }
 
+    /** An edited blood bank, as a BLOOD_BANK_EDITED entry (Business Rule 19, V44): what changed, from what to what. */
+    public static AuditLog recordBloodBankEdited(User actor, BloodBank bank, String details) {
+        AuditLog entry = new AuditLog();
+        entry.actor = actor;
+        entry.action = AuditAction.BLOOD_BANK_EDITED;
+        entry.targetBloodBank = bank;
+        entry.details = details;
+        return entry;
+    }
+
+    /** An edited hospital, as a HOSPITAL_EDITED entry (Business Rule 19, V44). */
+    public static AuditLog recordHospitalEdited(User actor, Hospital hospital, String details) {
+        AuditLog entry = new AuditLog();
+        entry.actor = actor;
+        entry.action = AuditAction.HOSPITAL_EDITED;
+        entry.targetHospital = hospital;
+        entry.details = details;
+        return entry;
+    }
+
     /**
      * A STOCK_WRITTEN_OFF entry (Business Rule 24), stamped with the same clock instant as the write-off.
      */

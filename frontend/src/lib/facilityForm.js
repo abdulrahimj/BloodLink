@@ -104,3 +104,44 @@ export function facilityPayload(form) {
     contactPhone: tidyTypedText(form.contactPhone),
   };
 }
+
+/* ---------- Editing an existing facility from its Manage box (Business Rule 19, December 2026) ---------- */
+
+/** The facility's stored value for each field of the form. */
+const STORED = { name: "name", location: "location", contactPhone: "contactPhone" };
+
+/**
+ * Whether a field is as the facility stores it, so it is no change and not judged again, exactly as the server decides
+ * (AdminFacilityService.planEdit): the tidied value equals the stored one, or, for the phone, the number typed another
+ * way ("076 111 222" for +23276111222).
+ */
+function unchanged(facility, form, field) {
+  const stored = facility[STORED[field]] ?? "";
+  const typed = tidyTypedText(form[field]);
+  if (typed === stored) return true;
+  return field === "contactPhone" && normalizePhone(form[field]) === stored;
+}
+
+/**
+ * Every problem on the edit form, keyed as the server's fieldErrors are; an empty object means it can be saved. Only a
+ * field that changes is judged, so a value stored before Business Rule 45 can be kept while another field changes.
+ * A new name already used by another facility is still the server's 409.
+ */
+export function facilityEditProblems(facility, form) {
+  const all = facilityFormProblems(form);
+  const problems = {};
+  for (const field of Object.keys(all)) {
+    if (!unchanged(facility, form, field)) problems[field] = all[field];
+  }
+  return problems;
+}
+
+/** Whether Save would change anything: at least one field differs from what the facility stores. */
+export function facilityEditChanged(facility, form) {
+  return Object.keys(STORED).some((field) => !unchanged(facility, form, field));
+}
+
+/** The edit form's starting values: the facility as stored. */
+export function facilityEditForm(facility) {
+  return { name: facility.name ?? "", location: facility.location ?? "", contactPhone: facility.contactPhone ?? "" };
+}

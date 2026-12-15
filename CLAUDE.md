@@ -334,10 +334,10 @@ message template ("<bank> needs <group> donors. …"); later appeals are stamped
 |---|---|
 | id | UUID, PK |
 | actor_user_id | UUID, FK -> User, nullable since V31 — the administrator who acted (for STOCK_WRITTEN_OFF, the blood bank staff member who discarded the units — never an administrator, Stage 3b; for DONOR_BLOOD_GROUP_UPDATED, the blood bank staff member who recorded the test; for PASSWORD_RESET_WITH_RECOVERY_KEY, the donor themselves, also its subject). NULL exactly for SIGN_IN_LOCKED, which the system does (`audit_log_actor_absent_only_for_sign_in_lock`, Business Rule 34) |
-| action | enum: ACCOUNT_CREATED, ACCOUNT_EDITED, ACCOUNT_SUSPENDED, ACCOUNT_REACTIVATED, BLOOD_BANK_CREATED, HOSPITAL_CREATED (added in V14), STOCK_WRITTEN_OFF (added in V18; written by the write-off action since Stage 3), DONOR_BLOOD_GROUP_UPDATED (added in V26, Business Rule 28), ADMIN_PASSWORD_RESET (added in V28, Business Rule 31), PASSWORD_REQUEST_CLOSED (added in V30, Business Rule 33), SIGN_IN_LOCKED (added in V31, Business Rule 34), REQUEST_CANCELLED (added in V32, Business Rule 35), AVATAR_REMOVED_BY_ADMIN (added in V37, Business Rule 41), PASSWORD_RESET_WITH_RECOVERY_KEY (added in V42, Business Rule 46) |
+| action | enum: ACCOUNT_CREATED, ACCOUNT_EDITED, ACCOUNT_SUSPENDED, ACCOUNT_REACTIVATED, BLOOD_BANK_CREATED, HOSPITAL_CREATED (added in V14), STOCK_WRITTEN_OFF (added in V18; written by the write-off action since Stage 3), DONOR_BLOOD_GROUP_UPDATED (added in V26, Business Rule 28), ADMIN_PASSWORD_RESET (added in V28, Business Rule 31), PASSWORD_REQUEST_CLOSED (added in V30, Business Rule 33), SIGN_IN_LOCKED (added in V31, Business Rule 34), REQUEST_CANCELLED (added in V32, Business Rule 35), AVATAR_REMOVED_BY_ADMIN (added in V37, Business Rule 41), PASSWORD_RESET_WITH_RECOVERY_KEY (added in V42, Business Rule 46), BLOOD_BANK_EDITED and HOSPITAL_EDITED (added in V44, Business Rule 19) |
 | target_user_id | UUID, FK -> User, nullable since V14 — the account acted upon; set for the four ACCOUNT_ actions, for DONOR_BLOOD_GROUP_UPDATED (the donor's account) and for ADMIN_PASSWORD_RESET, PASSWORD_REQUEST_CLOSED, AVATAR_REMOVED_BY_ADMIN and PASSWORD_RESET_WITH_RECOVERY_KEY; on SIGN_IN_LOCKED, the account holding the number, or NULL for an unregistered one |
-| target_blood_bank_id | UUID, FK -> BloodBank, nullable — added in V14; set for BLOOD_BANK_CREATED only |
-| target_hospital_id | UUID, FK -> Hospital, nullable — added in V14; set for HOSPITAL_CREATED only |
+| target_blood_bank_id | UUID, FK -> BloodBank, nullable — added in V14; set for BLOOD_BANK_CREATED and BLOOD_BANK_EDITED only |
+| target_hospital_id | UUID, FK -> Hospital, nullable — added in V14; set for HOSPITAL_CREATED and HOSPITAL_EDITED only |
 | target_batch_id | UUID, FK -> BloodInventoryBatch, nullable — added in V18; set for STOCK_WRITTEN_OFF only |
 | target_blood_request_id | UUID, FK -> BloodRequest, nullable — added in V32; set for REQUEST_CANCELLED only |
 | details | text — what changed, in words, as of that moment; never a password |
@@ -890,13 +890,26 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       sections, About you and Create a password, two fields to a row, and fits a 1100×720 window; Gender and Blood group are the
       Admin Console's `FilterMenu`, Business Rule 22, in place of the browser's own drop-downs); Profile Settings
       shows "(optional)" for donors and treats a null email as empty (it previously assumed one existed).
-19. **An administrator adds new blood banks and hospitals from the Admin Console — create only.**
+19. **An administrator adds new blood banks and hospitals from the Admin Console, and may edit them; none is ever deleted.**
     `POST /api/admin/blood-banks` and `POST /api/admin/hospitals` (`AdminFacilityController` /
     `AdminFacilityService`), each taking `{ name, location, contactPhone }` and returning 201 with the new
     row in the same shape as `GET /api/blood-banks` / `GET /api/hospitals`.
-    - **Create only — no edit, no delete.** Changing or removing an existing facility means deciding what
-      happens to the staff, stock, requests and donations tied to it; that is a deliberately separate,
-      later decision. No PATCH or DELETE route exists for either.
+    - **Edit, added December 2026 (the project owner's decisions): `PATCH /api/admin/blood-banks/{id}` and
+      `PATCH /api/admin/hospitals/{id}`** (`AdminFacilityService.editBloodBank` / `editHospital`), each taking the full
+      desired `{ name, location, contactPhone }` (`EditFacilityPayload`) and answering 200 with the row as it now stands.
+      The row is locked first (`BloodBankRepository.lockById` / `HospitalRepository.lockById`), so two administrators
+      take turns. **Only a field that changes is judged** (`AdminFacilityService.planEdit`): one sent back as stored, after
+      tidying, is kept unjudged, so a value from before Business Rule 45 survives an edit of another field, and a phone
+      typed another way but the same number is no change; a field that changes meets its Business Rule 45 rule (a 400 on
+      that field) and is stored as it tidies it. A new name must be unused by another facility of the same kind,
+      case-insensitively (409, the message above; changing only its own capitals is allowed), the index race translated
+      the same way. An edit that changes nothing writes and records nothing; an unknown id is a 404. Staff, stock,
+      requests and donations point at the facility by id, so every screen shows the new values at its next read.
+      **Audited** as `BLOOD_BANK_EDITED` / `HOSPITAL_EDITED` (V44), pointing at the facility, with details such as
+      "Name changed from X to Y. Location changed from A to B. Contact phone changed from P to Q." (only what changed);
+      the Audit Log labels them "Edited" (amber). **No delete, the owner's decision:** the Audit Log, append-only, points at
+      every facility it records (NO ACTION foreign keys), and the seeded ones carry stock, donations and requests, so no
+      row could be removed; closing a facility instead is a separate, later decision. No DELETE route exists.
     - **Admin-only**, by SecurityConfig's existing `/api/admin/**` rule: any other role's token is a 403 in
       the filter chain, no token a 401.
     - **Name is unique within its type, case-insensitively.** V14 adds unique indexes on `lower(name)`
@@ -927,11 +940,18 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       `FacilitiesView` for each: a "Create New" button with an inline form at the top, and that type's full list below,
       read from the existing public listing endpoints. No search, filtering or paging — two of each today. A new facility
       joins the list the console already holds, so the Partner Facilities card, the staff-account pickers and the User
-      Accounts Facility filter pick it up without a reload. Each row has **View staff**, which opens User Accounts with
-      its Facility filter set to that facility (`initialUserAccountsStateForFacility`); opened from the sidebar, User
-      Accounts starts unfiltered as before. The list shares User Accounts' table look (`ad-dt`): an icon beside each
-      name, a green "New" tag on the one just added, the no-undo warning as a callout box, the phone column wide enough
-      for a whole number; under 720px wide each facility is a small card (name, location, phone, View staff).
+      Accounts Facility filter pick it up without a reload. **Each row has one Manage button (the name opens it too),
+      as User Accounts does** (December 2026), opening `ManageFacilityDialog`: **Details** (`FacilityDetailsForm`: name,
+      location and contact phone, starting as stored, each checked as it is filled in, but only once it changes —
+      `lib/facilityForm.js` `facilityEditProblems`, `facilityEditChanged`, tested, the server's rule — then Save changes,
+      disabled until something changes and every change would be accepted; "Changes saved." after) and **Staff**, whose
+      **View staff** opens User Accounts with its Facility filter set to that facility
+      (`initialUserAccountsStateForFacility`); opened from the sidebar, User Accounts starts unfiltered as before. A saved
+      edit replaces the row in the shared list, so pickers and filters show the new name at once. Escape or a click outside
+      closes the box (not while saving), Tab stays inside, and focus returns to the row's button. The list shares User
+      Accounts' table look (`ad-dt`): an icon beside each name, a green "New" tag on the one just added, a callout saying a
+      facility cannot be removed but can be changed from Manage, the phone column wide enough for a whole number; under
+      720px wide each facility is a small card (name, location, phone, Manage).
 20. **A blood request is filled cooperatively: any bank with stock contributes units towards it until
     it is covered.** This replaces the single-bank model, in which one bank approved a request —
     claiming it exclusively — and later fulfilled it in one all-or-nothing step. A request for 4 units
@@ -2760,7 +2780,7 @@ listed so nothing is forgotten when the chapters are next revised.
 - **Hospital Staff** — change their own sign-in phone number with their current password (Business Rule 16), submit blood requests, track their hospital's requests including how many units have arrived and from which banks (Business Rule 20), cancel their hospital's open requests with a reason (Business Rule 35), look back over its finished requests on Request history (Business Rule 36), view live inventory across blood banks (read-only; per bank and group on Blood Availability), view a report of its own requests over a date range (Business Rule 38)
 - **Blood Bank/Lab Staff** — change their own sign-in phone number with their current password (Business Rule 16), manage own bank's inventory, batch by batch (each batch with its own expiry date; view their own bank's batches and each batch's history, and write units off a batch with a reason — Business Rule 24; every stock change — adding, writing off, recording donations, contributing — is theirs alone, Business Rule 8), contribute units to incoming requests or decline them (Business Rule 20), look back over the finished requests their bank contributed to or declined on Request history (Business Rule 36), send donation appeals and be told when a donor accepts one (Business Rule 25), be told daily of their bank's batches 7 days from expiry and of expired batches still to write off (Business Rule 26), view the roster of donors who have given at their own bank and each one's donation history there (Business Rule 21), set or correct any donor's blood group from a test — when recording a donation or by hand with a note (Business Rule 28), see their bank's upcoming booked donation visits and be told when one is booked or cancelled (Business Rule 29), view their own bank's stock, requests, donations and donors reports with CSV export (Business Rule 37); see on their dashboard their bank's usable stock per group with its alerts and appeal states, open requests, units issued to hospitals in all, donations, booked visits and donors, what needs attention, and twelve months of donations, units supplied, stock in and out and how they answered requests, answering requests and seeing visits on Requests & Visits (Business Rule 44)
 - **Administrator** — create staff and administrator accounts (Business Rule 14), add new blood banks and
-  hospitals (Business Rule 19), manage all user accounts (search, filter, sort and page through them — Business Rule 22 — edit another account's phone and facility, change their own sign-in phone number with their current password — Business Rule 16, reset another account's password to a temporary one — Business Rule 31 — activate/suspend, remove an unsuitable profile photo — Business Rule 41 — all from one Manage box per account), view every bank's stock and batches read-only — an administrator cannot add a batch, write one off, record a donation or contribute units to a request, though they may still decline a request on a named bank's behalf (Business Rules 8, 20, 24), view the audit log of administrator actions, stock write-offs, donor blood group changes, sign-in locks and request cancellations (Business Rules 17, 28, 34, 35), view aggregate reports (on the Dashboard: citywide usable stock per group, stock alerts, totals, 2026 donor and donation trends, donors by blood group and request outcomes — Business Rule 39; the Reports page's stock, requests, donations and donors summaries with CSV export — Business Rule 23)
+  hospitals and edit their name, location and contact phone (Business Rule 19), manage all user accounts (search, filter, sort and page through them — Business Rule 22 — edit another account's phone and facility, change their own sign-in phone number with their current password — Business Rule 16, reset another account's password to a temporary one — Business Rule 31 — activate/suspend, remove an unsuitable profile photo — Business Rule 41 — all from one Manage box per account), view every bank's stock and batches read-only — an administrator cannot add a batch, write one off, record a donation or contribute units to a request, though they may still decline a request on a named bank's behalf (Business Rules 8, 20, 24), view the audit log of administrator actions, stock write-offs, donor blood group changes, sign-in locks and request cancellations (Business Rules 17, 28, 34, 35), view aggregate reports (on the Dashboard: citywide usable stock per group, stock alerts, totals, 2026 donor and donation trends, donors by blood group and request outcomes — Business Rule 39; the Reports page's stock, requests, donations and donors summaries with CSV export — Business Rule 23)
 - **Every role** — edit own name, email and password from Profile Settings (Business Rule 16; any new password meets Business Rule 30); an account an administrator created (or the first administrator), or whose password an administrator reset (Business Rule 31), must set its own password at its next sign-in before anything else (Business Rule 27); a password change or reset signs out every earlier session, while the device that made the change stays signed in (Business Rule 32); every account holds a recovery key and, having forgotten the password, sets a new one with it from the Sign in page; an account without a key makes one at its next sign-in before anything else (Business Rule 46); repeated failed sign-ins (wrong recovery keys included) lock a number for 15 minutes, and sign-in and registration are limited per internet address (Business Rule 34); add, change or remove their own profile photo from the account menu or Profile Settings, seen only by themselves and administrators (Business Rule 41); signed out after 10 minutes without activity, to the landing page (Business Rule 47)
 
 ## Conventions

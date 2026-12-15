@@ -5,6 +5,7 @@ import { LOCATION_MESSAGES as L, locationProblem } from './areaName.js';
 import {
   FACILITY_NAME_MESSAGES as N, FACILITY_PHONE_MESSAGES as P,
   facilityFormProblems, facilityNameProblem, facilityPayload, facilityPhoneProblem,
+  facilityEditChanged, facilityEditForm, facilityEditProblems,
 } from './facilityForm.js';
 import { PHONE_MESSAGE } from './phoneNumber.js';
 
@@ -91,4 +92,25 @@ test('the form lists every refused field under the server\'s keys, and sends tid
   assert.deepEqual(facilityPayload({ name: '  Holy   Spirit ', location: ' Kabala\tRoad ', contactPhone: ' 076  900 005 ' }), {
     name: 'Holy Spirit', location: 'Kabala Road', contactPhone: '076 900 005',
   });
+});
+
+test('editing judges only the fields that change, so a value stored before the rules can be kept', () => {
+  const old = { id: 'b1', name: 'Old Town Blood Bank', location: 'Old Town, Makeni', contactPhone: '076-111 999 ext 2' };
+  const form = facilityEditForm(old);
+  assert.deepEqual(form, { name: 'Old Town Blood Bank', location: 'Old Town, Makeni', contactPhone: '076-111 999 ext 2' });
+  assert.equal(facilityEditChanged(old, form), false);
+  assert.deepEqual(facilityEditProblems(old, form), {});
+
+  // Renaming it leaves the old phone alone; changing the phone judges it.
+  assert.deepEqual(facilityEditProblems(old, { ...form, name: 'Old Town Regional Blood Bank' }), {});
+  assert.equal(facilityEditChanged(old, { ...form, name: '  Old  Town Blood Bank ' }), false);
+  assert.deepEqual(facilityEditProblems(old, { ...form, contactPhone: '076 111' }), { contactPhone: P.invalid });
+  assert.deepEqual(facilityEditProblems(old, { ...form, name: '' }), { name: N.blank });
+  assert.deepEqual(facilityEditProblems(old, { ...form, location: '12345' }), { location: locationProblem('12345') });
+});
+
+test('a stored phone typed another way is no change, and a capitals-only rename is one', () => {
+  const bank = { id: 'b2', name: 'Holy Spirit Blood Bank', location: 'Makeni', contactPhone: '+23276111222' };
+  assert.equal(facilityEditChanged(bank, { ...facilityEditForm(bank), contactPhone: '076 111 222' }), false);
+  assert.equal(facilityEditChanged(bank, { ...facilityEditForm(bank), name: 'HOLY SPIRIT BLOOD BANK' }), true);
 });

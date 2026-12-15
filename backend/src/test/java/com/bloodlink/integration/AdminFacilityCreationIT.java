@@ -8,6 +8,7 @@ import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -52,7 +53,8 @@ import jakarta.persistence.EntityManager;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Business Rule 19 end to end, where V14's case-insensitive index and audit constraints live.
+ * Business Rule 19 end to end, where V14's case-insensitive index and audit constraints live: creating facilities
+ * and, since December 2026, editing them (V44's audit actions).
  * @Transactional on bloodlink_test; run -Dtest=AdminFacilityCreationIT.
  */
 @SpringBootTest
@@ -313,6 +315,170 @@ class AdminFacilityCreationIT {
             .andExpect(status().isUnauthorized());
     }
 
+    // ---------- editing (December 2026) ----------
+
+    @Test
+    void anAdministratorEditsABloodBankAndEachChangeIsAudited() throws Exception {
+        User admin = seed("Isatu Bangura", Role.ADMIN);
+        String token = signIn(admin);
+        String name = uniqueName("Kabala Road Blood Bank");
+        UUID bankId = idOf(create(token, "/api/admin/blood-banks", facility(name, "Kabala Road, Makeni", "076 111 222"))
+            .andExpect(status().isCreated()).andReturn());
+        String renamed = uniqueName("Kabala Road Regional Blood Bank");
+
+        edit(token, "/api/admin/blood-banks/" + bankId, facility("  " + renamed + " ", "Wusum, Makeni", "+232 77 123 456"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(bankId.toString()))
+            .andExpect(jsonPath("$.name").value(renamed))
+            .andExpect(jsonPath("$.location").value("Wusum, Makeni"))
+            .andExpect(jsonPath("$.contactPhone").value("+23277123456"));
+
+        entityManager.flush();
+        entityManager.clear();
+        BloodBank stored = bloodBankRepository.findById(bankId).orElseThrow();
+        assertThat(stored.getName()).isEqualTo(renamed);
+        assertThat(stored.getContactPhone()).isEqualTo("+23277123456");
+
+        // One BLOOD_BANK_EDITED entry beside the BLOOD_BANK_CREATED one, saying what changed from what to what.
+        List<AuditLog> edits = auditLogRepository.findByTargetBloodBankId(bankId).stream()
+            .filter(entry -> entry.getAction() == AuditAction.BLOOD_BANK_EDITED).toList();
+        assertThat(edits).hasSize(1);
+        assertThat(edits.get(0).getActor().getId()).isEqualTo(admin.getId());
+        assertThat(edits.get(0).getDetails()).isEqualTo("Name changed from " + name + " to " + renamed + ". "
+            + "Location changed from Kabala Road, Makeni to Wusum, Makeni. "
+            + "Contact phone changed from +23276111222 to +23277123456.");
+
+        mockMvc.perform(get("/api/admin/audit-log").header("Authorization", "Bearer " + token))
+            .andExpect(jsonPath("$.content[0].action").value("BLOOD_BANK_EDITED"))
+            .andExpect(jsonPath("$.content[0].targetType").value("BLOOD_BANK"))
+            .andExpect(jsonPath("$.content[0].targetName").value(renamed));
+    }
+
+    @Test
+    void anEditThatChangesNothingWritesAndRecordsNothing() throws Exception {
+        String token = signIn(seed("Isatu Bangura", Role.ADMIN));
+        String name = uniqueName("Teko Barracks Hospital");
+        UUID hospitalId = idOf(create(token, "/api/admin/hospitals", facility(name, "Teko Barracks, Makeni", "076 333 444"))
+            .andExpect(status().isCreated()).andReturn());
+
+        // The same values, the phone typed another way: still no change.
+        edit(token, "/api/admin/hospitals/" + hospitalId, facility(name, "Teko Barracks, Makeni", "+232 76 333 444"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.contactPhone").value("+23276333444"));
+
+        assertThat(auditLogRepository.findByTargetHospitalId(hospitalId))
+            .extracting(AuditLog::getAction).containsExactly(AuditAction.HOSPITAL_CREATED);
+    }
+
+    @Test
+    void anAdministratorEditsAHospitalAndTheEditIsAudited() throws Exception {
+        User admin = seed("Isatu Bangura", Role.ADMIN);
+        String token = signIn(admin);
+        String name = uniqueName("Teko Barracks Hospital");
+        UUID hospitalId = idOf(create(token, "/api/admin/hospitals", facility(name, "Teko Barracks, Makeni", "076 333 444"))
+            .andExpect(status().isCreated()).andReturn());
+
+        edit(token, "/api/admin/hospitals/" + hospitalId, facility(name, "Teko Road, Makeni", "076 333 444"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.location").value("Teko Road, Makeni"));
+
+        List<AuditLog> edits = auditLogRepository.findByTargetHospitalId(hospitalId).stream()
+            .filter(entry -> entry.getAction() == AuditAction.HOSPITAL_EDITED).toList();
+        assertThat(edits).hasSize(1);
+        assertThat(edits.get(0).getDetails()).isEqualTo("Location changed from Teko Barracks, Makeni to Teko Road, Makeni.");
+    }
+
+    @Test
+    void aNameAnotherFacilityOfTheSameKindHoldsIsRefusedButChangingOnlyCapitalsIsNot() throws Exception {
+        String token = signIn(seed("Isatu Bangura", Role.ADMIN));
+        String taken = uniqueName("Lunsar Blood Bank");
+        create(token, "/api/admin/blood-banks", facility(taken, "Lunsar", "076 111 223")).andExpect(status().isCreated());
+        String name = uniqueName("Kabala Road Blood Bank");
+        UUID bankId = idOf(create(token, "/api/admin/blood-banks", facility(name, "Kabala Road, Makeni", "076 111 222"))
+            .andExpect(status().isCreated()).andReturn());
+
+        edit(token, "/api/admin/blood-banks/" + bankId, facility(taken.toUpperCase(), "Kabala Road, Makeni", "076 111 222"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.message", containsString("already exists")));
+
+        // Its own name in other capitals is not a clash with itself.
+        edit(token, "/api/admin/blood-banks/" + bankId, facility(name.toUpperCase(), "Kabala Road, Makeni", "076 111 222"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.name").value(name.toUpperCase()));
+    }
+
+    @Test
+    void aChangedFieldMeetsItsRuleWhileAValueStoredBeforeTheRulesIsKept() throws Exception {
+        String token = signIn(seed("Isatu Bangura", Role.ADMIN));
+        // A bank entered before Business Rule 45, its phone as it was typed then.
+        BloodBank old = new BloodBank();
+        old.setName(uniqueName("Old Town Blood Bank"));
+        old.setLocation("Old Town, Makeni");
+        old.setContactPhone("076-111 999 ext 2");
+        old = bloodBankRepository.saveAndFlush(old);
+
+        // Renaming it keeps the old phone, sent back unchanged, without judging it.
+        String renamed = uniqueName("Old Town Regional Blood Bank");
+        edit(token, "/api/admin/blood-banks/" + old.getId(), facility(renamed, "Old Town, Makeni", "076-111 999 ext 2"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.contactPhone").value("076-111 999 ext 2"));
+
+        // A field that changes is judged, a 400 on that field, and nothing is written.
+        edit(token, "/api/admin/blood-banks/" + old.getId(), facility(renamed, "12345", "076-111 999 ext 2"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.location").exists());
+        edit(token, "/api/admin/blood-banks/" + old.getId(), facility(renamed, "Old Town, Makeni", "076 111"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.contactPhone").value(FacilityPhone.INVALID));
+        edit(token, "/api/admin/blood-banks/" + old.getId(), facility("", "Old Town, Makeni", "076-111 999 ext 2"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.name").value(FacilityName.BLANK));
+
+        entityManager.flush();
+        entityManager.clear();
+        BloodBank stored = bloodBankRepository.findById(old.getId()).orElseThrow();
+        assertThat(stored.getName()).isEqualTo(renamed);
+        assertThat(stored.getLocation()).isEqualTo("Old Town, Makeni");
+        assertThat(stored.getContactPhone()).isEqualTo("076-111 999 ext 2");
+    }
+
+    @Test
+    void onlyAnAdministratorMayEditAndAnUnknownFacilityIsA404() throws Exception {
+        BloodBank bank = bloodBankRepository.findAllByOrderByNameAsc().get(0);
+        Hospital hospital = hospitalRepository.findAllByOrderByNameAsc().get(0);
+        User donor = seed("Aminata Sesay", Role.DONOR);
+        User bankStaff = seed("Lab Technician", Role.BLOOD_BANK_STAFF);
+        bankStaff.setBloodBank(bank);
+
+        for (User caller : List.of(donor, bankStaff)) {
+            String token = signIn(caller);
+            edit(token, "/api/admin/blood-banks/" + bank.getId(), facility("Refused Bank", "Makeni", "076 000 007"))
+                .andExpect(status().isForbidden());
+            edit(token, "/api/admin/hospitals/" + hospital.getId(), facility("Refused Hospital", "Makeni", "076 000 008"))
+                .andExpect(status().isForbidden());
+        }
+        assertThat(bloodBankRepository.findById(bank.getId()).orElseThrow().getName()).isEqualTo(bank.getName());
+
+        String adminToken = signIn(seed("Isatu Bangura", Role.ADMIN));
+        edit(adminToken, "/api/admin/blood-banks/" + UUID.randomUUID(), facility("Nowhere Bank", "Makeni", "076 000 007"))
+            .andExpect(status().isNotFound());
+        edit(adminToken, "/api/admin/hospitals/" + UUID.randomUUID(), facility("Nowhere Hospital", "Makeni", "076 000 007"))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void theDatabaseRefusesAFacilityEditThatPointsAtNoFacility() {
+        User admin = seed("System Administrator", Role.ADMIN);
+        entityManager.flush();
+
+        assertThatThrownBy(() -> entityManager.createNativeQuery(
+                "insert into audit_log (actor_user_id, action, details, target_user_id) "
+                    + "values (:actor, 'BLOOD_BANK_EDITED', 'x', :actor)")
+            .setParameter("actor", admin.getId())
+            .executeUpdate())
+            .hasStackTraceContaining("audit_log_target_matches_action");
+    }
+
     // ---------- the audit log's loosened target column is still guarded ----------
 
     @Test
@@ -333,6 +499,13 @@ class AdminFacilityCreationIT {
 
     private ResultActions create(String token, String path, Map<String, Object> body) throws Exception {
         return mockMvc.perform(post(path)
+            .header("Authorization", "Bearer " + token)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(body)));
+    }
+
+    private ResultActions edit(String token, String path, Map<String, Object> body) throws Exception {
+        return mockMvc.perform(patch(path)
             .header("Authorization", "Bearer " + token)
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(body)));

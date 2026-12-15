@@ -78,6 +78,19 @@ export function createHospital(payload) {
 }
 
 /**
+ * PATCH /api/admin/blood-banks/{id} (Business Rule 19, December 2026): the full { name, location, contactPhone },
+ * resolving to the row as it now stands. Only fields that change are judged; a name another bank uses is a 409.
+ */
+export function editBloodBank(bloodBankId, payload) {
+  return apiRequest(`/api/admin/blood-banks/${bloodBankId}`, { method: 'PATCH', body: payload });
+}
+
+/** PATCH /api/admin/hospitals/{id} — edits a hospital; the same rules as editBloodBank. */
+export function editHospital(hospitalId, payload) {
+  return apiRequest(`/api/admin/hospitals/${hospitalId}`, { method: 'PATCH', body: payload });
+}
+
+/**
  * GET /api/admin/audit-log: one read-only page, newest first (page 0-based, size default 20, max 100);
  * resolves to { content, page, size, totalElements, totalPages }.
  */
