@@ -268,6 +268,14 @@ export default function Login({ onSignedIn, notice = null, mode = "signin" }) {
         /* Under the recovery key form: the way on for someone who lost their key. */
         .au-nokey { align-items: flex-start; margin: 14px 0 0; font-size: clamp(11px, 1.55vh, 13px); line-height: 1.45; }
         .au-nokey svg { margin-top: 1px; }
+        /* "Forgot your password?" is the tallest form here: less space above its heading and below "Back to sign in"
+           (the card's and the panel's top and bottom padding, and the gaps around the text), so it fits the window
+           without scrolling. Sign in keeps its own spacing. */
+        .au-formside:has(> .au-form--recover) { padding-top: clamp(10px, 1.6vh, 20px); padding-bottom: clamp(10px, 1.6vh, 20px); }
+        .au-form--recover { padding-top: clamp(16px, 2.6vh, 28px); padding-bottom: clamp(16px, 2.6vh, 28px); }
+        .au-form--recover .au-p { margin-bottom: clamp(10px, 1.6vh, 18px); }
+        .au-form--recover .au-nokey { margin-top: 10px; }
+        .au-form--recover .au-foot { margin-top: clamp(8px, 1.2vh, 14px); }
         .au-support a { color: var(--red); font-weight: 700; text-decoration: none; white-space: nowrap; }
 
         @media (max-width: 900px) {
@@ -555,7 +563,7 @@ function RecoverWithKeyForm() {
   const confirmError = shown("confirmPassword");
 
   return (
-    <form className="au-form" onSubmit={handleSubmit} noValidate>
+    <form className="au-form au-form--recover" onSubmit={handleSubmit} noValidate>
       <h2 className="au-h">Forgot your password?</h2>
       <p className="au-p">
         Enter the phone number you sign in with and your recovery key, then choose a new password.
