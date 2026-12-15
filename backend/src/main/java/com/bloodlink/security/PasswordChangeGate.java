@@ -17,7 +17,7 @@ public final class PasswordChangeGate {
 
     /** The endpoints that never read a token; shared with RecoveryKeyGate so the two lists cannot drift apart. */
     private static final Set<String> PUBLIC_PATHS = Set.of("/api/auth/login", "/api/auth/register", "/api/health",
-        "/api/auth/support-contact", "/api/auth/recovery-key-reset");
+        "/api/auth/support-contact", "/api/auth/recovery-key-reset", "/api/public/stats");
 
     private PasswordChangeGate() {
     }

@@ -1,10 +1,21 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { fetchLandingStats } from "../api/landing.js";
+import { landingFigures } from "../lib/landingStats.js";
 
 /* BloodLink — Public Landing Page: fits the screen without scrolling, all artwork inline SVG.
    The root route, where every fresh visit starts (lib/startRoute.js); Login/Register are links to #login and
    #register, for everyone: someone still signed in who follows either goes straight to their dashboard (App.jsx). */
 
 export default function BloodLinkLanding() {
+  // The stat cards' figures, read from the database (Business Rule 48); dashes until they arrive, or if they never do.
+  const [stats, setStats] = useState(null);
+  useEffect(() => {
+    let current = true;
+    fetchLandingStats().then((answer) => { if (current) setStats(answer); }).catch(() => {});
+    return () => { current = false; };
+  }, []);
+  const figures = landingFigures(stats);
+
   return (
     <div className="bl-root">
       <style>{`
@@ -248,11 +259,11 @@ export default function BloodLinkLanding() {
         </div>
 
         <div className="bl-stats">
-          <StatCard tone="red" icon={<DonorsIcon />} figure="850+"
+          <StatCard tone="red" icon={<DonorsIcon />} figure={figures.registeredDonors}
                     label="Registered Donors" note="voluntary donors in Makeni" />
-          <StatCard tone="green" icon={<PulseIcon />} figure="98%"
-                    label="Availability Rate" note="Real-time stock accuracy" />
-          <StatCard tone="red" icon={<DropletIcon color="#FFFFFF" />} figure="320+"
+          <StatCard tone="green" icon={<PulseIcon />} figure={figures.usableUnits}
+                    label="Units in Stock" note="Usable blood across Makeni right now" />
+          <StatCard tone="red" icon={<DropletIcon color="#FFFFFF" />} figure={figures.requestsFulfilled}
                     label="Blood Requests" note="Successfully fulfilled" />
           <StatCard tone="green" icon={<CheckIcon />}
                     label="Secure & Reliable System"

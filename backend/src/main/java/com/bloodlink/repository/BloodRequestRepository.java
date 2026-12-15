@@ -35,6 +35,9 @@ public interface BloodRequestRepository
         """)
     List<BloodRequest> findOpenForHospital(@Param("hospitalId") UUID hospitalId);
 
+    /** Requests in one status, citywide: the landing page's "Blood Requests, successfully fulfilled" (Business Rule 48). */
+    long countByStatus(RequestStatus status);
+
     // ---------- the Hospital dashboard's stat cards, counted in the database ----------
 
     /** Requests this hospital raised in [from, to): "Total Requests, this month". */

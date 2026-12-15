@@ -2688,6 +2688,24 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       page signs itself out); a person reading a long page without touching anything is signed out; the 10 minutes is
       two settings that must agree, `bloodlink.jwt.expiration-ms` and `IDLE_LIMIT_MS`.
 
+48. **The landing page's figures are the database's own, not text written into the page.** Added December 2026, the project
+    owner's request (the cards used to say "850+", "98% Availability Rate" and "320+", which nothing counted). No migration.
+    - **`GET /api/public/stats`** (`com.bloodlink.landing`: `LandingStatsController`, `LandingStatsService`) →
+      `{ registeredDonors, requestsFulfilled, usableUnits }`: donor profiles (`DonorRepository.count()`), requests with status
+      FULFILLED (`BloodRequestRepository.countByStatus`), and usable units across every bank today from the Admin Dashboard's
+      own stock query (`ReportSummaryService.dashboardStock`, Business Rule 24). **Public, totals only**: no sign-in
+      (SecurityConfig, and `PasswordChangeGate`'s public list, so a signed-in visitor held by a gate still reads it), and
+      nothing about any person. **Counted at most once every five minutes** (`LandingStatsService.CACHE_FOR`, in memory,
+      on the injected `Clock`), so a public page reloaded in a loop costs the database nothing more.
+    - **Frontend** (`BloodLinkLanding.jsx`, call in `api/landing.js`, wording in `lib/landingStats.js`, tested): the cards
+      show the exact numbers with thousands separators ("1,208"); the second card is now **Units in Stock**, "Usable blood
+      across Makeni right now", in place of the availability rate BloodLink never measured. The page opens at once and
+      fills the numbers in when they arrive; until then, or if the server cannot be reached (a hosted server asleep), each
+      shows "—", never a number nobody counted. Read once per visit, without the token.
+    - Tested in `LandingStatsServiceTest` (the figures; five minutes kept, then counted again) and `LandingStatsIT`
+      (public, exactly three fields, equal to the database's counts).
+    - **Known limit:** the figures are whichever database the server runs on, so a fresh deployment shows small numbers.
+
 ## Pending documentation updates (dissertation chapters — not acted on here)
 
 The code and this file are the source of truth; these are the places the written chapters have
@@ -2820,7 +2838,7 @@ listed so nothing is forgotten when the chapters are next revised.
     `DonorOptionalEmailIT`, `AdminFacilityCreationIT`, `PartialFulfilmentIT`, `DonorRosterIT`,
     `AdminUserSearchIT`, `ReportsIT`, `BatchStockSchemaIT`, `BatchStockCutoverIT`, `InventoryApiContractIT`,
     `BatchWriteOffIT`, `AdminStockLockoutIT`, `BatchExpiryNotificationIT`, `NotificationRecipientsIT`,
-    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`, `HospitalStockTrendIT`, `BankDashboardIT`, `BankStockTrendIT`, `RegistrationValidationIT`, `RecoveryKeyIT`, `RecoveryKeyGateIT`, `SessionRenewalIT`),
+    `ForcedPasswordChangeIT`, `BootstrapAdminIT`, `DonorBloodGroupIT`, `DonationBookingIT`, `AdminPasswordResetIT`, `RateLimitIT`, `RequestCancellationIT`, `RequestHistoryIT`, `NotificationAppealsIT`, `ProfilePhotoIT`, `DonorGroupNeedIT`, `HospitalDashboardIT`, `HospitalStockTrendIT`, `BankDashboardIT`, `BankStockTrendIT`, `RegistrationValidationIT`, `RecoveryKeyIT`, `RecoveryKeyGateIT`, `SessionRenewalIT`, `LandingStatsIT`),
     every one of which is `@Transactional` and rolls back everything it writes,
     so re-running them never leaves residue to clean up.
     Create it once with `createdb bloodlink_test`; Flyway builds the schema on first use like anywhere else.

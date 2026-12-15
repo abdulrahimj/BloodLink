@@ -74,6 +74,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/auth/support-contact").permitAll()
                 // Business Rule 46: setting a new password with a recovery key, from the Sign in page.
                 .requestMatchers(HttpMethod.POST, "/api/auth/recovery-key-reset").permitAll()
+                // Business Rule 48: the landing page's three totals, shown to every visitor.
+                .requestMatchers(HttpMethod.GET, "/api/public/stats").permitAll()
                 // The browser's pre-flight probe carries no Authorization header.
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 // Error dispatches to /error carry no credentials; without this every unhandled 500 would
