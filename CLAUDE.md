@@ -946,8 +946,8 @@ User 1–N BloodRequest (as canceller) · BloodRequest 1–N AuditLog (as target
       `lib/facilityForm.js` `facilityEditProblems`, `facilityEditChanged`, tested, the server's rule — then Save changes,
       disabled until something changes and every change would be accepted; a successful save opens a small "Changes saved"
       popup over the box, with a green tick, "The details of X have been updated and recorded in the Audit Log." and each
-      change worded as its Audit Log entry, `facilitySavedChanges`, tested; its OK, Escape or a click outside closes only
-      the popup) and **Staff**, whose
+      change worded as its Audit Log entry, `facilitySavedChanges`, tested; its OK, Escape or a click outside closes
+      the popup and the Manage box together) and **Staff**, whose
       **View staff** opens User Accounts with its Facility filter set to that facility
       (`initialUserAccountsStateForFacility`); opened from the sidebar, User Accounts starts unfiltered as before. A saved
       edit replaces the row in the shared list, so pickers and filters show the new name at once. Escape or a click outside

@@ -2477,8 +2477,8 @@ function FacilitiesView({ kind, facilities, setFacilities, onViewStaff }) {
  * filtered to it. No delete: the Audit Log, append-only, points at every facility it records. Escape or a click outside
  * closes it (never while a save is running), and Tab stays inside, as in the account Manage box.
  * A successful save opens a small "Changes saved" popup over the box (the project owner's request, December 2026),
- * listing what changed (lib/facilityForm.js facilitySavedChanges); its OK, Escape or a click outside it closes only the
- * popup, leaving the Manage box open on the facility as it now stands.
+ * listing what changed (lib/facilityForm.js facilitySavedChanges); its OK, Escape or a click outside it closes the popup
+ * and the Manage box together (the project owner's choice), back to the Facilities list with the row updated.
  */
 function ManageFacilityDialog({ kind, facility, onClose, onSaved, onViewStaff }) {
   const [saving, setSaving] = useState(false);
@@ -2487,7 +2487,6 @@ function ManageFacilityDialog({ kind, facility, onClose, onSaved, onViewStaff })
   const dialogRef = useRef(null);
   const noticeRef = useRef(null);
   const okRef = useRef(null);
-  const closeRef = useRef(null);
   const { Icon } = kind;
 
   function close() {
@@ -2501,10 +2500,10 @@ function ManageFacilityDialog({ kind, facility, onClose, onSaved, onViewStaff })
     setSavedNotice({ name: updated.name, changes });
   }
 
-  /** Closes the popup only; focus goes back into the Manage box, on its close button. */
+  /** Closes the popup and the Manage box with it; focus goes back to the row's Manage button (FacilitiesView). */
   function closeNotice() {
     setSavedNotice(null);
-    closeRef.current?.focus();
+    onClose();
   }
 
   useEffect(() => {
@@ -2542,7 +2541,7 @@ function ManageFacilityDialog({ kind, facility, onClose, onSaved, onViewStaff })
           </div>
           <button
             type="button" className="ad-manage-x" aria-label={`Close Manage ${facility.name}`} onClick={close}
-            disabled={saving} ref={closeRef}
+            disabled={saving}
           >
             ×
           </button>
